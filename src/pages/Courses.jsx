@@ -1,73 +1,80 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Clock, CreditCard, Footprints } from 'lucide-react';
+import { MapPin, Clock, CreditCard, Footprints, ChevronRight } from 'lucide-react';
+import { ALL_COURSES } from '../data/courses';
+import { getSpotById } from '../data/spots';
 import './Courses.css';
 
 function Courses() {
-  const recommendedCourses = [
-    {
-      id: 1,
-      title: '포항 바다 감성 뚜벅이 코스',
-      route: '포항역 → 죽도시장 → 영일대 → 스페이스워크',
-      duration: '5시간',
-      cost: '약 3,000원',
-      walking: '적당히 걷기',
-      taxi: '1회 이하',
-      tags: ['바다', '시장', '야경', '사진'],
-      imageClass: 'bg-ocean'
-    },
-    {
-      id: 2,
-      title: '시장 먹거리와 도심 야경',
-      route: '터미널 → 중앙상가 → 죽도시장 → 포항운하',
-      duration: '4시간',
-      cost: '약 1,500원',
-      walking: '많이 걷기',
-      taxi: '필요없음',
-      tags: ['시장', '야경', '골목'],
-      imageClass: 'bg-city'
-    }
-  ];
-
   return (
     <div className="courses-page">
       <div className="courses-header">
         <h1>추천 코스</h1>
-        <p>사용자님을 위한 맞춤형 코스입니다.</p>
+        <p>사용자님의 조건에 맞는 맞춤형 코스입니다.</p>
       </div>
 
       <div className="courses-list">
-        {recommendedCourses.map(course => (
-          <Link to={`/map?courseId=${course.id}`} key={course.id} className="course-card">
-            <div className={`course-img ${course.imageClass}`}>
-              <div className="course-tags">
-                {course.tags.map(tag => (
-                  <span key={tag} className="tag">#{tag}</span>
-                ))}
-              </div>
-            </div>
-            <div className="course-content">
-              <h2>{course.title}</h2>
-              <div className="route">
-                <MapPin size={16} />
-                <span>{course.route}</span>
-              </div>
-              <div className="course-details">
-                <div className="detail-item">
-                  <Clock size={16} />
-                  <span>{course.duration}</span>
+        {ALL_COURSES.map((course) => {
+          // 경로 텍스트: step의 spotId로 스팟 이름 조회
+          const routeText = course.steps
+            .map((step) => getSpotById(step.spotId)?.name ?? '?')
+            .join(' → ');
+
+          return (
+            <Link
+              to={`/map?courseId=${course.id}`}
+              key={course.id}
+              className="course-card"
+            >
+              {/* 커버 이미지 */}
+              <div
+                className="course-img"
+                style={{
+                  background: `linear-gradient(to bottom, rgba(15,23,42,0.1), rgba(15,23,42,0.65)), url('${course.coverImage}') center/cover`,
+                }}
+              >
+                <div className="course-tags">
+                  {course.tags.map((tag) => (
+                    <span key={tag} className="tag">
+                      #{tag}
+                    </span>
+                  ))}
                 </div>
-                <div className="detail-item">
-                  <CreditCard size={16} />
-                  <span>{course.cost}</span>
+                <span className={`difficulty-badge diff-${course.difficulty}`}>
+                  {course.difficulty}
+                </span>
+              </div>
+
+              {/* 코스 정보 */}
+              <div className="course-content">
+                <div className="course-title-row">
+                  <h2>{course.title}</h2>
+                  <ChevronRight size={20} className="course-arrow" />
                 </div>
-                <div className="detail-item">
-                  <Footprints size={16} />
-                  <span>{course.walking}</span>
+                <p className="course-subtitle">{course.subtitle}</p>
+
+                <div className="route">
+                  <MapPin size={14} />
+                  <span className="route-text">{routeText}</span>
+                </div>
+
+                <div className="course-details">
+                  <div className="detail-item">
+                    <Clock size={16} />
+                    <span>{course.duration}</span>
+                  </div>
+                  <div className="detail-item">
+                    <CreditCard size={16} />
+                    <span>{course.cost}</span>
+                  </div>
+                  <div className="detail-item">
+                    <Footprints size={16} />
+                    <span>{course.walking}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

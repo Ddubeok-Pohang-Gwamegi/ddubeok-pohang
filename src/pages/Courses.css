@@ -54,11 +54,39 @@
 .course-img {
   height: 180px;
   position: relative;
-  padding: 20px;
+  padding: 16px;
   display: flex;
   align-items: flex-end;
+  justify-content: space-between;
   background-size: cover;
   background-position: center;
+}
+
+/* 난이도 배지 */
+.difficulty-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 4px 11px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.diff-쉬움 {
+  background: rgba(16, 185, 129, 0.85);
+  color: white;
+}
+
+.diff-보통 {
+  background: rgba(245, 158, 11, 0.85);
+  color: white;
+}
+
+.diff-어려움 {
+  background: rgba(239, 68, 68, 0.85);
+  color: white;
 }
 
 .bg-ocean {
@@ -92,29 +120,62 @@
 }
 
 .course-content {
-  padding: 24px;
+  padding: 20px 22px 22px;
 }
 
-.course-content h2 {
-  font-size: 1.3rem;
-  font-weight: 700;
+/* 제목 행 */
+.course-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.course-title-row h2 {
+  font-size: 1.2rem;
+  font-weight: 800;
   color: var(--text-dark);
-  margin-bottom: 12px;
-  letter-spacing: -0.010em;
+  letter-spacing: -0.03em;
   line-height: 1.3;
+}
+
+.course-arrow {
+  color: var(--text-light);
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: color 0.2s, transform 0.2s;
+}
+
+.course-card:hover .course-arrow {
+  color: var(--primary-color);
+  transform: translateX(3px);
+}
+
+/* 서브타이틀 */
+.course-subtitle {
+  font-size: 0.83rem;
+  color: var(--text-light);
+  margin-bottom: 12px;
+  line-height: 1.5;
 }
 
 .route {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 6px;
   color: var(--text-light);
-  font-size: 0.88rem;
-  margin-bottom: 20px;
+  font-size: 0.82rem;
+  margin-bottom: 18px;
   background-color: var(--background-color);
-  padding: 10px 14px;
+  padding: 9px 13px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--border-color);
+}
+
+.route-text {
+  flex: 1;
+  line-height: 1.4;
 }
 
 .route svg {

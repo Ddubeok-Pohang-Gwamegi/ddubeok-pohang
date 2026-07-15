@@ -5,25 +5,53 @@
   flex-direction: column;
 }
 
+/* ── 히어로 이미지 ── */
 .poi-hero {
   height: 280px;
   background-size: cover;
   background-position: center;
   position: relative;
+  flex-shrink: 0;
 }
 
-.poi-nav {
+.poi-hero-overlay {
   position: absolute;
-  top: 20px;
-  left: 20px;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(15, 23, 42, 0.35) 0%,
+    transparent 50%,
+    rgba(15, 23, 42, 0.2) 100%
+  );
+  padding: 20px;
 }
 
-/* Translucent Glass Back Button */
+/* 순서 배지 (히어로 우하단) */
+.poi-order-badge {
+  position: absolute;
+  bottom: -18px;
+  left: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1.3rem;
+  border: 3px solid white;
+  box-shadow: 0 6px 20px rgba(0, 85, 212, 0.4);
+  z-index: 5;
+}
+
+/* 뒤로가기 버튼 */
 .back-btn {
   width: 44px;
   height: 44px;
-  background-color: rgba(15, 23, 42, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background-color: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -36,12 +64,13 @@
 }
 
 .back-btn:hover {
-  background-color: rgba(15, 23, 42, 0.6);
+  background-color: rgba(15, 23, 42, 0.65);
   transform: scale(1.05);
 }
 
+/* ── 콘텐츠 영역 ── */
 .poi-content {
-  padding: 32px 24px;
+  padding: 36px 24px 40px;
   background-color: var(--white);
   border-radius: 28px 28px 0 0;
   margin-top: -28px;
@@ -50,31 +79,46 @@
   box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.05);
 }
 
+/* ── 헤더 ── */
 .poi-header {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+  margin-top: 8px; /* 순서 배지 공간 */
 }
 
 .poi-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 10px;
 }
 
 .poi-title-row h1 {
-  font-size: 1.6rem;
-  font-weight: 800;
+  font-size: 1.65rem;
+  font-weight: 900;
   color: var(--text-dark);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
 }
 
+/* 타입 배지 */
 .access-badge {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  padding: 6px 12px;
+  padding: 5px 11px;
   border-radius: 20px;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.badge-bus {
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.badge-spot {
+  background-color: #fff0ec;
+  color: var(--secondary-color);
 }
 
 .badge-good {
@@ -82,12 +126,13 @@
   color: #137333;
 }
 
+/* 주소 */
 .poi-address {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   color: var(--text-light);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 500;
 }
 
@@ -96,71 +141,149 @@
   flex-shrink: 0;
 }
 
+/* 소요 시간 */
+.poi-duration-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  background: var(--background-color);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+  width: fit-content;
+}
+
+.poi-duration-row svg {
+  color: var(--secondary-color);
+}
+
+/* 태그 */
 .poi-tags {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .poi-tags .tag {
   background-color: var(--primary-light);
   color: var(--primary-color);
-  padding: 6px 14px;
+  padding: 5px 13px;
   border-radius: 20px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
+/* ── 섹션 ── */
 .poi-section {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .poi-section h2 {
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: 1.1rem;
+  font-weight: 800;
   color: var(--text-dark);
-  margin-bottom: 12px;
-  letter-spacing: -0.010em;
+  margin-bottom: 10px;
+  letter-spacing: -0.02em;
 }
 
 .poi-desc {
-  font-size: 0.95rem;
-  line-height: 1.65;
+  font-size: 0.92rem;
+  line-height: 1.7;
   color: var(--text-dark);
 }
 
+/* 접근성 섹션 */
 .access-section {
-  background-color: #f0f7ff;
-  padding: 20px;
+  background: linear-gradient(135deg, #f0f7ff 0%, #eef4ff 100%);
+  padding: 18px 20px;
   border-radius: var(--radius-lg);
   border-left: 4px solid var(--primary-color);
   box-shadow: var(--shadow-sm);
 }
 
-.add-course-btn {
+.access-section h2 {
+  color: var(--primary-color);
+}
+
+/* ── 이동 수단 카드 ── */
+.transit-section {
+  margin-bottom: 24px;
+}
+
+.transit-card {
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  background: var(--background-color);
+}
+
+.transit-card.transit-bus {
+  border-color: rgba(0, 85, 212, 0.2);
+  background: linear-gradient(135deg, #f0f7ff 0%, var(--background-color) 100%);
+}
+
+.transit-card.transit-walk {
+  border-color: rgba(255, 93, 56, 0.2);
+  background: linear-gradient(135deg, #fff5f2 0%, var(--background-color) 100%);
+}
+
+.transit-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.transit-card-header strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.transit-card-cost {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--secondary-color);
+  background: #fff0ec;
+  padding: 3px 9px;
+  border-radius: 10px;
+}
+
+.transit-card-detail {
+  font-size: 0.85rem;
+  color: var(--text-light);
+  margin-bottom: 3px;
+}
+
+.transit-card-stop {
+  font-size: 0.82rem;
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+/* ── 돌아가기 버튼 ── */
+.back-to-course-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 16px;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   border-radius: var(--radius-lg);
-  background-color: var(--primary-color);
+  background: var(--primary-color);
   color: var(--white);
   box-shadow: 0 8px 24px rgba(0, 85, 212, 0.25);
-  margin-top: 36px;
+  margin-top: 32px;
   transition: all 0.25s ease;
 }
 
-.add-course-btn:hover {
-  background-color: var(--primary-hover);
+.back-to-course-btn:hover {
+  background: var(--primary-hover);
   transform: translateY(-3px);
   box-shadow: 0 12px 28px rgba(0, 85, 212, 0.35);
-}
-
-.add-course-btn:active {
-  transform: translateY(-1px);
 }

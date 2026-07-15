@@ -1,0 +1,336 @@
+/* ============================
+   SpotBottomSheet 컴포넌트
+   ============================ */
+
+/* 배경 오버레이 (모바일 전용) */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.4);
+  z-index: 900;
+  backdrop-filter: blur(2px);
+  animation: fadeIn 0.2s ease;
+}
+
+@media (min-width: 768px) {
+  .sheet-overlay {
+    display: none;
+  }
+}
+
+/* 바텀 시트 메인 */
+.spot-bottom-sheet {
+  position: fixed;
+  bottom: 70px; /* 바텀 네비게이션 위 */
+  left: 0;
+  right: 0;
+  z-index: 950;
+  background: var(--white);
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -8px 40px rgba(15, 23, 42, 0.15);
+  max-height: 85vh;
+  overflow-y: auto;
+  animation: slideUp 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (min-width: 768px) {
+  .spot-bottom-sheet {
+    /* 데스크탑에서는 오른쪽 패널의 팝업 카드로 표시 */
+    position: absolute;
+    bottom: auto;
+    top: 80px;
+    left: auto;
+    right: 24px;
+    width: 360px;
+    border-radius: var(--radius-xl);
+    max-height: calc(100vh - 200px);
+    animation: slideInRight 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+    border: 1px solid var(--border-color);
+  }
+}
+
+/* 드래그 핸들 */
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  background-color: #cbd5e1;
+  border-radius: 2px;
+  margin: 12px auto 0;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .sheet-handle {
+    display: none;
+  }
+}
+
+/* 닫기 버튼 */
+.sheet-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.6);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  backdrop-filter: blur(4px);
+}
+
+.sheet-close-btn:hover {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+/* 이미지 영역 */
+.sheet-image {
+  width: 100%;
+  height: 180px;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.sheet-image-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.7) 0%, transparent 50%);
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+  gap: 8px;
+}
+
+/* 순서 배지 */
+.sheet-order-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+  border: 2px solid white;
+  box-shadow: 0 4px 12px rgba(0, 85, 212, 0.4);
+  flex-shrink: 0;
+}
+
+/* 타입 배지 */
+.sheet-type-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+
+.sheet-type-badge.type-bus_stop {
+  background: rgba(0, 85, 212, 0.85);
+  color: white;
+}
+
+.sheet-type-badge.type-spot {
+  background: rgba(255, 93, 56, 0.85);
+  color: white;
+}
+
+/* 바디 */
+.sheet-body {
+  padding: 20px 20px 24px;
+}
+
+.sheet-header {
+  margin-bottom: 12px;
+}
+
+.sheet-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text-dark);
+  letter-spacing: -0.03em;
+  margin-bottom: 6px;
+}
+
+.sheet-address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--text-light);
+}
+
+.sheet-address svg {
+  flex-shrink: 0;
+}
+
+/* 태그 */
+.sheet-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sheet-tag {
+  padding: 4px 10px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* 메타 (소요 시간) */
+.sheet-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin-bottom: 12px;
+}
+
+.sheet-meta-row svg {
+  color: var(--secondary-color);
+  flex-shrink: 0;
+}
+
+/* 설명 */
+.sheet-desc {
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-light);
+  margin-bottom: 16px;
+}
+
+/* 이동 수단 카드 */
+.sheet-transit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--background-color);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border-color);
+}
+
+.transit-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sheet-transit.transit-bus .transit-icon {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.sheet-transit.transit-walk .transit-icon {
+  background: #fef3ee;
+  color: var(--secondary-color);
+}
+
+.transit-detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.transit-label {
+  font-size: 0.72rem;
+  color: var(--text-light);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.transit-name {
+  font-size: 0.88rem;
+  color: var(--text-dark);
+  margin-bottom: 2px;
+}
+
+.transit-stop {
+  font-size: 0.78rem;
+  color: var(--text-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transit-cost-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--secondary-color);
+  background: #fef3ee;
+  flex-shrink: 0;
+}
+
+/* 상세보기 버튼 */
+.sheet-detail-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 20px;
+  background: var(--primary-color);
+  color: white;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.sheet-detail-btn:hover {
+  background: var(--primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 85, 212, 0.3);
+}
+
+/* 애니메이션 */
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
