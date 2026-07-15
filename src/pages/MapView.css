@@ -1,0 +1,253 @@
+.map-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--background-color);
+}
+
+.map-left-pane {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--white);
+}
+
+@media (min-width: 768px) {
+  .map-page {
+    flex-direction: row;
+    height: calc(100vh - 70px);
+  }
+  .map-left-pane {
+    flex: 1.2;
+    height: 100%;
+    border-right: 1px solid var(--border-color);
+  }
+  .timeline-container {
+    width: 420px;
+    height: 100%;
+    overflow-y: auto;
+  }
+}
+
+.map-header {
+  padding: 20px 24px;
+  background-color: var(--white);
+  border-bottom: 1px solid var(--border-color);
+  z-index: 10;
+}
+
+.map-title h1 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-dark);
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+
+.map-title p {
+  color: var(--text-light);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.map-area {
+  height: 340px;
+  background-color: #e2e8f0;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .map-area {
+    height: 100%;
+  }
+}
+
+.map-placeholder {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: radial-gradient(circle, #eaf0f6 30%, #e2e8f0 100%);
+}
+
+.map-placeholder::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255, 255, 255, 0.4) 1px, transparent 1px);
+  background-size: 20px 20px;
+  z-index: 0;
+}
+
+.map-marker {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  background-color: var(--primary-color);
+  color: var(--white);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  box-shadow: 0 4px 12px rgba(0, 85, 212, 0.35);
+  border: 2px solid var(--white);
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.map-marker:hover {
+  transform: translate(-50%, -50%) scale(1.15);
+  background-color: var(--primary-hover);
+  box-shadow: 0 6px 16px rgba(0, 85, 212, 0.5);
+}
+
+.map-path {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.timeline-container {
+  padding: 32px 24px;
+  background-color: var(--background-color);
+}
+
+.timeline-container h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 24px;
+  letter-spacing: -0.02em;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.timeline-marker {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--primary-color);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(0, 85, 212, 0.2);
+  border: 2px solid var(--white);
+}
+
+.timeline-content {
+  flex: 1;
+  background-color: var(--white);
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.timeline-content:hover {
+  border-color: rgba(0, 85, 212, 0.15);
+  transform: translateX(4px);
+  box-shadow: var(--shadow-md);
+}
+
+.poi-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.poi-link h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.poi-link svg {
+  color: var(--text-light);
+  transition: color 0.2s;
+}
+
+.poi-link:hover svg {
+  color: var(--primary-color);
+}
+
+.time-spent {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-light);
+}
+
+.timeline-transit {
+  display: flex;
+  gap: 16px;
+  padding: 14px 0 14px 16px;
+  margin-left: 16px;
+  border-left: 2px dashed #cbd5e1;
+  margin-bottom: 8px;
+}
+
+/* Beautiful circular transit badges */
+.timeline-transit svg {
+  color: var(--text-light);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  padding: 5px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.timeline-transit.bus svg {
+  color: var(--primary-color);
+  border-color: rgba(0, 85, 212, 0.15);
+}
+
+.timeline-transit.walk svg {
+  color: var(--secondary-color);
+  border-color: rgba(255, 93, 56, 0.15);
+}
+
+.transit-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 0.88rem;
+}
+
+.transit-info p {
+  color: var(--text-dark);
+}
+
+.transit-cost {
+  color: var(--secondary-color);
+  font-weight: 600;
+  font-size: 0.82rem;
+  margin-top: 3px;
+}

@@ -1,0 +1,322 @@
+.home-page {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--white); /* 아래쪽 배경색을 하얀색으로 변경 */
+}
+
+.hero-section {
+  position: relative;
+  isolation: isolate;
+  height: 450px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--white);
+  padding: 24px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.hero-section::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(
+    to bottom, 
+    rgba(15, 23, 42, 0.3) 0%, 
+    rgba(15, 23, 42, 0.05) 100%
+  ), url('/대문배경.jpeg') center/cover no-repeat;
+  filter: blur(3px);
+  transform: scale(1.02); /* Prevents blurred edge artifacts */
+  z-index: -1;
+  
+  /* CSS Mask를 사용하여 하단 영역의 요소를 완전한 투명(0%)으로 페이드 아웃 */
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0) 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 480px;
+  width: 100%;
+}
+
+.top-bar {
+  position: absolute;
+  top: 24px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
+}
+
+.city-logo {
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.hero-content h1 {
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 12px;
+  letter-spacing: -0.03em;
+  color: #ffffff; /* 제목 글씨 밝게(흰색) 명시 */
+  text-shadow: 0 4px 16px rgba(15, 23, 42, 0.45);
+  font-family: var(--font-family);
+}
+
+.hero-content p {
+  font-size: 1.2rem;
+  font-weight: 500;
+  margin-bottom: 36px;
+  color: rgba(255, 255, 255, 0.95); /* 설명 글씨 밝게(흰색) 명시 */
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 8px rgba(15, 23, 42, 0.4);
+}
+
+/* Glassmorphism Start Button */
+.start-btn {
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--white);
+  box-shadow: 0 8px 32px 0 rgba(15, 23, 42, 0.25), 
+              inset 0 1px 1px rgba(255, 255, 255, 0.15);
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.start-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.3), 
+              0 0 24px rgba(255, 255, 255, 0.15),
+              inset 0 1px 1px rgba(255, 255, 255, 0.2);
+}
+
+.start-btn:active {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+}
+
+/* Mascot Layout & Animation */
+.mascot-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 24px 10px 18px; /* Asymmetric for optical balance */
+}
+
+.mascot-inline-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0px 4px 6px rgba(0, 0, 0, 0.15));
+  animation: floatMascot 2.5s infinite ease-in-out;
+}
+
+@keyframes floatMascot {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* Course Recommendations Section */
+.recommendation-section {
+  padding: 36px 20px;
+}
+
+.recommendation-section h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 20px;
+  color: var(--text-dark);
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.course-carousel {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 4px 4px 20px 4px;
+  scrollbar-width: none; /* Firefox */
+}
+
+.course-carousel::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
+
+.course-card-mini {
+  min-width: 260px;
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.course-card-mini:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-lg);
+  border-color: rgba(0, 85, 212, 0.15);
+}
+
+.card-img {
+  height: 130px;
+  position: relative;
+  background-color: var(--primary-light);
+}
+
+.placeholder-bg1 {
+  background: linear-gradient(135deg, #1e3c72, #2a5298);
+}
+
+.placeholder-bg2 {
+  background: linear-gradient(135deg, #ff7b54, #ffb085);
+}
+
+.card-info {
+  padding: 18px;
+}
+
+.card-info h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text-dark);
+  letter-spacing: -0.01em;
+}
+
+.card-info p {
+  font-size: 0.85rem;
+  color: var(--text-light);
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
+.tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tag {
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 0.75rem;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* 모바일 환경 대응 반응형 스타일 */
+@media (max-width: 480px) {
+  .hero-section {
+    height: 380px; /* 모바일 화면에 맞춰 높이 조절 */
+    padding: 16px;
+  }
+  
+  .hero-section::before {
+    /* 모바일에서는 페이드 비율 조정 */
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+  }
+  
+  .hero-content h1 {
+    font-size: 2.25rem; /* 3.5rem에서 모바일 사이즈로 축소하여 줄바꿈 방지 */
+    margin-bottom: 8px;
+  }
+  
+  .hero-content p {
+    font-size: 0.98rem; /* 1.2rem에서 축소 */
+    margin-bottom: 24px;
+  }
+  
+  .start-btn {
+    font-size: 0.95rem;
+  }
+  
+  .mascot-btn {
+    gap: 8px;
+    padding: 8px 18px 8px 12px;
+  }
+  
+  .mascot-inline-img {
+    width: 32px; /* 캐릭터 크기 축소 */
+    height: 32px;
+  }
+  
+  .top-bar {
+    top: 16px;
+    left: 16px;
+    right: 16px;
+  }
+  
+  .city-logo {
+    height: 26px; /* 포항시 CI 크기 축소 */
+  }
+  
+  .recommendation-section {
+    padding: 28px 16px;
+  }
+  
+  .recommendation-section h2 {
+    font-size: 1.15rem;
+    margin-bottom: 16px;
+  }
+  
+  .course-carousel {
+    gap: 14px;
+    padding-bottom: 14px;
+  }
+  
+  .course-card-mini {
+    min-width: 220px; /* 모바일 카드 너비 축소 */
+  }
+  
+  .card-img {
+    height: 110px;
+  }
+  
+  .card-info {
+    padding: 14px;
+  }
+  
+  .card-info h3 {
+    font-size: 1.0rem;
+  }
+  
+  .card-info p {
+    font-size: 0.8rem;
+    margin-bottom: 10px;
+  }
+  
+  .tag {
+    font-size: 0.7rem;
+    padding: 4px 8px;
+  }
+}
