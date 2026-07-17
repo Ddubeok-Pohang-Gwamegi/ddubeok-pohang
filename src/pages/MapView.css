@@ -42,7 +42,8 @@
   padding: 14px 18px 12px;
   background-color: var(--white);
   border-bottom: 1px solid var(--border-color);
-  z-index: 10;
+  position: relative;
+  z-index: 1000;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -304,11 +305,65 @@
   margin-bottom: 18px;
 }
 
-.timeline-header-row h2 {
+.timeline-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.timeline-header-title h2 {
   font-size: 1.15rem;
   font-weight: 800;
   color: var(--text-dark);
   letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.edit-course-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.edit-course-btn:hover {
+  background: #e2e8f0;
+  color: var(--text-dark);
+}
+
+.edit-course-btn.active {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--white);
+  box-shadow: 0 2px 8px rgba(0, 85, 212, 0.3);
+}
+
+.mock-warning-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  color: #b91c1c;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+  animation: slideDown 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .exit-course-btn {
@@ -343,6 +398,56 @@
   gap: 12px;
   margin-bottom: 8px;
   cursor: pointer;
+  position: relative;
+}
+
+.drag-handle {
+  display: flex;
+  align-items: center;
+  color: #cbd5e1;
+  cursor: grab;
+  margin-right: -4px;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.delete-spot-btn {
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  transform: translateY(-50%) scale(0.9);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: white;
+  border: 1px solid #fecaca;
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.timeline-item.edit-mode:hover .delete-spot-btn {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  right: -16px;
+}
+
+.delete-spot-btn:hover {
+  background: #fef2f2;
+  color: #dc2626;
+  transform: translateY(-50%) scale(1.1) !important;
+}
+
+.timeline-item.edit-mode .timeline-content {
+  border-style: dashed;
+  cursor: default;
 }
 
 .timeline-marker {
@@ -437,6 +542,25 @@
   border-radius: 10px;
 }
 
+.poi-tags-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.poi-access-rating {
+  display: flex;
+  gap: 2px;
+}
+
+.poi-access-rating svg.active {
+  color: var(--secondary-color);
+}
+
+.poi-access-rating svg.inactive {
+  color: #e2e8f0;
+}
+
 /* ── 이동 수단 ── */
 .timeline-transit {
   display: flex;
@@ -483,6 +607,79 @@
   font-weight: 700;
   font-size: 0.75rem;
   margin-top: 2px;
+}
+
+/* ── 가성비 비교 인포그래픽 ── */
+.transit-comparison {
+  margin-top: 12px;
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  width: 100%;
+}
+
+.comparison-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+}
+
+.comp-label {
+  width: 32px;
+  font-weight: 700;
+}
+.comp-label.taxi { color: #64748b; }
+.comp-label.bus { color: var(--primary-color); }
+
+.comp-bar-container {
+  flex: 1;
+  background: #f1f5f9;
+  height: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.comp-bar {
+  height: 100%;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  color: white;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.comp-bar.taxi { background: #94a3b8; }
+.comp-bar.bus { background: var(--primary-color); }
+
+.comp-cost {
+  font-weight: 600;
+  width: 45px;
+  text-align: right;
+  color: #64748b;
+}
+
+.comp-cost.save {
+  color: var(--secondary-color);
+  font-weight: 800;
+}
+
+.comparison-result {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
+  font-size: 0.75rem;
+  color: var(--text-dark);
+  text-align: center;
+}
+
+.comparison-result strong {
+  color: var(--secondary-color);
+  font-weight: 800;
 }
 
 /* ── 기본 모드: 코스 선택 안내 패널 ── */

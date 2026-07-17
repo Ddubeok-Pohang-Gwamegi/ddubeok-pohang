@@ -1,11 +1,20 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Clock, Tag } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Tag, Footprints, Plus, Check } from 'lucide-react';
 import { getSpotById } from '../data/spots';
 import './POIDetail.css';
 
 function POIDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [showToast, setShowToast] = useState(false);
+
+  const handleAddToCourse = () => {
+    setShowToast(true);
+    setTimeout(() => {
+      setShowToast(false);
+    }, 2500);
+  };
 
   // spots.js 데이터 활용
   const spot = getSpotById(id);
@@ -81,7 +90,18 @@ function POIDetail() {
 
         {/* 뚜벅이 접근성 */}
         <div className="poi-section access-section">
-          <h2>🚌 뚜벅이 접근성 정보</h2>
+          <div className="access-header">
+            <h2>뚜벅이 접근성</h2>
+            <div className="access-rating">
+              {[...Array(3)].map((_, i) => (
+                <Footprints 
+                  key={i} 
+                  size={18} 
+                  className={i < (spot.accessibilityRating || 2) ? 'active' : 'inactive'} 
+                />
+              ))}
+            </div>
+          </div>
           <p className="poi-desc">{spot.accessDesc}</p>
         </div>
 
@@ -102,13 +122,30 @@ function POIDetail() {
           </div>
         )}
 
-        {/* 코스로 돌아가기 버튼 */}
-        <button
-          className="btn btn-primary btn-full back-to-course-btn"
-          onClick={() => navigate('/map')}
-        >
-          코스로 돌아가기
-        </button>
+        {/* 하단 버튼 2개 */}
+        <div className="poi-action-buttons">
+          <button
+            className="btn btn-outline back-to-map-btn"
+            onClick={() => navigate('/map')}
+          >
+            지도로 돌아가기
+          </button>
+          <button
+            className="btn btn-primary add-to-course-btn"
+            onClick={handleAddToCourse}
+          >
+            <Plus size={18} />
+            내 코스에 담기
+          </button>
+        </div>
+      </div>
+
+      {/* 토스트 메시지 (시각적 피드백 목업) */}
+      <div className={`toast-message ${showToast ? 'show' : ''}`}>
+        <div className="toast-icon">
+          <Check size={16} />
+        </div>
+        <span>코스에 스팟이 추가되었습니다!</span>
       </div>
     </div>
   );

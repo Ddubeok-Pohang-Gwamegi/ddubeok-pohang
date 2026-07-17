@@ -24,7 +24,7 @@
   justify-content: center;
   color: var(--text-light);
   gap: 4px;
-  width: 33.33%;
+  width: 25%;
   height: 100%;
   transition: all 0.2s ease;
 }

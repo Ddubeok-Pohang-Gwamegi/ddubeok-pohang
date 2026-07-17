@@ -57,6 +57,13 @@ function Courses() {
                   <span className="route-text">{routeText}</span>
                 </div>
 
+                {course.savedCost && (
+                  <div className="saved-cost-badge">
+                    <span className="saved-cost-icon">💡</span>
+                    <span className="saved-cost-text">{course.savedCost}</span>
+                  </div>
+                )}
+
                 <div className="course-details">
                   <div className="detail-item">
                     <Clock size={16} />

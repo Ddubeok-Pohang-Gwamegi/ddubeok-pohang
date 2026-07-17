@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Map as MapIcon, Compass } from 'lucide-react';
+import { Home, Map as MapIcon, Compass, UserCircle } from 'lucide-react';
 import './BottomNav.css';
 
 function BottomNav() {
@@ -23,6 +23,10 @@ function BottomNav() {
       <Link to="/map" className={`nav-item ${isActive('/map') ? 'active' : ''}`}>
         <MapIcon size={24} />
         <span>지도</span>
+      </Link>
+      <Link to="/profile" className={`nav-item ${isActive('/profile') ? 'active' : ''}`}>
+        <UserCircle size={24} />
+        <span>마이</span>
       </Link>
     </nav>
   );

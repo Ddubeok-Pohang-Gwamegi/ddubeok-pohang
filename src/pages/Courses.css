@@ -1,7 +1,6 @@
 .courses-page {
   padding: 36px 24px;
   background-color: var(--background-color);
-  min-height: 100vh;
 }
 
 .courses-header {
@@ -162,15 +161,34 @@
 
 .route {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
-  color: var(--text-light);
-  font-size: 0.82rem;
-  margin-bottom: 18px;
-  background-color: var(--background-color);
-  padding: 9px 13px;
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--border-color);
+  background: var(--background-color);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+}
+
+/* 절약 비용 배지 */
+.saved-cost-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #fff0ec 0%, #ffece6 100%);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 16px;
+  border: 1px solid rgba(255, 93, 56, 0.15);
+}
+
+.saved-cost-icon {
+  font-size: 0.95rem;
+}
+
+.saved-cost-text {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--secondary-color);
 }
 
 .route-text {
