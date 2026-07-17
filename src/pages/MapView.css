@@ -55,6 +55,36 @@
   min-width: 0;
 }
 
+/* 길안내 모드 전용 스타일 */
+.map-nav-back-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  background: var(--primary-light);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  cursor: pointer;
+  margin-bottom: 6px;
+  transition: background 0.2s;
+}
+.map-nav-back-btn:hover { background: #dbeafe; }
+
+.map-nav-mode-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-color);
+  color: white;
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .map-title h1 {
   font-size: 1.1rem;
   font-weight: 800;

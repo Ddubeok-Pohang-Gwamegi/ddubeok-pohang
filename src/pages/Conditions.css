@@ -350,3 +350,72 @@ input:checked + .slider:before {
   cursor: not-allowed;
   transform: none;
 }
+
+/* ── 모바일 최적화 ── */
+@media (max-width: 480px) {
+  .wizard-nav {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .wizard-content-wrapper {
+    padding: 8px 16px 24px;
+  }
+
+  .step-header {
+    margin-bottom: 20px;
+  }
+
+  .step-header h2 {
+    font-size: 1.3rem;
+  }
+
+  .step-header p {
+    font-size: 0.85rem;
+  }
+
+  .wizard-option-btn {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .option-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .option-text strong {
+    font-size: 0.95rem;
+  }
+
+  .option-text span {
+    font-size: 0.77rem;
+  }
+
+  .wizard-tag-btn {
+    padding: 18px 8px;
+    gap: 8px;
+  }
+
+  .tag-emoji {
+    font-size: 1.8rem;
+  }
+
+  .tag-label {
+    font-size: 0.85rem;
+  }
+
+  .wizard-footer {
+    padding: 12px 16px 16px;
+  }
+
+  .wizard-next-btn {
+    padding: 15px;
+    font-size: 1rem;
+  }
+
+  .taxi-toggle-card {
+    padding: 14px 16px;
+    margin-top: 16px;
+  }
+}

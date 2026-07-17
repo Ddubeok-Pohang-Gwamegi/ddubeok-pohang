@@ -125,7 +125,78 @@ export const ALL_COURSES = [
   },
 ];
 
-/** id로 코스 단건 조회 */
+// 사용자 코스 목업 데이터
+export const USER_COURSES = [
+  {
+    id: 101,
+    author: '뚜벅이마스터',
+    authorAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150',
+    createdAt: '2시간 전',
+    title: '나만 알고 싶은 영일대 숨은 핫플 코스',
+    description: '스페이스워크 야경 보고 내려와서 조용하게 맥주 한 잔 하기 좋은 루트입니다. 추천해요!',
+    duration: '3시간',
+    cost: '약 15,000원',
+    walking: '조금 걷기',
+    difficulty: '쉬움',
+    coverImage: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80',
+    tags: ['바다', '야경', '조용한'],
+    spotsCount: 4,
+    likes: 124,
+    comments: 12,
+    mapCenter: [36.0553, 129.3797],
+    mapZoom: 14,
+    steps: [
+      {
+        spotId: 3, // 영일대
+        order: 1,
+        duration: '1시간',
+        transit: { type: 'walk', duration: '15분' }
+      },
+      {
+        spotId: 4, // 스페이스워크
+        order: 2,
+        duration: '1시간',
+        transit: null
+      }
+    ]
+  },
+  {
+    id: 102,
+    author: '포항바다바람',
+    authorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150',
+    createdAt: '어제',
+    title: '돈 없는 대학생의 극강 가성비 먹방 코스',
+    description: '죽도시장 칼제비 먹고 근처 저렴한 로컬 카페 도는 루트. 교통비 포함 만원이면 충분합니다.',
+    duration: '4시간',
+    cost: '약 10,000원',
+    walking: '보통',
+    difficulty: '보통',
+    coverImage: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80',
+    tags: ['가성비', '먹방', '시장'],
+    spotsCount: 3,
+    likes: 89,
+    comments: 5,
+    mapCenter: [36.0326, 129.3648],
+    mapZoom: 14,
+    steps: [
+      {
+        spotId: 2, // 죽도시장
+        order: 1,
+        duration: '2시간',
+        transit: { type: 'walk', duration: '10분' }
+      },
+      {
+        spotId: 6, // 중앙상가
+        order: 2,
+        duration: '2시간',
+        transit: null
+      }
+    ]
+  }
+];
+
+/** id로 코스 단건 조회 (AI 코스와 유저 코스 모두 검색) */
 export function getCourseById(id) {
-  return ALL_COURSES.find((c) => String(c.id) === String(id));
+  return ALL_COURSES.find((c) => String(c.id) === String(id)) || 
+         USER_COURSES.find((c) => String(c.id) === String(id));
 }

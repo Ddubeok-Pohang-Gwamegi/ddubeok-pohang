@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet';
-import { Bus, Footprints, MapPin, ChevronDown, X, ListOrdered, Edit2, Trash2, GripVertical, AlertTriangle } from 'lucide-react';
+import { Bus, Footprints, MapPin, ChevronDown, X, ListOrdered, Edit2, Trash2, GripVertical, AlertTriangle, Navigation, ArrowLeft } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -63,6 +63,7 @@ function MapView() {
   const navigate = useNavigate();
 
   const courseIdParam = searchParams.get('courseId');
+  const isNavigationMode = searchParams.get('mode') === 'navigation';
   const activeCourse = courseIdParam ? getCourseById(courseIdParam) : null;
 
   const [activeSpot, setActiveSpot] = useState(null);
@@ -129,12 +130,31 @@ function MapView() {
         {/* 헤더 */}
         <div className="map-header">
           <div className="map-title">
-            <h1>{activeCourse ? activeCourse.title : '포항 뚜벅이 지도'}</h1>
-            <p>
-              {activeCourse
-                ? `${activeCourse.duration} · ${activeCourse.cost}`
-                : '마커를 클릭해 스팟 정보를 확인하세요'}
-            </p>
+            {/* 길안내 모드: 뒤로가기 버튼 및 모드 배너 */}
+            {isNavigationMode && activeCourse ? (
+              <>
+                <button
+                  className="map-nav-back-btn"
+                  onClick={() => navigate(`/course/${activeCourse.id}`)}
+                >
+                  <ArrowLeft size={16} />
+                  코스 상세로
+                </button>
+                <div className="map-nav-mode-banner">
+                  <Navigation size={14} />
+                  <span>길안내 모드 · {activeCourse.title}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <h1>{activeCourse ? activeCourse.title : '포항 뚜벅이 지도'}</h1>
+                <p>
+                  {activeCourse
+                    ? `${activeCourse.duration} · ${activeCourse.cost}`
+                    : '마커를 클릭해 스팟 정보를 확인하세요'}
+                </p>
+              </>
+            )}
           </div>
 
           {/* 코스 선택 드롭다운 */}

@@ -1,19 +1,55 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Clock, CreditCard, Footprints, ChevronRight } from 'lucide-react';
-import { ALL_COURSES } from '../data/courses';
+import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus } from 'lucide-react';
+import { ALL_COURSES, USER_COURSES } from '../data/courses';
 import { getSpotById } from '../data/spots';
 import './Courses.css';
 
 function Courses() {
+  const [activeTab, setActiveTab] = useState('ai');
+  const [likedCourses, setLikedCourses] = useState({});
+  const [showCommentModal, setShowCommentModal] = useState(false);
+  const [activeCommentCourseId, setActiveCommentCourseId] = useState(null);
+
+  const toggleLike = (id, e) => {
+    e.preventDefault();
+    setLikedCourses(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
+  };
+
+  const openComments = (id, e) => {
+    e.preventDefault();
+    setActiveCommentCourseId(id);
+    setShowCommentModal(true);
+  };
   return (
     <div className="courses-page">
       <div className="courses-header">
-        <h1>추천 코스</h1>
-        <p>사용자님의 조건에 맞는 맞춤형 코스입니다.</p>
+        <h1>코스 추천</h1>
+        <p>포항과메기가 제안하는 맞춤 코스와 유저들의 코스를 만나보세요.</p>
+        
+        {/* 탭 네비게이션 */}
+        <div className="courses-tabs">
+          <button 
+            className={`tab-btn ${activeTab === 'ai' ? 'active' : ''}`}
+            onClick={() => setActiveTab('ai')}
+          >
+            🤖 AI 맞춤 추천
+          </button>
+          <button 
+            className={`tab-btn ${activeTab === 'user' ? 'active' : ''}`}
+            onClick={() => setActiveTab('user')}
+          >
+            👥 유저 공유 코스
+          </button>
+        </div>
       </div>
 
       <div className="courses-list">
-        {ALL_COURSES.map((course) => {
+        {activeTab === 'ai' ? (
+          ALL_COURSES.map((course) => {
           // 경로 텍스트: step의 spotId로 스팟 이름 조회
           const routeText = course.steps
             .map((step) => getSpotById(step.spotId)?.name ?? '?')
@@ -21,7 +57,7 @@ function Courses() {
 
           return (
             <Link
-              to={`/map?courseId=${course.id}`}
+              to={`/course/${course.id}`}
               key={course.id}
               className="course-card"
             >
@@ -81,8 +117,115 @@ function Courses() {
               </div>
             </Link>
           );
-        })}
+        })
+        ) : (
+          USER_COURSES.map((course) => {
+            const isLiked = likedCourses[course.id];
+            return (
+              <Link to={`/course/${course.id}`} key={course.id} className="course-card user-card-style">
+                {/* 작성자 정보 헤더 */}
+                <div className="user-card-header">
+                  <img src={course.authorAvatar} alt="작성자" className="author-avatar" />
+                  <div className="author-info">
+                    <span className="author-name">{course.author}</span>
+                    <span className="author-time">{course.createdAt}</span>
+                  </div>
+                  <button className="more-btn" onClick={(e) => e.preventDefault()}>
+                    <MoreHorizontal size={18} />
+                  </button>
+                </div>
+
+                {/* 커버 이미지 */}
+                <div
+                  className="course-img user-course-img"
+                  style={{
+                    background: `linear-gradient(to bottom, rgba(15,23,42,0), rgba(15,23,42,0.4)), url('${course.coverImage}') center/cover`,
+                  }}
+                >
+                  <div className="course-tags">
+                    {course.tags.map((tag) => (
+                      <span key={tag} className="tag">#{tag}</span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 코스 정보 */}
+                <div className="course-content">
+                  <h2 className="user-course-title">{course.title}</h2>
+                  <p className="user-course-desc">{course.description}</p>
+                  
+                  <div className="user-course-meta">
+                    <MapPin size={13} />
+                    <span>스팟 {course.spotsCount}개 포함</span>
+                  </div>
+                </div>
+
+                {/* 하단 액션 바 */}
+                <div className="user-card-actions">
+                  <button 
+                    className={`action-btn like-btn ${isLiked ? 'liked' : ''}`}
+                    onClick={(e) => toggleLike(course.id, e)}
+                  >
+                    <Heart size={20} className={isLiked ? 'fill-heart' : ''} />
+                    <span>{course.likes + (isLiked ? 1 : 0)}</span>
+                  </button>
+                  <button 
+                    className="action-btn comment-btn"
+                    onClick={(e) => openComments(course.id, e)}
+                  >
+                    <MessageCircle size={20} />
+                    <span>{course.comments}</span>
+                  </button>
+                </div>
+              </Link>
+            );
+          })
+        )}
       </div>
+
+      {/* 코스 공유하기 FAB (유저 탭에서만 표시) */}
+      {activeTab === 'user' && (
+        <button className="fab-create-course">
+          <Plus size={24} />
+          <span>코스 공유하기</span>
+        </button>
+      )}
+
+      {/* 댓글 모달 (BottomSheet) */}
+      {showCommentModal && (
+        <div className="comment-modal-overlay" onClick={() => setShowCommentModal(false)}>
+          <div className="comment-modal-sheet" onClick={e => e.stopPropagation()}>
+            <div className="comment-modal-header">
+              <h3>댓글</h3>
+              <button className="close-sheet-btn" onClick={() => setShowCommentModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            
+            <div className="comment-list">
+              <div className="comment-item">
+                <div className="comment-avatar" style={{ background: '#fef08a' }}>현</div>
+                <div className="comment-body">
+                  <p className="comment-author">현지인추천 <span className="comment-time">1시간 전</span></p>
+                  <p className="comment-text">여기 진짜 로컬 찐맛집 루트네요 ㅋㅋㅋ 저도 맨날 이 코스로 다녀요.</p>
+                </div>
+              </div>
+              <div className="comment-item">
+                <div className="comment-avatar" style={{ background: '#bfdbfe' }}>T</div>
+                <div className="comment-body">
+                  <p className="comment-author">Traveler01 <span className="comment-time">30분 전</span></p>
+                  <p className="comment-text">감사합니다! 내일 당장 이렇게 다녀와봐야겠어요.</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="comment-input-area">
+              <input type="text" placeholder="댓글을 입력하세요..." className="comment-input" />
+              <button className="comment-submit-btn">등록</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

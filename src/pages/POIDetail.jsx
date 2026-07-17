@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Clock, Tag, Footprints, Plus, Check } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Tag, Footprints, Plus, Check, X } from 'lucide-react';
 import { getSpotById } from '../data/spots';
 import './POIDetail.css';
 
@@ -8,6 +8,7 @@ function POIDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
   const [showToast, setShowToast] = useState(false);
+  const [showGalleryModal, setShowGalleryModal] = useState(false);
 
   const handleAddToCourse = () => {
     setShowToast(true);
@@ -65,6 +66,35 @@ function POIDetail() {
             <MapPin size={14} />
             {spot.address}
           </p>
+        </div>
+
+        {/* 갤러리 (2x2 그리드) */}
+        <div className="poi-gallery-wrapper">
+          <div className="poi-gallery-header">
+            <h3>사진</h3>
+            <button className="see-all-photos-btn" onClick={() => setShowGalleryModal(true)}>모두 보기</button>
+          </div>
+          <div className="poi-gallery-grid">
+            {Array.from({ length: 4 }).map((_, index) => {
+              const galleryImages = spot.gallery || [
+                spot.image,
+                'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=400',
+                'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=400',
+                'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=400',
+                'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400'
+              ];
+              const imgUrl = galleryImages[index];
+              return (
+                <div key={index} className={`grid-gallery-item ${!imgUrl ? 'empty' : ''}`} onClick={() => imgUrl && setShowGalleryModal(true)}>
+                  {imgUrl ? (
+                    <img src={imgUrl} alt={`${spot.name} 사진 ${index + 1}`} />
+                  ) : (
+                    <div className="empty-placeholder"></div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* 소요 시간 */}
@@ -147,6 +177,34 @@ function POIDetail() {
         </div>
         <span>코스에 스팟이 추가되었습니다!</span>
       </div>
+
+      {/* 전체 사진 모달 */}
+      {showGalleryModal && (
+        <div className="gallery-modal-overlay">
+          <div className="gallery-modal">
+            <div className="gallery-modal-header">
+              <h2>사진 모두 보기</h2>
+              <button className="close-modal-btn" onClick={() => setShowGalleryModal(false)}>
+                <X size={24} />
+              </button>
+            </div>
+            <div className="gallery-modal-content">
+              {(spot.gallery || [
+                spot.image,
+                'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800',
+                'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=800',
+                'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=800',
+                'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
+                'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=800'
+              ]).map((imgUrl, index) => (
+                <div key={index} className="modal-gallery-item">
+                  <img src={imgUrl} alt={`${spot.name} 상세 사진 ${index + 1}`} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
