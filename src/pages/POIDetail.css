@@ -14,6 +14,26 @@
   flex-shrink: 0;
 }
 
+.poi-hero.no-image {
+  background: linear-gradient(135deg, #eef4ff 0%, #e2e8f0 100%);
+}
+
+.poi-hero-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: rgba(0, 85, 212, 0.5);
+}
+
+.poi-hero-placeholder span {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
 .poi-hero-overlay {
   position: absolute;
   inset: 0;
@@ -181,7 +201,7 @@
 
 .poi-gallery-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
 }
 
@@ -194,6 +214,8 @@
   background: var(--background-color);
   cursor: pointer;
   transition: transform 0.2s;
+  padding: 0;
+  border: 0;
 }
 
 .grid-gallery-item:not(.empty):hover {
@@ -216,6 +238,49 @@
     #f8fafc 20px
   );
   box-shadow: inset 0 0 10px rgba(0,0,0,0.02);
+}
+
+.poi-photo-pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 18px;
+  color: var(--text-light);
+  background: var(--background-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.poi-basic-info p,
+.poi-basic-info a {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 9px;
+  color: var(--text-light);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.poi-basic-info p > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--primary-color);
+}
+
+.poi-basic-info p strong {
+  flex: 0 0 58px;
+  color: var(--text-dark);
+}
+
+.poi-basic-info a {
+  width: fit-content;
+  color: var(--primary-color);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 /* 소요 시간 */
@@ -271,6 +336,173 @@
   font-size: 0.92rem;
   line-height: 1.7;
   color: var(--text-dark);
+}
+
+.bus-info-section {
+  padding: 18px;
+  background: #f4f8ff;
+  border: 1px solid #dbeafe;
+  border-radius: var(--radius-lg);
+}
+
+.bus-info-heading,
+.bus-arrival-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bus-info-heading h2,
+.bus-arrival-header h3 {
+  margin: 0;
+}
+
+.bus-info-heading > svg {
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+.bus-info-heading p,
+.bus-info-message {
+  margin-top: 4px;
+  color: var(--text-light);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.bus-stop-list,
+.bus-route-list {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.bus-stop-chip,
+.bus-route-chip {
+  flex-shrink: 0;
+  padding: 8px 11px;
+  color: var(--text-dark);
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.bus-stop-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.bus-stop-chip strong {
+  font-size: 0.78rem;
+}
+
+.bus-stop-chip span {
+  color: var(--text-light);
+  font-size: 0.68rem;
+}
+
+.bus-stop-chip.active,
+.bus-route-chip.active {
+  color: var(--primary-color);
+  background: var(--primary-light);
+  border-color: rgba(0, 85, 212, 0.35);
+}
+
+.bus-route-block,
+.bus-arrival-header {
+  margin-top: 18px;
+}
+
+.bus-route-block h3,
+.bus-arrival-header h3 {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.bus-route-chip {
+  min-width: 56px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.bus-route-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 12px;
+  padding: 11px 12px;
+  background: var(--white);
+  border-radius: 12px;
+}
+
+.bus-route-summary strong {
+  color: var(--primary-color);
+  font-size: 0.9rem;
+}
+
+.bus-route-summary span,
+.bus-route-summary small {
+  color: var(--text-light);
+  font-size: 0.72rem;
+}
+
+.bus-arrival-header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  color: var(--primary-color);
+  background: var(--white);
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bus-arrival-header button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.bus-arrival-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.bus-arrival-item {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  background: var(--white);
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+
+.bus-arrival-item strong {
+  color: var(--primary-color);
+}
+
+.bus-arrival-item span {
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.bus-arrival-item small {
+  color: var(--text-light);
+  font-size: 0.68rem;
 }
 
 /* 접근성 섹션 */

@@ -98,6 +98,26 @@
   flex-shrink: 0;
 }
 
+.sheet-image.no-image {
+  background: linear-gradient(135deg, #eef4ff 0%, #e2e8f0 100%);
+}
+
+.sheet-image-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 7px;
+  color: rgba(0, 85, 212, 0.45);
+}
+
+.sheet-image-placeholder span {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .sheet-image-overlay {
   position: absolute;
   inset: 0;

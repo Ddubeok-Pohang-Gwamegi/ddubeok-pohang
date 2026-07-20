@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogIn, GitBranch, Globe, ChevronRight, LogOut, Trash2 } from 'lucide-react';
+import { ArrowLeft, LogIn, GitBranch, Globe, LogOut, Trash2 } from 'lucide-react';
 import './ProfileSubPage.css';
 
 function AccountSettings() {

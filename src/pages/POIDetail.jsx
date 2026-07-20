@@ -1,14 +1,211 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Clock, Tag, Footprints, Plus, Check, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, MapPin, Clock, Footprints, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone } from 'lucide-react';
 import { getSpotById } from '../data/spots';
+import { loadTourSpotDetail, loadTourSpots } from '../services/tourSpots';
+import {
+  loadBusArrivals,
+  loadBusRoute,
+  loadNearbyBusStops,
+  loadPhotoCandidates,
+  loadStopRoutes,
+  searchAdditionalPlaces,
+} from '../services/supplementaryApis';
 import './POIDetail.css';
+
+function normalizePlaceName(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .toLocaleLowerCase('ko-KR')
+    .replace(/[^0-9a-z가-힣]/g, '');
+}
+
+async function enrichGenericSpot(spot) {
+  const [placeResult, photoResult] = await Promise.allSettled([
+    searchAdditionalPlaces(spot.name, {
+      lat: spot.lat,
+      lng: spot.lng,
+      radius: 5000,
+      size: 5,
+    }),
+    loadPhotoCandidates(spot.name),
+  ]);
+  const targetName = normalizePlaceName(spot.name);
+  const places = placeResult.status === 'fulfilled' ? placeResult.value?.places ?? [] : [];
+  const matchedPlace = places.find((place) => {
+    const placeName = normalizePlaceName(place.name);
+    return placeName === targetName || placeName.includes(targetName) || targetName.includes(placeName);
+  });
+  const photos = photoResult.status === 'fulfilled'
+    ? (photoResult.value?.photos ?? []).filter((photo) => photo.imageUrl)
+    : [];
+  const gallery = [spot.image, ...photos.map((photo) => photo.imageUrl)]
+    .filter(Boolean)
+    .filter((url, index, all) => all.indexOf(url) === index)
+    .slice(0, 12);
+
+  return {
+    ...spot,
+    address: spot.address || matchedPlace?.address || '',
+    image: spot.image || gallery[0] || '',
+    gallery,
+    telephone: spot.telephone || spot.phone || matchedPlace?.phone || '',
+    placeUrl: spot.placeUrl || matchedPlace?.placeUrl || '',
+  };
+}
 
 function POIDetail() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams();
   const [showToast, setShowToast] = useState(false);
   const [showGalleryModal, setShowGalleryModal] = useState(false);
+  const localSpot = getSpotById(id);
+  const passedSpot = location.state?.spot ?? null;
+  const [remoteSpot, setRemoteSpot] = useState(null);
+  const [detailStatus, setDetailStatus] = useState(localSpot ? 'ready' : 'loading');
+  const [busStops, setBusStops] = useState([]);
+  const [busStatus, setBusStatus] = useState('idle');
+  const [selectedStopId, setSelectedStopId] = useState('');
+  const [stopRoutes, setStopRoutes] = useState([]);
+  const [busArrivals, setBusArrivals] = useState([]);
+  const [selectedRoute, setSelectedRoute] = useState(null);
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [transitStatus, setTransitStatus] = useState('idle');
+  const spot = localSpot ?? remoteSpot;
+  const busTarget = spot?.type === 'api_spot' ? spot : passedSpot;
+
+  useEffect(() => {
+    if (localSpot) {
+      setDetailStatus('ready');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setDetailStatus('loading');
+    const loadDetail = async () => {
+      let baseSpot = passedSpot;
+      if (!baseSpot) {
+        const listPayload = await loadTourSpots();
+        baseSpot = listPayload.spots.find((entry) => (
+          String(entry.id) === String(id) || String(entry.contentId) === String(id)
+        ));
+      }
+
+      if (baseSpot?.contentId) {
+        try {
+          const payload = await loadTourSpotDetail(baseSpot.contentId);
+          return { ...baseSpot, ...payload.spot, id: baseSpot.id };
+        } catch {
+          return enrichGenericSpot(baseSpot);
+        }
+      }
+      if (baseSpot) return enrichGenericSpot(baseSpot);
+
+      const payload = await loadTourSpotDetail(id);
+      return payload.spot;
+    };
+
+    loadDetail()
+      .then((loadedSpot) => {
+        if (cancelled) return;
+        setRemoteSpot(loadedSpot);
+        setDetailStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setDetailStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, localSpot, passedSpot]);
+
+  useEffect(() => {
+    if (
+      busTarget?.type !== 'api_spot'
+      || !Number.isFinite(busTarget.lat)
+      || !Number.isFinite(busTarget.lng)
+    ) {
+      setBusStops([]);
+      setSelectedStopId('');
+      setBusStatus('idle');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setBusStatus('loading');
+    loadNearbyBusStops(busTarget.lat, busTarget.lng)
+      .then((payload) => {
+        if (cancelled) return;
+        const stops = (payload.stops ?? []).slice(0, 5);
+        setBusStops(stops);
+        setSelectedStopId(stops[0]?.stopId ?? '');
+        setBusStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setBusStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [busTarget?.id, busTarget?.lat, busTarget?.lng, busTarget?.type]);
+
+  useEffect(() => {
+    if (!selectedStopId) {
+      setStopRoutes([]);
+      setBusArrivals([]);
+      setTransitStatus('idle');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setTransitStatus('loading');
+    setSelectedRoute(null);
+    setRouteInfo(null);
+    Promise.all([loadStopRoutes(selectedStopId), loadBusArrivals(selectedStopId)])
+      .then(([routesPayload, arrivalsPayload]) => {
+        if (cancelled) return;
+        setStopRoutes((routesPayload.routes ?? []).slice(0, 12));
+        setBusArrivals(arrivalsPayload.arrivals ?? []);
+        setTransitStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setTransitStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedStopId]);
+
+  const handleRouteSelect = async (route) => {
+    setSelectedRoute(route);
+    setTransitStatus('loading');
+    try {
+      const [routePayload, arrivalsPayload] = await Promise.all([
+        loadBusRoute(route.routeId),
+        loadBusArrivals(selectedStopId, route.routeId),
+      ]);
+      setRouteInfo(routePayload.route);
+      setBusArrivals(arrivalsPayload.arrivals ?? []);
+      setTransitStatus('ready');
+    } catch {
+      setRouteInfo(null);
+      setBusArrivals([]);
+      setTransitStatus('error');
+    }
+  };
+
+  const refreshArrivals = async () => {
+    if (!selectedStopId) return;
+    setTransitStatus('loading');
+    try {
+      const payload = await loadBusArrivals(selectedStopId, selectedRoute?.routeId);
+      setBusArrivals(payload.arrivals ?? []);
+      setTransitStatus('ready');
+    } catch {
+      setTransitStatus('error');
+    }
+  };
 
   const handleAddToCourse = () => {
     setShowToast(true);
@@ -17,11 +214,18 @@ function POIDetail() {
     }, 2500);
   };
 
-  // spots.js 데이터 활용
-  const spot = getSpotById(id);
+  if (detailStatus === 'loading') {
+    return (
+      <div className="poi-detail-page">
+        <div className="poi-content" style={{ padding: '40px 24px', textAlign: 'center' }}>
+          <p style={{ color: 'var(--text-light)' }}>관광 정보를 불러오는 중입니다.</p>
+        </div>
+      </div>
+    );
+  }
 
   // 데이터가 없을 경우 fallback
-  if (!spot) {
+  if (detailStatus === 'error' || !spot) {
     return (
       <div className="poi-detail-page">
         <div className="poi-nav-bar">
@@ -36,16 +240,39 @@ function POIDetail() {
     );
   }
 
-  const typeLabel = spot.type === 'bus_stop' ? '🚌 버스 정류장' : '📍 관광 스팟';
+  const typeLabel = spot.type === 'bus_stop'
+    ? '🚌 버스 정류장'
+    : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
   const typeBadgeClass = spot.type === 'bus_stop' ? 'badge-bus' : 'badge-spot';
-
+  const isApiSpot = spot.type === 'api_spot';
+  const prototypeGallery = [
+    spot.image,
+    'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800',
+    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=800',
+    'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=800',
+    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
+    'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=800',
+  ];
+  const galleryImages = spot.gallery?.length
+    ? spot.gallery
+    : isApiSpot
+      ? [spot.image].filter(Boolean)
+      : prototypeGallery;
+  const infoUrl = /^https?:\/\//i.test(spot.homepage ?? '') ? spot.homepage : spot.placeUrl;
+  const hasOperationInfo = Object.values(spot.operation ?? {}).some(Boolean);
   return (
     <div className="poi-detail-page">
       {/* 히어로 이미지 */}
       <div
-        className="poi-hero"
-        style={{ backgroundImage: `url(${spot.image})` }}
+        className={`poi-hero ${spot.image ? '' : 'no-image'}`}
+        style={spot.image ? { backgroundImage: `url(${spot.image})` } : undefined}
       >
+        {!spot.image && (
+          <div className="poi-hero-placeholder">
+            <ImageOff size={34} aria-hidden="true" />
+            <span>사진 준비 중</span>
+          </div>
+        )}
         <div className="poi-hero-overlay">
           <button className="back-btn" onClick={() => navigate(-1)} aria-label="뒤로가기">
             <ArrowLeft size={24} />
@@ -64,7 +291,7 @@ function POIDetail() {
           </div>
           <p className="poi-address">
             <MapPin size={14} />
-            {spot.address}
+            {spot.address || '주소 정보 없음'}
           </p>
         </div>
 
@@ -72,40 +299,37 @@ function POIDetail() {
         <div className="poi-gallery-wrapper">
           <div className="poi-gallery-header">
             <h3>사진</h3>
-            <button className="see-all-photos-btn" onClick={() => setShowGalleryModal(true)}>모두 보기</button>
+            {galleryImages.length > 1 && (
+              <button className="see-all-photos-btn" onClick={() => setShowGalleryModal(true)}>모두 보기</button>
+            )}
           </div>
-          <div className="poi-gallery-grid">
-            {Array.from({ length: 4 }).map((_, index) => {
-              const galleryImages = spot.gallery || [
-                spot.image,
-                'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=400',
-                'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=400',
-                'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=400',
-                'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=400'
-              ];
-              const imgUrl = galleryImages[index];
-              return (
-                <div key={index} className={`grid-gallery-item ${!imgUrl ? 'empty' : ''}`} onClick={() => imgUrl && setShowGalleryModal(true)}>
-                  {imgUrl ? (
-                    <img src={imgUrl} alt={`${spot.name} 사진 ${index + 1}`} />
-                  ) : (
-                    <div className="empty-placeholder"></div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {galleryImages.length > 0 ? (
+            <div className="poi-gallery-grid">
+              {galleryImages.slice(0, 4).map((imgUrl, index) => (
+                <button key={imgUrl} type="button" className="grid-gallery-item" onClick={() => setShowGalleryModal(true)}>
+                  <img src={imgUrl} alt={`${spot.name} 사진 ${index + 1}`} loading="lazy" decoding="async" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="poi-photo-pending">
+              <ImageOff size={22} aria-hidden="true" />
+              <span>등록된 사진이 없어 준비 중입니다.</span>
+            </div>
+          )}
         </div>
 
         {/* 소요 시간 */}
-        <div className="poi-duration-row">
-          <Clock size={15} />
-          <span>{spot.duration}</span>
-        </div>
+        {spot.duration && (
+          <div className="poi-duration-row">
+            <Clock size={15} />
+            <span>{spot.duration}</span>
+          </div>
+        )}
 
         {/* 태그 */}
         <div className="poi-tags">
-          {spot.tags.map((tag) => (
+          {(spot.tags ?? []).map((tag) => (
             <span key={tag} className="tag">
               #{tag}
             </span>
@@ -115,11 +339,118 @@ function POIDetail() {
         {/* 장소 소개 */}
         <div className="poi-section">
           <h2>장소 소개</h2>
-          <p className="poi-desc">{spot.description}</p>
+          <p className="poi-desc">{spot.description || '등록된 장소 소개가 없습니다.'}</p>
         </div>
 
+        {(spot.telephone || infoUrl || hasOperationInfo) && (
+          <div className="poi-section poi-basic-info">
+            <h2>이용 정보</h2>
+            {spot.telephone && (
+              <p><Phone size={15} aria-hidden="true" /><span>{spot.telephone}</span></p>
+            )}
+            {spot.operation?.useTime && <p><strong>이용 시간</strong><span>{spot.operation.useTime}</span></p>}
+            {spot.operation?.restDate && <p><strong>쉬는 날</strong><span>{spot.operation.restDate}</span></p>}
+            {spot.operation?.parking && <p><strong>주차</strong><span>{spot.operation.parking}</span></p>}
+            {infoUrl && (
+              <a href={infoUrl} target="_blank" rel="noreferrer">
+                장소 정보 확인 <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
+
+        {isApiSpot && (
+          <div className="poi-section bus-info-section">
+            <div className="bus-info-heading">
+              <div>
+                <h2>주변 버스 정보</h2>
+                <p>가까운 정류장과 현재 도착 예정 버스를 확인해 보세요.</p>
+              </div>
+              <Bus size={22} aria-hidden="true" />
+            </div>
+
+            {busStatus === 'loading' && <p className="bus-info-message">주변 정류장을 찾고 있습니다.</p>}
+            {busStatus === 'error' && <p className="bus-info-message">버스 정보를 불러오지 못했습니다.</p>}
+            {busStatus === 'ready' && busStops.length === 0 && (
+              <p className="bus-info-message">주변에서 확인되는 정류장이 없습니다.</p>
+            )}
+
+            {busStops.length > 0 && (
+              <>
+                <div className="bus-stop-list" aria-label="주변 정류장">
+                  {busStops.map((stop) => (
+                    <button
+                      type="button"
+                      key={stop.stopId}
+                      className={`bus-stop-chip ${selectedStopId === stop.stopId ? 'active' : ''}`}
+                      onClick={() => setSelectedStopId(stop.stopId)}
+                    >
+                      <strong>{stop.name}</strong>
+                      {stop.stopNumber && <span>{stop.stopNumber}</span>}
+                    </button>
+                  ))}
+                </div>
+
+                {stopRoutes.length > 0 && (
+                  <div className="bus-route-block">
+                    <h3>이 정류장을 지나는 버스</h3>
+                    <div className="bus-route-list">
+                      {stopRoutes.map((route) => (
+                        <button
+                          type="button"
+                          key={route.routeId}
+                          className={`bus-route-chip ${selectedRoute?.routeId === route.routeId ? 'active' : ''}`}
+                          onClick={() => handleRouteSelect(route)}
+                        >
+                          {route.routeNumber}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {routeInfo && (
+                  <div className="bus-route-summary">
+                    <strong>{routeInfo.routeNumber}</strong>
+                    <span>{routeInfo.startStopName} → {routeInfo.endStopName}</span>
+                    <small>
+                      첫차 {routeInfo.firstBusTime || '-'} · 막차 {routeInfo.lastBusTime || '-'}
+                      {routeInfo.intervalMinutes ? ` · 배차 약 ${routeInfo.intervalMinutes}분` : ''}
+                    </small>
+                  </div>
+                )}
+
+                <div className="bus-arrival-header">
+                  <h3>{selectedRoute ? `${selectedRoute.routeNumber} 도착 예정` : '도착 예정 버스'}</h3>
+                  <button type="button" onClick={refreshArrivals} disabled={transitStatus === 'loading'}>
+                    <RefreshCw size={14} aria-hidden="true" />
+                    새로고침
+                  </button>
+                </div>
+
+                {transitStatus === 'loading' && <p className="bus-info-message">버스 도착정보를 확인하고 있습니다.</p>}
+                {transitStatus === 'error' && <p className="bus-info-message">현재 도착정보를 불러오지 못했습니다.</p>}
+                {transitStatus === 'ready' && busArrivals.length === 0 && (
+                  <p className="bus-info-message">현재 확인되는 도착 예정 버스가 없습니다.</p>
+                )}
+                {busArrivals.length > 0 && (
+                  <div className="bus-arrival-list">
+                    {busArrivals.slice(0, 6).map((arrival) => (
+                      <div key={`${arrival.routeId}-${arrival.arrivalSeconds}`} className="bus-arrival-item">
+                        <strong>{arrival.routeNumber}</strong>
+                        <span>약 {arrival.arrivalMinutes}분 후</span>
+                        {arrival.remainingStops !== null && <small>{arrival.remainingStops}개 정류장 전</small>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         {/* 뚜벅이 접근성 */}
-        <div className="poi-section access-section">
+        {!isApiSpot && <div className="poi-section access-section">
           <div className="access-header">
             <h2>뚜벅이 접근성</h2>
             <div className="access-rating">
@@ -133,7 +464,7 @@ function POIDetail() {
             </div>
           </div>
           <p className="poi-desc">{spot.accessDesc}</p>
-        </div>
+        </div>}
 
         {/* 다음 이동 수단 */}
         {spot.transit && (
@@ -189,16 +520,9 @@ function POIDetail() {
               </button>
             </div>
             <div className="gallery-modal-content">
-              {(spot.gallery || [
-                spot.image,
-                'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800',
-                'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=800',
-                'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=800',
-                'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
-                'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=800'
-              ]).map((imgUrl, index) => (
+              {galleryImages.map((imgUrl, index) => (
                 <div key={index} className="modal-gallery-item">
-                  <img src={imgUrl} alt={`${spot.name} 상세 사진 ${index + 1}`} />
+                  <img src={imgUrl} alt={`${spot.name} 상세 사진 ${index + 1}`} loading="lazy" decoding="async" />
                 </div>
               ))}
             </div>

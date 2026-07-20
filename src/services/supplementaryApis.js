@@ -1,0 +1,69 @@
+async function fetchJson(path) {
+  const response = await fetch(path, { headers: { Accept: 'application/json' } });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload?.error?.message ?? `Request failed: ${response.status}`);
+  }
+  return payload;
+}
+
+const inFlightRequests = new Map();
+
+function fetchStableJson(path) {
+  if (!inFlightRequests.has(path)) {
+    const request = fetchJson(path).finally(() => inFlightRequests.delete(path));
+    inFlightRequests.set(path, request);
+  }
+  return inFlightRequests.get(path);
+}
+
+function withParams(path, params) {
+  const searchParams = new URLSearchParams(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+  );
+  return `${path}?${searchParams}`;
+}
+
+export function loadPhotoCandidates(keyword) {
+  return fetchStableJson(withParams('/api/tour-photo-candidates', { keyword }));
+}
+
+export function loadWalkingCourses() {
+  return fetchStableJson('/api/walking-courses');
+}
+
+export function loadRelatedSpotCandidates(keyword) {
+  return fetchStableJson(withParams('/api/related-spots', { keyword }));
+}
+
+export function loadNearbyBusStops(lat, lng) {
+  return fetchStableJson(withParams('/api/bus-stops', { lat, lng }));
+}
+
+export function findBusStops(query) {
+  return fetchStableJson(withParams('/api/bus-stops', { query }));
+}
+
+export function loadStopRoutes(stopId) {
+  return fetchStableJson(withParams('/api/bus-stops', { stopId }));
+}
+
+export function findBusRoutes(routeNumber) {
+  return fetchStableJson(withParams('/api/bus-routes', { routeNumber }));
+}
+
+export function loadBusRoute(routeId) {
+  return fetchStableJson(withParams('/api/bus-routes', { routeId }));
+}
+
+export function loadBusRouteStops(routeId) {
+  return fetchStableJson(withParams('/api/bus-routes', { routeId, include: 'stops' }));
+}
+
+export function loadBusArrivals(stopId, routeId) {
+  return fetchJson(withParams('/api/bus-arrivals', { stopId, routeId }));
+}
+
+export function searchAdditionalPlaces(query, options = {}) {
+  return fetchStableJson(withParams('/api/place-search', { query, ...options }));
+}

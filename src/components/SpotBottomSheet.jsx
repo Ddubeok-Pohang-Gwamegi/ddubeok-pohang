@@ -8,6 +8,9 @@ function SpotBottomSheet({ spot, onClose }) {
   if (!spot) return null;
 
   const isLastSpot = !spot.transit;
+  const typeLabel = spot.type === 'bus_stop'
+    ? '🚌 버스 정류장'
+    : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
 
   return (
     <>
@@ -25,9 +28,15 @@ function SpotBottomSheet({ spot, onClose }) {
 
         {/* 스팟 이미지 */}
         <div
-          className="sheet-image"
-          style={{ backgroundImage: `url(${spot.image})` }}
+          className={`sheet-image ${spot.image ? '' : 'no-image'}`}
+          style={spot.image ? { backgroundImage: `url(${spot.image})` } : undefined}
         >
+        {!spot.image && (
+          <div className="sheet-image-placeholder" aria-hidden="true">
+            <MapPin size={34} />
+            <span>사진 준비 중</span>
+          </div>
+        )}
         <div className="sheet-image-overlay">
             {spot.order && (
               <div className="sheet-order-badge">
@@ -35,7 +44,7 @@ function SpotBottomSheet({ spot, onClose }) {
               </div>
             )}
             <div className={`sheet-type-badge type-${spot.type}`}>
-              {spot.type === 'bus_stop' ? '🚌 버스 정류장' : '📍 관광 스팟'}
+              {typeLabel}
             </div>
           </div>
         </div>
@@ -46,13 +55,13 @@ function SpotBottomSheet({ spot, onClose }) {
             <h2 className="sheet-title">{spot.name}</h2>
             <p className="sheet-address">
               <MapPin size={13} />
-              {spot.address}
+              {spot.address || '주소 정보 없음'}
             </p>
           </div>
 
           {/* 태그 */}
           <div className="sheet-tags">
-            {spot.tags.map((tag) => (
+            {(spot.tags ?? []).map((tag) => (
               <span key={tag} className="sheet-tag">
                 #{tag}
               </span>
@@ -68,7 +77,13 @@ function SpotBottomSheet({ spot, onClose }) {
           )}
 
           {/* 간략 설명 */}
-          <p className="sheet-desc">{spot.description}</p>
+          <p className="sheet-desc">
+            {spot.description || (spot.type === 'api_spot'
+              ? spot.detailAvailable === false
+                ? '지도에서 위치를 확인하고 여행 동선에 활용할 수 있어요.'
+                : '상세 화면에서 장소 소개를 확인할 수 있어요.'
+              : '')}
+          </p>
 
           {/* 다음 이동 수단 */}
           {!isLastSpot && (
@@ -94,13 +109,15 @@ function SpotBottomSheet({ spot, onClose }) {
           )}
 
           {/* 상세보기 버튼 */}
-          <button
-            className="sheet-detail-btn"
-            onClick={() => navigate(`/poi/${spot.id}`)}
-          >
-            <span>장소 상세 정보 보기</span>
-            <ArrowRight size={18} />
-          </button>
+          {spot.type !== 'bus_stop' && (
+            <button
+              className="sheet-detail-btn"
+              onClick={() => navigate(`/poi/${spot.contentId ?? spot.id}`, { state: { spot } })}
+            >
+              <span>장소 상세 정보 보기</span>
+              <ArrowRight size={18} />
+            </button>
+          )}
         </div>
       </div>
     </>
