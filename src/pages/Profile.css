@@ -88,11 +88,11 @@
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-sm);
   transition: all 0.2s;
-}
-
-.user-card.logged-in:hover {
-  box-shadow: var(--shadow-md);
+}@media (hover: hover) {
+  .user-card.logged-in:hover {
+    box-shadow: var(--shadow-md);
   transform: translateY(-2px);
+  }
 }
 
 .user-avatar {
@@ -202,11 +202,11 @@
   transition: all 0.2s;
   margin-top: 4px;
   z-index: 1;
-}
-
-.login-btn:hover {
-  transform: translateY(-2px);
+}@media (hover: hover) {
+  .login-btn:hover {
+    transform: translateY(-2px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  }
 }
 
 /* ── 뚜벅이 레벨 배지 ── */
@@ -228,12 +228,12 @@
 .traveler-badge.clickable {
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
-}
-
-.traveler-badge.clickable:hover {
-  transform: translateY(-2px);
+}@media (hover: hover) {
+  .traveler-badge.clickable:hover {
+    transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   border-color: rgba(0, 85, 212, 0.2);
+  }
 }
 
 .badge-icon {
@@ -312,12 +312,12 @@
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   transition: all 0.2s;
-}
-
-.main-menu-item:hover {
-  transform: translateX(4px);
+}@media (hover: hover) {
+  .main-menu-item:hover {
+    transform: translateX(4px);
   box-shadow: var(--shadow-md);
   border-color: rgba(0, 85, 212, 0.15);
+  }
 }
 
 .menu-icon-wrap {
@@ -371,10 +371,10 @@
 
 .account-menu-item:last-child {
   border-bottom: none;
-}
-
-.account-menu-item:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .account-menu-item:hover {
+    background: var(--background-color);
+  }
 }
 
 .account-menu-icon {
@@ -418,7 +418,7 @@
   background: var(--background-color);
   border-radius: 24px;
   width: 100%;
-  max-width: 640px; /* PC 등 큰 화면에서 모달창 너비 확장 (기존 440px) */
+  max-width: 440px;
   max-height: 85vh;
   display: flex;
   flex-direction: column;
@@ -452,10 +452,10 @@
   cursor: pointer;
   padding: 4px;
   transition: color 0.2s;
-}
-
-.level-modal-close:hover {
-  color: var(--text-dark);
+}@media (hover: hover) {
+  .level-modal-close:hover {
+    color: var(--text-dark);
+  }
 }
 
 .level-modal-body {
@@ -489,11 +489,11 @@
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.level-item:hover {
-  transform: translateY(-2px);
+}@media (hover: hover) {
+  .level-item:hover {
+    transform: translateY(-2px);
   box-shadow: var(--shadow-sm);
+  }
 }
 
 .level-item.current {

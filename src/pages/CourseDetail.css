@@ -40,8 +40,11 @@
   transition: background 0.2s;
   border: none;
   cursor: pointer;
+}@media (hover: hover) {
+  .cd-back-btn:hover {
+    background: rgba(15, 23, 42, 0.7);
+  }
 }
-.cd-back-btn:hover { background: rgba(15, 23, 42, 0.7); }
 
 /* 기존 hero badge 스타일 제거됨 - 이제 body 인라인 배지 사용 */
 
@@ -130,8 +133,11 @@
   cursor: pointer;
   background: none;
   border: none;
+}@media (hover: hover) {
+  .cd-action-btn:hover {
+    color: var(--text-dark);
+  }
 }
-.cd-action-btn:hover { color: var(--text-dark); }
 .cd-action-btn.liked { color: #ef4444; }
 .fill-heart { fill: #ef4444; color: #ef4444; }
 
@@ -274,10 +280,11 @@
   transition: box-shadow 0.2s, transform 0.2s;
   box-shadow: var(--shadow-sm);
   text-decoration: none;
-}
-.cd-spot-card:hover {
-  box-shadow: var(--shadow-md);
+}@media (hover: hover) {
+  .cd-spot-card:hover {
+    box-shadow: var(--shadow-md);
   transform: translateY(-2px);
+  }
 }
 
 .cd-spot-img {
@@ -374,11 +381,12 @@
   flex-shrink: 0;
   cursor: pointer;
   transition: all 0.2s;
-}
-.cd-share-btn:hover {
-  background: var(--primary-light);
+}@media (hover: hover) {
+  .cd-share-btn:hover {
+    background: var(--primary-light);
   border-color: var(--primary-color);
   color: var(--primary-color);
+  }
 }
 
 .cd-start-btn {
@@ -396,10 +404,11 @@
   text-decoration: none;
   transition: all 0.2s;
   box-shadow: 0 4px 12px rgba(0, 85, 212, 0.25);
-}
-.cd-start-btn:hover {
-  background: var(--primary-hover);
+}@media (hover: hover) {
+  .cd-start-btn:hover {
+    background: var(--primary-hover);
   transform: translateY(-1px);
+  }
 }
 
 /* ── 공유 토스트 ── */

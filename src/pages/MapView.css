@@ -66,8 +66,11 @@
   cursor: pointer;
   margin-bottom: 6px;
   transition: background 0.2s;
+}@media (hover: hover) {
+  .map-nav-back-btn:hover {
+    background: #dbeafe;
+  }
 }
-.map-nav-back-btn:hover { background: #dbeafe; }
 
 .map-nav-mode-banner {
   display: flex;
@@ -125,11 +128,11 @@
   background: var(--primary-light);
   border-color: rgba(0, 85, 212, 0.25);
   color: var(--primary-color);
-}
-
-.course-selector-btn:hover {
-  border-color: var(--primary-color);
+}@media (hover: hover) {
+  .course-selector-btn:hover {
+    border-color: var(--primary-color);
   color: var(--primary-color);
+  }
 }
 
 .course-selector-btn .chevron {
@@ -181,10 +184,10 @@
 
 .dropdown-item:last-child {
   border-bottom: none;
-}
-
-.dropdown-item:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .dropdown-item:hover {
+    background: var(--background-color);
+  }
 }
 
 .dropdown-item.selected {
@@ -298,11 +301,11 @@
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-}
-
-.map-search-clear:hover {
-  color: var(--text-dark);
+}@media (hover: hover) {
+  .map-search-clear:hover {
+    color: var(--text-dark);
   background: var(--background-color);
+  }
 }
 
 .map-search-results {
@@ -343,12 +346,12 @@
 
 .map-search-result:last-child {
   border-bottom: 0;
-}
-
-.map-search-result:hover,
+}@media (hover: hover) {
+  .map-search-result:hover,
 .map-search-result:focus-visible {
-  background: var(--primary-light);
+    background: var(--primary-light);
   outline: 0;
+  }
 }
 
 .map-search-result > svg {
@@ -527,13 +530,13 @@
   transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   position: relative;
   z-index: 2;
-}
-
-.custom-marker.active .marker-body,
+}@media (hover: hover) {
+  .custom-marker.active .marker-body,
 .custom-marker:hover .marker-body {
-  background: var(--secondary-color);
+    background: var(--secondary-color);
   box-shadow: 0 6px 20px rgba(255, 93, 56, 0.5);
   transform: scale(1.12);
+  }
 }
 
 .custom-marker.marker-variant-hub { --marker-color: #0055d4; }
@@ -547,11 +550,11 @@
 /* 기본 모드: bus_stop 마커 색상 구분 */
 .custom-marker.marker-bus_stop .marker-body {
   background: #475569;
-}
-
-.custom-marker.marker-bus_stop.active .marker-body,
+}@media (hover: hover) {
+  .custom-marker.marker-bus_stop.active .marker-body,
 .custom-marker.marker-bus_stop:hover .marker-body {
-  background: var(--secondary-color);
+    background: var(--secondary-color);
+  }
 }
 
 /* 흐리게 처리 (코스 모드에서 미선택 스팟) */
@@ -583,11 +586,11 @@
 
 .custom-marker.marker-bus_stop .marker-tip {
   border-top-color: #475569;
-}
-
-.custom-marker.active .marker-tip,
+}@media (hover: hover) {
+  .custom-marker.active .marker-tip,
 .custom-marker:hover .marker-tip {
-  border-top-color: var(--secondary-color);
+    border-top-color: var(--secondary-color);
+  }
 }
 
 /* 펄스 */
@@ -740,11 +743,11 @@
   color: #64748b;
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.edit-course-btn:hover {
-  background: #e2e8f0;
+}@media (hover: hover) {
+  .edit-course-btn:hover {
+    background: #e2e8f0;
   color: var(--text-dark);
+  }
 }
 
 .edit-course-btn.active {
@@ -788,11 +791,11 @@
   font-family: inherit;
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.exit-course-btn:hover {
-  border-color: var(--secondary-color);
+}@media (hover: hover) {
+  .exit-course-btn:hover {
+    border-color: var(--secondary-color);
   color: var(--secondary-color);
+  }
 }
 
 .timeline {
@@ -839,18 +842,18 @@
   opacity: 0;
   box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.timeline-item.edit-mode:hover .delete-spot-btn {
-  opacity: 1;
+}@media (hover: hover) {
+  .timeline-item.edit-mode:hover .delete-spot-btn {
+    opacity: 1;
   transform: translateY(-50%) scale(1);
   right: -16px;
-}
-
-.delete-spot-btn:hover {
-  background: #fef2f2;
+  }
+}@media (hover: hover) {
+  .delete-spot-btn:hover {
+    background: #fef2f2;
   color: #dc2626;
   transform: translateY(-50%) scale(1.1) !important;
+  }
 }
 
 .timeline-item.edit-mode .timeline-content {
@@ -873,13 +876,13 @@
   box-shadow: 0 2px 8px rgba(0, 85, 212, 0.25);
   border: 2px solid var(--white);
   transition: all 0.2s ease;
-}
-
-.timeline-item.active .timeline-marker,
+}@media (hover: hover) {
+  .timeline-item.active .timeline-marker,
 .timeline-item:hover .timeline-marker {
-  background-color: var(--secondary-color);
+    background-color: var(--secondary-color);
   box-shadow: 0 4px 14px rgba(255, 93, 56, 0.4);
   transform: scale(1.1);
+  }
 }
 
 .timeline-content {
@@ -890,13 +893,13 @@
   box-shadow: var(--shadow-sm);
   border: 1px solid rgba(226, 232, 240, 0.8);
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.timeline-item:hover .timeline-content,
+}@media (hover: hover) {
+  .timeline-item:hover .timeline-content,
 .timeline-item.active .timeline-content {
-  border-color: rgba(0, 85, 212, 0.2);
+    border-color: rgba(0, 85, 212, 0.2);
   transform: translateX(3px);
   box-shadow: 0 4px 16px rgba(0, 85, 212, 0.08);
+  }
 }
 
 .timeline-item.active .timeline-content {
@@ -921,11 +924,11 @@
   color: var(--text-light);
   transition: color 0.2s;
   flex-shrink: 0;
-}
-
-.timeline-item:hover .poi-link svg,
+}@media (hover: hover) {
+  .timeline-item:hover .poi-link svg,
 .timeline-item.active .poi-link svg {
-  color: var(--secondary-color);
+    color: var(--secondary-color);
+  }
 }
 
 .time-spent {
@@ -1050,11 +1053,11 @@
   white-space: nowrap;
   transition: all 0.2s ease;
   cursor: pointer;
-}
-
-.filter-chip:hover {
-  background: #ffffff;
+}@media (hover: hover) {
+  .filter-chip:hover {
+    background: #ffffff;
   transform: translateY(-1px);
+  }
 }
 
 .filter-chip.active {
@@ -1234,12 +1237,12 @@
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   text-align: left;
   box-shadow: var(--shadow-sm);
-}
-
-.course-shortcut-card:hover {
-  border-color: rgba(0, 85, 212, 0.25);
+}@media (hover: hover) {
+  .course-shortcut-card:hover {
+    border-color: rgba(0, 85, 212, 0.25);
   box-shadow: 0 6px 20px rgba(0, 85, 212, 0.08);
   transform: translateY(-2px);
+  }
 }
 
 .shortcut-img {
@@ -1351,12 +1354,12 @@
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 85, 212, 0.2);
   transition: all 0.2s;
-}
-
-.save-custom-course-btn:hover:not(:disabled) {
-  background: #0046b3;
+}@media (hover: hover) {
+  .save-custom-course-btn:hover:not(:disabled) {
+    background: #0046b3;
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(0, 85, 212, 0.3);
+  }
 }
 
 .save-custom-course-btn:disabled {
@@ -1444,11 +1447,11 @@
   color: var(--text-light);
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.save-modal-cancel:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .save-modal-cancel:hover {
+    background: var(--background-color);
   color: var(--text-dark);
+  }
 }
 
 .save-modal-confirm {
@@ -1464,11 +1467,11 @@
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 85, 212, 0.25);
   transition: all 0.2s;
-}
-
-.save-modal-confirm:hover {
-  background: #0046b3;
+}@media (hover: hover) {
+  .save-modal-confirm:hover {
+    background: #0046b3;
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(0, 85, 212, 0.35);
+  }
 }
 

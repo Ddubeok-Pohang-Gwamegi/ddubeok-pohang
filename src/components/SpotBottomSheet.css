@@ -2,7 +2,7 @@
    SpotBottomSheet 컴포넌트
    ============================ */
 
-/* 배경 오버레이 (모바일 전용) */
+/* 배경 오버레이 (모바일 및 PC 동일) */
 .sheet-overlay {
   position: fixed;
   inset: 0;
@@ -10,64 +10,29 @@
   z-index: 900;
   backdrop-filter: blur(2px);
   animation: fadeIn 0.2s ease;
+  display: flex; /* Add flex to center the modal */
+  align-items: center;
+  justify-content: center;
 }
 
-@media (min-width: 768px) {
-  .sheet-overlay {
-    display: none;
-  }
-}
-
-/* 바텀 시트 메인 */
+/* 바텀 시트 메인 -> 모달 메인 */
 .spot-bottom-sheet {
-  position: fixed;
-  bottom: 70px; /* 바텀 네비게이션 위 */
-  left: 0;
-  right: 0;
+  position: relative;
   z-index: 950;
   background: var(--white);
-  border-radius: 24px 24px 0 0;
-  box-shadow: 0 -8px 40px rgba(15, 23, 42, 0.15);
+  border-radius: 24px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
   max-height: 85vh;
+  width: 90%;
+  max-width: 400px;
   overflow-y: auto;
   animation: slideUp 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+  border: 1px solid var(--border-color);
 }
 
-@media (min-width: 768px) {
-  .spot-bottom-sheet {
-    /* 데스크탑에서는 오른쪽 패널의 팝업 카드로 표시 */
-    position: absolute;
-    bottom: auto;
-    top: 80px;
-    left: auto;
-    right: 24px;
-    width: 360px;
-    border-radius: var(--radius-xl);
-    max-height: calc(100vh - 200px);
-    animation: slideInRight 0.3s cubic-bezier(0.32, 0.72, 0, 1);
-    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
-    border: 1px solid var(--border-color);
-  }
-}
-
-/* 드래그 핸들 */
+/* 드래그 핸들 숨김 */
 .sheet-handle {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40px;
-  height: 5px;
-  background-color: rgba(255, 255, 255, 0.7);
-  border-radius: 3px;
-  z-index: 20;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
-
-@media (min-width: 768px) {
-  .sheet-handle {
-    display: none;
-  }
+  display: none;
 }
 
 /* 닫기 버튼 */
@@ -86,10 +51,10 @@
   justify-content: center;
   transition: background 0.2s;
   backdrop-filter: blur(4px);
-}
-
-.sheet-close-btn:hover {
-  background: rgba(15, 23, 42, 0.85);
+}@media (hover: hover) {
+  .sheet-close-btn:hover {
+    background: rgba(15, 23, 42, 0.85);
+  }
 }
 
 /* 이미지 영역 */
@@ -324,12 +289,12 @@
   font-size: 0.95rem;
   font-family: inherit;
   transition: all 0.2s ease;
-}
-
-.sheet-detail-btn:hover {
-  background: var(--primary-hover);
+}@media (hover: hover) {
+  .sheet-detail-btn:hover {
+    background: var(--primary-hover);
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(0, 85, 212, 0.3);
+  }
 }
 
 /* 애니메이션 */
@@ -381,12 +346,12 @@
   cursor: pointer;
   transition: all 0.2s ease;
   box-shadow: 0 4px 10px rgba(0, 85, 212, 0.2);
-}
-
-.sheet-add-course-btn:hover {
-  background-color: #0046b3;
+}@media (hover: hover) {
+  .sheet-add-course-btn:hover {
+    background-color: #0046b3;
   transform: translateY(-2px);
   box-shadow: 0 6px 14px rgba(0, 85, 212, 0.3);
+  }
 }
 
 .sheet-add-course-btn:active {

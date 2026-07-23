@@ -123,6 +123,77 @@ export const ALL_COURSES = [
       },
     ],
   },
+  {
+    id: 3,
+    title: '호미곶 해돋이 감동 코스',
+    subtitle: '일출의 명소 호미곶에서 시작하는 힐링 하루',
+    duration: '6시간',
+    cost: '약 5,000원',
+    savedCost: '택시 대비 약 30,000원 절약',
+    walking: '조금 걷기',
+    difficulty: '보통',
+    tags: ['일출', '바다', '사진'],
+    coverImage: 'https://images.unsplash.com/photo-1596489379659-3351d3b0cddf?auto=format&fit=crop&q=80',
+    mapCenter: [36.0825, 129.5677],
+    mapZoom: 13,
+    steps: [
+      {
+        spotId: 8, order: 1, duration: '2시간',
+        transit: { type: 'bus', line: '9000번 버스', duration: '50분', cost: '1,500원', stopName: '구룡포' }
+      }
+    ],
+  },
+  {
+    id: 4,
+    title: '구룡포 근대역사 나들이',
+    subtitle: '드라마 촬영지에서 느끼는 레트로 감성',
+    duration: '4시간',
+    cost: '약 4,000원',
+    savedCost: '택시 대비 약 20,000원 절약',
+    walking: '적당히 걷기',
+    difficulty: '쉬움',
+    tags: ['레트로', '역사', '드라마'],
+    coverImage: 'https://images.unsplash.com/photo-1549495393-27c54178a946?auto=format&fit=crop&q=80',
+    mapCenter: [35.9893, 129.5614],
+    mapZoom: 14,
+    steps: [
+      { spotId: 9, order: 1, duration: '3시간', transit: null }
+    ],
+  },
+  {
+    id: 5,
+    title: '이가리 닻 전망대 해안 코스',
+    subtitle: '솔밭과 바다 위를 걷는 인생샷 코스',
+    duration: '5시간',
+    cost: '약 3,500원',
+    savedCost: '택시 대비 약 25,000원 절약',
+    walking: '많이 걷기',
+    difficulty: '어려움',
+    tags: ['전망대', '인생샷', '자연'],
+    coverImage: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80',
+    mapCenter: [36.1925, 129.3877],
+    mapZoom: 13,
+    steps: [
+      { spotId: 10, order: 1, duration: '2시간', transit: null }
+    ],
+  },
+  {
+    id: 6,
+    title: '연오랑세오녀 테마공원 소풍',
+    subtitle: '설화가 깃든 공원에서의 여유로운 피크닉',
+    duration: '3시간',
+    cost: '약 2,000원',
+    savedCost: '택시 대비 약 10,000원 절약',
+    walking: '적당히 걷기',
+    difficulty: '쉬움',
+    tags: ['공원', '피크닉', '설화'],
+    coverImage: 'https://images.unsplash.com/photo-1523730205978-59fd1b2965e3?auto=format&fit=crop&q=80',
+    mapCenter: [36.0076, 129.4312],
+    mapZoom: 14,
+    steps: [
+      { spotId: 11, order: 1, duration: '2시간', transit: null }
+    ],
+  }
 ];
 
 // 사용자 코스 목업 데이터

@@ -120,31 +120,31 @@ button {
 .btn-primary {
   background-color: var(--primary-color);
   color: var(--white);
-}
-
-.btn-primary:hover {
-  background-color: var(--primary-hover);
+}@media (hover: hover) {
+  .btn-primary:hover {
+    background-color: var(--primary-hover);
   transform: translateY(-2px);
+  }
 }
 
 .btn-secondary {
   background-color: var(--secondary-color);
   color: var(--white);
-}
-
-.btn-secondary:hover {
-  background-color: var(--secondary-hover);
+}@media (hover: hover) {
+  .btn-secondary:hover {
+    background-color: var(--secondary-hover);
   transform: translateY(-2px);
+  }
 }
 
 .btn-outline {
   border: 1px solid var(--primary-color);
   color: var(--primary-color);
   background-color: transparent;
-}
-
-.btn-outline:hover {
-  background-color: var(--primary-light);
+}@media (hover: hover) {
+  .btn-outline:hover {
+    background-color: var(--primary-light);
+  }
 }
 
 .btn-full {

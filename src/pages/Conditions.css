@@ -26,10 +26,10 @@
   color: var(--text-dark);
   border-radius: 50%;
   transition: background 0.2s;
-}
-
-.wizard-back-btn:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .wizard-back-btn:hover {
+    background: var(--background-color);
+  }
 }
 
 .wizard-progress {
@@ -143,12 +143,12 @@
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--shadow-sm);
   width: 100%;
-}
-
-.wizard-option-btn:hover {
-  border-color: rgba(0, 85, 212, 0.3);
+}@media (hover: hover) {
+  .wizard-option-btn:hover {
+    border-color: rgba(0, 85, 212, 0.3);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
+  }
 }
 
 .wizard-option-btn.selected {
@@ -297,11 +297,11 @@ input:checked + .slider:before {
   border-radius: var(--radius-lg);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--shadow-sm);
-}
-
-.wizard-tag-btn:hover {
-  border-color: rgba(0, 85, 212, 0.3);
+}@media (hover: hover) {
+  .wizard-tag-btn:hover {
+    border-color: rgba(0, 85, 212, 0.3);
   transform: translateY(-2px);
+  }
 }
 
 .wizard-tag-btn.selected {

@@ -63,26 +63,26 @@
 .confirm-cancel-btn {
   color: var(--text-light);
   border-right: 1px solid var(--border-color);
-}
-
-.confirm-cancel-btn:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .confirm-cancel-btn:hover {
+    background: var(--background-color);
+  }
 }
 
 .confirm-action-btn {
   color: var(--primary-color);
-}
-
-.confirm-action-btn:hover {
-  background: var(--primary-light);
+}@media (hover: hover) {
+  .confirm-action-btn:hover {
+    background: var(--primary-light);
+  }
 }
 
 .confirm-action-btn.danger {
   color: #ef4444;
-}
-
-.confirm-action-btn.danger:hover {
-  background: #fef2f2;
+}@media (hover: hover) {
+  .confirm-action-btn.danger:hover {
+    background: #fef2f2;
+  }
 }
 
 @keyframes modalScaleUp {

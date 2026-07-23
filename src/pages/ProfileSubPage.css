@@ -39,10 +39,10 @@
   border-radius: 50%;
   color: var(--text-dark);
   transition: background 0.2s;
-}
-
-.sub-back-btn:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .sub-back-btn:hover {
+    background: var(--background-color);
+  }
 }
 
 .sub-action-btn {
@@ -52,10 +52,10 @@
   padding: 6px 12px;
   border-radius: 20px;
   transition: background 0.2s;
-}
-
-.sub-action-btn:hover {
-  background: var(--primary-light);
+}@media (hover: hover) {
+  .sub-action-btn:hover {
+    background: var(--primary-light);
+  }
 }
 
 /* ── 콘텐츠 영역 ── */
@@ -244,10 +244,10 @@
   color: #cbd5e1;
   padding: 8px;
   transition: color 0.2s;
-}
-
-.saved-course-delete:hover {
-  color: #ef4444;
+}@media (hover: hover) {
+  .saved-course-delete:hover {
+    color: #ef4444;
+  }
 }
 
 .saved-course-actions {
@@ -269,11 +269,11 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
-}
-
-.publish-btn:hover {
-  background: var(--primary-light);
+}@media (hover: hover) {
+  .publish-btn:hover {
+    background: var(--primary-light);
   border-color: rgba(0, 85, 212, 0.3);
+  }
 }
 
 .published-badge {
@@ -323,11 +323,11 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.empty-cta:hover {
-  background: var(--primary-hover);
+}@media (hover: hover) {
+  .empty-cta:hover {
+    background: var(--primary-hover);
   transform: translateY(-2px);
+  }
 }
 
 /* ── TravelStyle: 라디오 카드 ── */
@@ -371,10 +371,10 @@
   cursor: pointer;
   transition: all 0.2s;
   text-align: center;
-}
-
-.radio-card:hover {
-  border-color: var(--primary-color);
+}@media (hover: hover) {
+  .radio-card:hover {
+    border-color: var(--primary-color);
+  }
 }
 
 .radio-card.selected {
@@ -415,10 +415,10 @@
   color: var(--text-dark);
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.chip:hover {
-  border-color: var(--primary-color);
+}@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--primary-color);
+  }
 }
 
 .chip.selected {
@@ -555,12 +555,12 @@
   font-family: var(--font-family);
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-}
-
-.social-login-btn:hover {
-  transform: translateY(-2px);
+}@media (hover: hover) {
+  .social-login-btn:hover {
+    transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
   border-color: rgba(0, 85, 212, 0.2);
+  }
 }
 
 .social-icon {
@@ -658,22 +658,22 @@
   transition: all 0.2s;
   margin-bottom: 12px;
   font-family: var(--font-family);
-}
-
-.danger-btn:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .danger-btn:hover {
+    background: var(--background-color);
   transform: translateY(-2px);
+  }
 }
 
 .danger-btn.delete {
   color: #ef4444;
   border-color: rgba(239, 68, 68, 0.3);
   background: rgba(239, 68, 68, 0.03);
-}
-
-.danger-btn.delete:hover {
-  background: #fef2f2;
+}@media (hover: hover) {
+  .danger-btn.delete:hover {
+    background: #fef2f2;
   border-color: rgba(239, 68, 68, 0.5);
+  }
 }
 
 /* ── Terms ── */
@@ -707,10 +707,10 @@
   font-family: var(--font-family);
   text-align: left;
   transition: background 0.15s;
-}
-
-.terms-header:hover {
-  background: var(--background-color);
+}@media (hover: hover) {
+  .terms-header:hover {
+    background: var(--background-color);
+  }
 }
 
 .terms-title-row {
@@ -809,10 +809,10 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
-}
-
-.feedback-btn:hover {
-  background: #d97706;
+}@media (hover: hover) {
+  .feedback-btn:hover {
+    background: #d97706;
+  }
 }
 
 .help-section {
@@ -862,11 +862,11 @@
   text-align: left;
   transition: all 0.2s;
   color: var(--text-dark);
-}
-
-.contact-btn:hover {
-  border-color: var(--primary-color);
+}@media (hover: hover) {
+  .contact-btn:hover {
+    border-color: var(--primary-color);
   background: var(--primary-light);
+  }
 }
 
 .contact-btn p:first-child {
