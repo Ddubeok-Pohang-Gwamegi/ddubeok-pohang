@@ -52,12 +52,16 @@
 
 /* 드래그 핸들 */
 .sheet-handle {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
   width: 40px;
-  height: 4px;
-  background-color: #cbd5e1;
-  border-radius: 2px;
-  margin: 12px auto 0;
-  flex-shrink: 0;
+  height: 5px;
+  background-color: rgba(255, 255, 255, 0.7);
+  border-radius: 3px;
+  z-index: 20;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
 }
 
 @media (min-width: 768px) {
@@ -71,11 +75,11 @@
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: 10;
+  z-index: 20;
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(15, 23, 42, 0.5);
   color: white;
   display: flex;
   align-items: center;
@@ -91,11 +95,12 @@
 /* 이미지 영역 */
 .sheet-image {
   width: 100%;
-  height: 180px;
+  height: 200px;
   background-size: cover;
   background-position: center;
   position: relative;
   flex-shrink: 0;
+  border-radius: 24px 24px 0 0;
 }
 
 .sheet-image-overlay {
@@ -333,4 +338,65 @@
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* =========================================
+   내 코스에 담기 버튼
+   ========================================= */
+.sheet-add-course-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  margin-bottom: 15px;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 10px rgba(0, 85, 212, 0.2);
+}
+
+.sheet-add-course-btn:hover {
+  background-color: #0046b3;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 85, 212, 0.3);
+}
+
+.sheet-add-course-btn:active {
+  transform: translateY(0);
+}
+
+/* =========================================
+   적응형 테마 (Adaptive Themes)
+   ========================================= */
+.theme-food .sheet-header .sheet-title {
+  color: #d9480f; /* 오렌지/레드 계열 톤 강조 */
+}
+.theme-food .sheet-type-badge {
+  background: rgba(217, 72, 15, 0.9) !important;
+}
+.theme-lodging .sheet-header .sheet-title {
+  color: #3b5bdb; /* 네이비/블루 계열 톤 강조 */
+}
+.theme-lodging .sheet-type-badge {
+  background: rgba(59, 91, 219, 0.9) !important;
+}
+.theme-tourist_spot .sheet-header .sheet-title {
+  color: #087f5b; /* 그린 계열 톤 강조 */
+}
+.theme-tourist_spot .sheet-type-badge {
+  background: rgba(8, 127, 91, 0.9) !important;
+}
+.theme-leisure_facility .sheet-header .sheet-title {
+  color: #862e9c; /* 퍼플 계열 톤 강조 */
+}
+.theme-leisure_facility .sheet-type-badge {
+  background: rgba(134, 46, 156, 0.9) !important;
 }

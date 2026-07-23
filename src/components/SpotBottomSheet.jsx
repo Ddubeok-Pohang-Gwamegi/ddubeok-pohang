@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router-dom';
-import { X, MapPin, Bus, Footprints, Clock, ArrowRight } from 'lucide-react';
+import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus } from 'lucide-react';
 import './SpotBottomSheet.css';
 
-function SpotBottomSheet({ spot, onClose }) {
+function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
   const navigate = useNavigate();
 
   if (!spot) return null;
@@ -14,7 +14,7 @@ function SpotBottomSheet({ spot, onClose }) {
       {/* 배경 오버레이 (모바일) */}
       <div className="sheet-overlay" onClick={onClose} />
 
-      <div className="spot-bottom-sheet">
+      <div className={`spot-bottom-sheet theme-${spot.type}`}>
         {/* 드래그 핸들 */}
         <div className="sheet-handle" />
 
@@ -35,7 +35,10 @@ function SpotBottomSheet({ spot, onClose }) {
               </div>
             )}
             <div className={`sheet-type-badge type-${spot.type}`}>
-              {spot.type === 'bus_stop' ? '🚌 버스 정류장' : '📍 관광 스팟'}
+              {spot.type === 'bus_stop' || spot.type === 'transport_hub' ? '🚌 버스/교통' : 
+               spot.type === 'food' ? '🍽️ 음식점' : 
+               spot.type === 'lodging' ? '🛏️ 숙박시설' : 
+               spot.type === 'leisure_facility' ? '🎢 레저/체험' : '📍 관광 스팟'}
             </div>
           </div>
         </div>
@@ -69,6 +72,17 @@ function SpotBottomSheet({ spot, onClose }) {
 
           {/* 간략 설명 */}
           <p className="sheet-desc">{spot.description}</p>
+
+          {/* 내 코스에 담기 버튼 */}
+          {onAddToCourse && (
+            <button
+              className="sheet-add-course-btn"
+              onClick={() => onAddToCourse(spot)}
+            >
+              <Plus size={18} />
+              <span>내 코스에 담기</span>
+            </button>
+          )}
 
           {/* 다음 이동 수단 */}
           {!isLastSpot && (

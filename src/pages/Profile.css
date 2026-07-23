@@ -7,7 +7,7 @@
 /* ── 헤더 ── */
 .profile-header {
   padding: 28px 24px 0;
-  background: var(--white);
+  background: transparent;
 }
 
 .profile-header h1 {
@@ -15,6 +15,65 @@
   font-weight: 900;
   color: var(--text-dark);
   letter-spacing: -0.04em;
+}
+
+/* ── 탑 그리드 컨테이너 ── */
+.profile-top-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .profile-top-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr; /* 유저 카드 2 : 레벨 배지 1 비율 */
+    gap: 16px;
+    padding: 16px 20px 0;
+  }
+
+  .user-card.logged-in,
+  .user-card-guest,
+  .traveler-badge-section {
+    margin: 0 !important;
+    height: 100%; /* 두 카드의 높이를 맞춤 */
+  }
+
+  /* PC버전 레벨 배지 세로형 레이아웃 */
+  .traveler-badge {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    padding: 20px 16px;
+  }
+
+  .traveler-badge .badge-icon {
+    width: auto;
+    height: auto;
+    font-size: 2.8rem;
+    background: transparent;
+    margin-bottom: 0.5rem;
+  }
+
+  .traveler-badge .badge-info {
+    flex: none; /* 불필요한 세로 확장 방지 (여백 원인) */
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .traveler-badge .badge-title {
+    font-size: 1.05rem;
+    margin: 0 0 4px 0; /* p 태그 기본 여백 제거 */
+  }
+
+  .traveler-badge .badge-desc {
+    font-size: 0.85rem;
+    margin: 0; /* p 태그 기본 여백 제거 */
+  }
+
+  .traveler-badge .badge-stars {
+    display: none; /* 세로형 카드에서는 화살표 생략 */
+  }
 }
 
 /* ── 유저 카드 (로그인 상태) ── */
@@ -142,6 +201,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   transition: all 0.2s;
   margin-top: 4px;
+  z-index: 1;
 }
 
 .login-btn:hover {
@@ -162,47 +222,62 @@
   background: var(--white);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
+  height: 100%;
+}
+
+.traveler-badge.clickable {
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+
+.traveler-badge.clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: rgba(0, 85, 212, 0.2);
 }
 
 .badge-icon {
-  font-size: 1.5rem;
+  font-size: 2rem;
   flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background: var(--background-color);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .badge-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .badge-title {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: var(--text-dark);
-  font-weight: 600;
+  font-weight: 500;
+  margin: 0 0 4px 0;
 }
 
 .badge-title strong {
   color: var(--primary-color);
+  font-weight: 800;
 }
 
 .badge-desc {
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   color: var(--text-light);
-  margin-top: 2px;
+  margin: 0;
 }
 
 .badge-stars {
   display: flex;
-  gap: 2px;
+  align-items: center;
   flex-shrink: 0;
-}
-
-.badge-stars svg {
-  color: #e2e8f0;
-}
-
-.badge-stars svg.filled {
-  color: #f59e0b;
-  fill: #f59e0b;
 }
 
 /* ── 섹션 ── */
@@ -321,4 +396,217 @@
   color: #cbd5e1;
   margin-top: 28px;
   padding-bottom: 8px;
+}
+
+/* =========================================
+   레벨 모달
+   ========================================= */
+.level-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn 0.2s ease;
+}
+
+.level-modal {
+  background: var(--background-color);
+  border-radius: 24px;
+  width: 100%;
+  max-width: 640px; /* PC 등 큰 화면에서 모달창 너비 확장 (기존 440px) */
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+  overflow: hidden;
+  animation: modalSlideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.level-modal-header {
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--white);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.level-modal-header h3 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-dark);
+  margin: 0;
+}
+
+.level-modal-close {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  color: var(--text-light);
+  cursor: pointer;
+  padding: 4px;
+  transition: color 0.2s;
+}
+
+.level-modal-close:hover {
+  color: var(--text-dark);
+}
+
+.level-modal-body {
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.level-modal-intro {
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-light);
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.level-modal-intro strong {
+  color: var(--primary-color);
+}
+
+.level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.level-item {
+  display: flex;
+  gap: 16px;
+  background: var(--white);
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.level-item:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.level-item.current {
+  border: 2px solid var(--primary-color);
+  background: #f8fbff;
+}
+
+.level-icon {
+  font-size: 2.2rem;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  background: var(--background-color);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.level-item.current .level-icon {
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 85, 212, 0.15);
+}
+
+.level-info-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.level-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.level-num {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--primary-color);
+  background: var(--primary-light);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.level-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.level-current-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: white;
+  background: #ef4444;
+  padding: 2px 6px;
+  border-radius: 12px;
+  margin-left: auto;
+}
+
+.level-desc {
+  font-size: 0.82rem;
+  color: var(--text-light);
+  line-height: 1.4;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalSlideUp {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)  scale(1); }
+}
+
+/* ── 모바일 최적화 (레벨 모달 폰트 조정) ── */
+@media (max-width: 480px) {
+  .level-modal-overlay {
+    padding: 12px; /* 모바일에서 양쪽 바깥 여백을 줄여 모달을 더 넓게 */
+  }
+
+  .level-modal-header {
+    padding: 18px 16px;
+  }
+
+  .level-modal-body {
+    padding: 16px;
+  }
+
+  .level-modal-intro {
+    font-size: 0.8rem;
+    margin-bottom: 16px;
+  }
+
+  .level-name {
+    font-size: 0.9rem;
+  }
+
+  .level-num {
+    font-size: 0.68rem;
+  }
+
+  .level-desc {
+    font-size: 0.75rem;
+  }
+
+  .level-icon {
+    font-size: 1.8rem;
+    width: 48px;
+    height: 48px;
+  }
 }

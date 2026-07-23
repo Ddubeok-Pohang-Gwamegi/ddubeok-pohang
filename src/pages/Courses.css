@@ -1,6 +1,7 @@
 .courses-page {
   padding: 36px 24px;
   background-color: var(--background-color);
+  min-height: 100%;
 }
 
 .courses-header {

@@ -32,6 +32,11 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent; /* 터치 시 파란색/회색 하이라이트 박스 제거 */
+}
+
+html, body {
+  overscroll-behavior: none; /* 상하좌우 모든 바운스 효과 완벽 제거 */
 }
 
 body {
@@ -40,7 +45,25 @@ body {
   color: var(--text-dark);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-y: scroll;
+  overflow-y: hidden; 
+  overflow-x: hidden; /* 좌우 흔들림 방지 */
+  -webkit-user-select: none; /* 사이트 전체 텍스트 드래그(선택) 방지 */
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+/* 입력 필드에서는 텍스트 선택 허용 */
+input, textarea {
+  -webkit-user-select: auto;
+  -moz-user-select: auto;
+  -ms-user-select: auto;
+  user-select: auto;
+}
+
+/* 모든 요소 포커스(검은 외곽선) 제거 */
+*:focus {
+  outline: none !important;
 }
 
 a {
@@ -61,10 +84,12 @@ button {
   max-width: 1024px;
   margin: 0 auto;
   background-color: var(--white);
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   position: relative;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 @media (min-width: 768px) {
@@ -77,6 +102,8 @@ button {
   flex: 1;
   overflow-y: auto;
   padding-bottom: 70px; /* Space for bottom nav */
+  position: relative;
+  overscroll-behavior-y: contain; /* 내부 스크롤 시 바운스 제한 */
 }
 
 /* Buttons */

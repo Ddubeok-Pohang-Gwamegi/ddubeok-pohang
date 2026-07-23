@@ -4,6 +4,39 @@
  * - 코스 순서/이동수단은 courses.js에서 정의
  */
 
+import integratedSpotsData from './pohang-tour-spots-integrated.json';
+
+function getFallbackImage(usage) {
+  switch (usage) {
+    case 'food':
+      return 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&q=80&w=800';
+    case 'lodging':
+      return 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=800';
+    case 'leisure_facility':
+      return 'https://images.unsplash.com/photo-1533560904424-a0c61dc306fc?auto=format&fit=crop&q=80&w=800';
+    case 'tourist_spot':
+      return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800';
+    default:
+      return 'https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&q=80&w=800';
+  }
+}
+
+const API_SPOTS = integratedSpotsData.spots
+  .filter(s => s.lat && s.lng)
+  .map(s => ({
+    id: s.id,
+    name: s.name,
+    type: s.usage, // 'food', 'lodging', 'tourist_spot', 'transport_hub', etc.
+    lat: s.lat,
+    lng: s.lng,
+    tags: [s.category, s.district].filter(Boolean),
+    address: s.address || s.district,
+    description: `${s.district}에 위치한 ${s.category}입니다.`,
+    accessDesc: '추후 API 연동 시 상세 정보가 제공될 예정입니다.',
+    accessibilityRating: 2,
+    image: getFallbackImage(s.usage),
+  }));
+
 export const ALL_SPOTS = [
   {
     id: 1,
@@ -116,6 +149,7 @@ export const ALL_SPOTS = [
     image:
       'https://images.unsplash.com/photo-1530023367847-a683933f4172?auto=format&fit=crop&q=80&w=800',
   },
+  ...API_SPOTS,
 ];
 
 /** id로 스팟 단건 조회 */

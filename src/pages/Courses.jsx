@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus } from 'lucide-react';
-import { ALL_COURSES, USER_COURSES } from '../data/courses';
+import { ALL_COURSES, getAllUserCourses } from '../data/courses';
 import { getSpotById } from '../data/spots';
 import './Courses.css';
 
@@ -119,7 +119,7 @@ function Courses() {
           );
         })
         ) : (
-          USER_COURSES.map((course) => {
+          getAllUserCourses().map((course) => {
             const isLiked = likedCourses[course.id];
             return (
               <Link to={`/course/${course.id}`} key={course.id} className="course-card user-card-style">

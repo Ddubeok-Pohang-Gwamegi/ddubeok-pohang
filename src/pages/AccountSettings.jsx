@@ -1,9 +1,38 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogIn, GitBranch, Globe, ChevronRight, LogOut, Trash2 } from 'lucide-react';
+import { ArrowLeft, LogOut, Trash2, Globe, AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
+import ConfirmModal from '../components/ConfirmModal';
 import './ProfileSubPage.css';
+
+// 임시 목업 유저 상태 (비로그인)
+const MOCK_USER = null;
+// const MOCK_USER = { name: '홍길동', email: 'hong@gmail.com' };
 
 function AccountSettings() {
   const navigate = useNavigate();
+  const isLoggedIn = !!MOCK_USER;
+
+  const [modalConfig, setModalConfig] = useState({
+    isOpen: false,
+    title: '',
+    desc: '',
+    confirmText: '',
+    isDanger: false,
+    onConfirm: () => {}
+  });
+
+  const handleClearData = () => {
+    setModalConfig({
+      isOpen: true,
+      title: '비회원 데이터 초기화',
+      desc: '저장된 모든 비회원 데이터가 기기에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?',
+      confirmText: '초기화',
+      isDanger: true,
+      onConfirm: () => {
+        alert('데이터가 성공적으로 초기화되었습니다.');
+      }
+    });
+  };
 
   return (
     <div className="sub-page">
@@ -16,72 +45,76 @@ function AccountSettings() {
       </div>
 
       <div className="sub-content">
-        {/* 로그인 섹션 */}
-        <div className="account-section">
-          <p className="account-section-title">로그인 / 회원가입</p>
-          <p className="account-section-desc">
-            소셜 계정으로 간편하게 로그인하세요. 내 코스 저장과 맞춤 추천 기능을 이용할 수 있어요.
-          </p>
-          <div className="social-login-list">
-            <button className="social-login-btn">
-              <div className="social-icon google">
-                <Globe size={20} />
+        {!isLoggedIn ? (
+          <>
+            {/* 비회원 로그인 안내 */}
+            <div className="account-section">
+              <p className="account-section-title">구글로 로그인 / 가입</p>
+              
+              <div className="guest-warning-box">
+                <AlertTriangle size={18} className="warning-icon" />
+                <p>
+                  <strong>비회원으로 이용 중입니다.</strong><br />
+                  기기 변경이나 앱 삭제 시 내 코스 등 모든 데이터가 유실될 수 있습니다. 
+                  안전하게 구글 계정으로 연동해 보세요!
+                </p>
               </div>
-              <span>Google로 계속하기</span>
-              <span className="social-badge coming-soon">준비 중</span>
-            </button>
-            <button className="social-login-btn">
-              <div className="social-icon kakao">
-                <span>K</span>
-              </div>
-              <span>카카오로 계속하기</span>
-              <span className="social-badge coming-soon">준비 중</span>
-            </button>
-            <button className="social-login-btn">
-              <div className="social-icon github">
-                <GitBranch size={20} />
-              </div>
-              <span>GitHub로 계속하기</span>
-              <span className="social-badge coming-soon">준비 중</span>
-            </button>
-          </div>
-        </div>
 
-        {/* 이메일/비밀번호 */}
-        <div className="account-section">
-          <p className="account-section-title">이메일 로그인</p>
-          <div className="form-group">
-            <label className="form-label">이메일</label>
-            <input type="email" className="form-input" placeholder="이메일 주소" />
-          </div>
-          <div className="form-group">
-            <label className="form-label">비밀번호</label>
-            <input type="password" className="form-input" placeholder="비밀번호" />
-          </div>
-          <button className="auth-primary-btn">
-            <LogIn size={16} />
-            로그인
-          </button>
-          <div className="auth-links">
-            <button className="auth-link">비밀번호 찾기</button>
-            <span className="auth-divider">·</span>
-            <button className="auth-link">이메일로 가입하기</button>
-          </div>
-        </div>
+              <div className="social-login-list">
+                <button className="social-login-btn">
+                  <div className="social-icon google">
+                    <Globe size={20} />
+                  </div>
+                  <span>Google로 계속하기</span>
+                </button>
+              </div>
+            </div>
 
-        {/* 위험 영역 */}
-        <div className="account-section danger-zone">
-          <p className="account-section-title danger">계정 관리</p>
-          <button className="danger-btn">
-            <LogOut size={16} />
-            로그아웃
-          </button>
-          <button className="danger-btn delete">
-            <Trash2 size={16} />
-            계정 삭제
-          </button>
-        </div>
+            {/* 비회원 위험 영역 */}
+            <div className="account-section danger-zone">
+              <p className="account-section-title danger">데이터 관리</p>
+              <button className="danger-btn delete" onClick={handleClearData}>
+                <Trash2 size={16} />
+                비회원 데이터 초기화
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* 로그인 완료 상태 */}
+            <div className="account-section">
+              <p className="account-section-title">연결된 계정</p>
+              <div className="connected-account-info">
+                <div className="social-icon google small">
+                  <Globe size={18} />
+                </div>
+                <div className="account-details">
+                  <p className="account-type">Google 계정</p>
+                  <p className="account-email">{MOCK_USER.email}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 회원 위험 영역 */}
+            <div className="account-section danger-zone">
+              <p className="account-section-title danger">계정 관리</p>
+              <button className="danger-btn">
+                <LogOut size={16} />
+                로그아웃
+              </button>
+              <button className="danger-btn delete">
+                <Trash2 size={16} />
+                계정 탈퇴
+              </button>
+            </div>
+          </>
+        )}
       </div>
+
+      <ConfirmModal 
+        {...modalConfig} 
+        onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))} 
+      />
     </div>
   );
 }

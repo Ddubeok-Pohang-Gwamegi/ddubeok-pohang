@@ -3,9 +3,8 @@
 .course-detail-page {
   display: flex;
   flex-direction: column;
-  height: 100%;
   background: var(--background-color);
-  padding-bottom: 90px;
+  padding-bottom: 80px; /* sticky footer \ub192\uc774(~72px) + \uc5ec\uc720. main-content\uc758 70px\uc774 \ub098\uba38\uc9c0\ub97c \ub2f4\ub2f9 */
 }
 
 /* ── 히어로 이미지 ── */
@@ -52,7 +51,6 @@
   border-radius: 28px 28px 0 0;
   margin-top: -28px;
   padding: 20px 24px 32px;
-  flex: 1;
   position: relative;
   z-index: 1;
 }
@@ -352,14 +350,15 @@
   transform: translateX(-50%);
   width: 100%;
   max-width: 1024px;
-  background: var(--white);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border-color);
   padding: 12px 20px;
   display: flex;
   align-items: center;
   gap: 12px;
   z-index: 100;
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
 }
 
 .cd-share-btn {
