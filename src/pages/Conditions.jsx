@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, MapPin, Clock, Footprints, Camera } from 'lucide-react';
+import { ChevronLeft, MapPin, Clock, Footprints } from 'lucide-react';
 import './Conditions.css';
 
 function Conditions() {

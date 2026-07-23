@@ -1,0 +1,84 @@
+{
+  "source": {
+    "provider": "한국관광공사",
+    "api": "KorService2",
+    "contentTypeId": "25",
+    "snapshotFile": "public/data/pohang-tour-spots.json"
+  },
+  "separatedAt": "2026-07-19",
+  "reason": "여행코스 콘텐츠는 여러 장소를 연결하므로 단일 관광 스팟 지도 마커와 분리",
+  "usage": "코스 추천 후보 및 별도 코스 화면용",
+  "count": 7,
+  "courses": [
+    {
+      "name": "강과 사람의 이야기가 포항의 물길",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "2383747",
+      "address": "",
+      "district": "",
+      "lat": 36.0413596216,
+      "lng": 129.3725755913
+    },
+    {
+      "name": "동해안일주해안도로(포항), 등뼈를 타고 달리다!",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "2717149",
+      "address": "",
+      "district": "",
+      "lat": 0,
+      "lng": 0
+    },
+    {
+      "name": "베스트 포토존 포항 여행 코스!",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "2659576",
+      "address": "경상북도 포항시 남구 호미곶면 해맞이로150번길 20",
+      "district": "포항시 남구",
+      "lat": 36.0778703554,
+      "lng": 129.5682795878
+    },
+    {
+      "name": "포항의 절경을 찾아 떠나자!",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "1945211",
+      "address": "",
+      "district": "",
+      "lat": 35.9294552231,
+      "lng": 129.352661121
+    },
+    {
+      "name": "호랑이 꼬리 따라 달려볼까?",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "1875636",
+      "address": "",
+      "district": "",
+      "lat": 35.9987340867,
+      "lng": 129.3831286757
+    },
+    {
+      "name": "호미곶에 해맞으러 가자",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "1945206",
+      "address": "",
+      "district": "",
+      "lat": 36.0769426512,
+      "lng": 129.5666575351
+    },
+    {
+      "name": "12폭포 따라 즐기는 계곡트래킹",
+      "usage": "course_content",
+      "contentTypeId": "25",
+      "contentId": "1875635",
+      "address": "",
+      "district": "",
+      "lat": 36.1201127447,
+      "lng": 129.2754124019
+    }
+  ]
+}

@@ -1,0 +1,2058 @@
+{
+  "source": {
+    "provider": "한국관광공사",
+    "api": "LocgoHubTarService1",
+    "endpoint": "areaBasedList1",
+    "description": "기초지자체 중심 관광지 정보",
+    "baseYearMonth": "202606",
+    "regions": [
+      {
+        "name": "포항시 남구",
+        "areaCode": "47",
+        "sigunguCode": "47111"
+      },
+      {
+        "name": "포항시 북구",
+        "areaCode": "47",
+        "sigunguCode": "47113"
+      }
+    ],
+    "ordering": "포항시 남구 sourceRank 오름차순 후 포항시 북구 sourceRank 오름차순",
+    "rankingScope": "각 시군구 내부 순위이며 포항 전체 통합 순위가 아님"
+  },
+  "processing": {
+    "processedAt": "2026-07-19",
+    "sourceRows": 200,
+    "removed": [
+      {
+        "name": "포항신항",
+        "district": "포항시 남구",
+        "sourceRank": 98,
+        "reason": "동일 이름 중복—더 높은 52위 항목 유지"
+      },
+      {
+        "name": "POEX/건축중(2026년12월 완공예정)",
+        "district": "포항시 북구",
+        "sourceRank": 99,
+        "reason": "2026-07-19 기준 미개장 시설"
+      }
+    ],
+    "rankingGuide": {
+      "sourceRank": "LocgoHubTarService1 원본 hubRank",
+      "rank": "제외 항목 제거 후 남구·북구별로 다시 매긴 연속 순위"
+    },
+    "usageGuide": {
+      "tourist_spot": "일반 관광 스팟",
+      "lodging": "숙박 레이어",
+      "transport_hub": "출발·도착 거점",
+      "commercial_facility": "기본 관광 추천 제외 상업시설",
+      "leisure_facility": "레저 선호 시 추천"
+    },
+    "spotRoleGuide": {
+      "hub_spot": "LocgoHubTarService1의 tourist_spot—중심 스팟 후보",
+      "support": "숙박·교통·상업·레저 등 관광 지원 장소"
+    }
+  },
+  "count": 198,
+  "countsByDistrict": {
+    "포항시 남구": 99,
+    "포항시 북구": 99
+  },
+  "countsByCategory": {
+    "관광지": 139,
+    "숙박": 59
+  },
+  "countsByUsage": {
+    "commercial_facility": 5,
+    "leisure_facility": 4,
+    "lodging": 59,
+    "tourist_spot": 123,
+    "transport_hub": 7
+  },
+  "spots": [
+    {
+      "name": "포항시외버스터미널",
+      "district": "포항시 남구",
+      "rank": 1,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 1,
+      "spotRole": "support"
+    },
+    {
+      "name": "구룡포일본인가옥거리",
+      "district": "포항시 남구",
+      "rank": 2,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 2,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "송도해수욕장",
+      "district": "포항시 남구",
+      "rank": 3,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 3,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "구룡포시장",
+      "district": "포항시 남구",
+      "rank": 4,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 4,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "구룡포항",
+      "district": "포항시 남구",
+      "rank": 5,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 5,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "도구해수욕장",
+      "district": "포항시 남구",
+      "rank": 6,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 6,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "구룡포해수욕장",
+      "district": "포항시 남구",
+      "rank": 7,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 7,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "일월문화공원",
+      "district": "포항시 남구",
+      "rank": 8,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 8,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "연오랑세오녀테마공원",
+      "district": "포항시 남구",
+      "rank": 9,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 9,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "오어사",
+      "district": "포항시 남구",
+      "rank": 10,
+      "category": "관광지",
+      "subcategory": "역사관광",
+      "usage": "tourist_spot",
+      "sourceRank": 10,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항고속버스터미널",
+      "district": "포항시 남구",
+      "rank": 11,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 11,
+      "spotRole": "support"
+    },
+    {
+      "name": "호텔영일대",
+      "district": "포항시 남구",
+      "rank": 12,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 12,
+      "spotRole": "support"
+    },
+    {
+      "name": "양포항",
+      "district": "포항시 남구",
+      "rank": 13,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 13,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "하운드호텔/포항송도해수욕장점",
+      "district": "포항시 남구",
+      "rank": 14,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 14,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항경주공항",
+      "district": "포항시 남구",
+      "rank": 15,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 15,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항크루즈",
+      "district": "포항시 남구",
+      "rank": 16,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 16,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "국립등대박물관",
+      "district": "포항시 남구",
+      "rank": 17,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 17,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "오천시장",
+      "district": "포항시 남구",
+      "rank": 18,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 18,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "송도솔밭도시숲",
+      "district": "포항시 남구",
+      "rank": 19,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 19,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "장길리복합낚시공원",
+      "district": "포항시 남구",
+      "rank": 20,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 20,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "해군항공사령부항공역사관",
+      "district": "포항시 남구",
+      "rank": 21,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 21,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "다원복합센터",
+      "district": "포항시 남구",
+      "rank": 22,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 22,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "흥환간이해수욕장",
+      "district": "포항시 남구",
+      "rank": 23,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 23,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항야구장",
+      "district": "포항시 남구",
+      "rank": 24,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 24,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "A1호텔/해도점",
+      "district": "포항시 남구",
+      "rank": 25,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 25,
+      "spotRole": "support"
+    },
+    {
+      "name": "데이토나",
+      "district": "포항시 남구",
+      "rank": 26,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 26,
+      "spotRole": "support"
+    },
+    {
+      "name": "신창간이해수욕장",
+      "district": "포항시 남구",
+      "rank": 27,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 27,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "Park1538 포스코역사관박물관",
+      "district": "포항시 남구",
+      "rank": 28,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 28,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "메가박스/포항",
+      "district": "포항시 남구",
+      "rank": 29,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "commercial_facility",
+      "sourceRank": 29,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항운하관",
+      "district": "포항시 남구",
+      "rank": 30,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 30,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "코모도호텔/포항",
+      "district": "포항시 남구",
+      "rank": 31,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 31,
+      "spotRole": "support"
+    },
+    {
+      "name": "상생의손",
+      "district": "포항시 남구",
+      "rank": 32,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 32,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호미반도해안둘레길/2코스",
+      "district": "포항시 남구",
+      "rank": 33,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 33,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "구룡포과메기문화관",
+      "district": "포항시 남구",
+      "rank": 34,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 34,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "모포항",
+      "district": "포항시 남구",
+      "rank": 35,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 35,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "양포항복합공원",
+      "district": "포항시 남구",
+      "rank": 36,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 36,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "새천년기념관",
+      "district": "포항시 남구",
+      "rank": 37,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 37,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "남부종합시장",
+      "district": "포항시 남구",
+      "rank": 38,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 38,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "메가박스/남포항",
+      "district": "포항시 남구",
+      "rank": 39,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "commercial_facility",
+      "sourceRank": 39,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항시평생학습원",
+      "district": "포항시 남구",
+      "rank": 40,
+      "category": "관광지",
+      "subcategory": "체험관광",
+      "usage": "tourist_spot",
+      "sourceRank": 40,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "노블리온호텔",
+      "district": "포항시 남구",
+      "rank": 41,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 41,
+      "spotRole": "support"
+    },
+    {
+      "name": "브라운도트호텔/포항포스코대로점",
+      "district": "포항시 남구",
+      "rank": 42,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 42,
+      "spotRole": "support"
+    },
+    {
+      "name": "아리아호텔",
+      "district": "포항시 남구",
+      "rank": 43,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 43,
+      "spotRole": "support"
+    },
+    {
+      "name": "190워터스테이",
+      "district": "포항시 남구",
+      "rank": 44,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 44,
+      "spotRole": "support"
+    },
+    {
+      "name": "스타스케이프풀빌라",
+      "district": "포항시 남구",
+      "rank": 45,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 45,
+      "spotRole": "support"
+    },
+    {
+      "name": "하루호텔",
+      "district": "포항시 남구",
+      "rank": 46,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 46,
+      "spotRole": "support"
+    },
+    {
+      "name": "구룡포주상절리",
+      "district": "포항시 남구",
+      "rank": 47,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 47,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "대해불빛시장",
+      "district": "포항시 남구",
+      "rank": 48,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 48,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "효자아트홀",
+      "district": "포항시 남구",
+      "rank": 49,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 49,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "임곡항",
+      "district": "포항시 남구",
+      "rank": 50,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 50,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "동백꽃필무렵촬영지",
+      "district": "포항시 남구",
+      "rank": 51,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 51,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항신항",
+      "district": "포항시 남구",
+      "rank": 52,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 52,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "연일중앙시장",
+      "district": "포항시 남구",
+      "rank": 53,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 53,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "항사리91풀빌라",
+      "district": "포항시 남구",
+      "rank": 54,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 54,
+      "spotRole": "support"
+    },
+    {
+      "name": "코랄트리풀빌라",
+      "district": "포항시 남구",
+      "rank": 55,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 55,
+      "spotRole": "support"
+    },
+    {
+      "name": "효자시장",
+      "district": "포항시 남구",
+      "rank": 56,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 56,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "삼정해변",
+      "district": "포항시 남구",
+      "rank": 57,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 57,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "독수리바위",
+      "district": "포항시 남구",
+      "rank": 58,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 58,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "알데아풀빌라",
+      "district": "포항시 남구",
+      "rank": 59,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 59,
+      "spotRole": "support"
+    },
+    {
+      "name": "호미곶온천랜드",
+      "district": "포항시 남구",
+      "rank": 60,
+      "category": "관광지",
+      "subcategory": "체험관광",
+      "usage": "tourist_spot",
+      "sourceRank": 60,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항운하",
+      "district": "포항시 남구",
+      "rank": 61,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 61,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "영일대공원",
+      "district": "포항시 남구",
+      "rank": 62,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 62,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔야호",
+      "district": "포항시 남구",
+      "rank": 63,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 63,
+      "spotRole": "support"
+    },
+    {
+      "name": "마담아네뜨풀빌라",
+      "district": "포항시 남구",
+      "rank": 64,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 64,
+      "spotRole": "support"
+    },
+    {
+      "name": "중명자연생태공원",
+      "district": "포항시 남구",
+      "rank": 65,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 65,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "더리브",
+      "district": "포항시 남구",
+      "rank": 66,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 66,
+      "spotRole": "support"
+    },
+    {
+      "name": "영남직업전문학교/신관",
+      "district": "포항시 남구",
+      "rank": 67,
+      "category": "관광지",
+      "subcategory": "체험관광",
+      "usage": "tourist_spot",
+      "sourceRank": 67,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "맨션6호텔",
+      "district": "포항시 남구",
+      "rank": 68,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 68,
+      "spotRole": "support"
+    },
+    {
+      "name": "호텔리제나",
+      "district": "포항시 남구",
+      "rank": 69,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 69,
+      "spotRole": "support"
+    },
+    {
+      "name": "양포방파제",
+      "district": "포항시 남구",
+      "rank": 70,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 70,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "영암1리방파제",
+      "district": "포항시 남구",
+      "rank": 71,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 71,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔XYM/문덕점",
+      "district": "포항시 남구",
+      "rank": 72,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 72,
+      "spotRole": "support"
+    },
+    {
+      "name": "알록달록비치펜션",
+      "district": "포항시 남구",
+      "rank": 73,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 73,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항체력단련장",
+      "district": "포항시 남구",
+      "rank": 74,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 74,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔라테라스",
+      "district": "포항시 남구",
+      "rank": 75,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 75,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항생활체육야구장",
+      "district": "포항시 남구",
+      "rank": 76,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 76,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔마린",
+      "district": "포항시 남구",
+      "rank": 77,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 77,
+      "spotRole": "support"
+    },
+    {
+      "name": "해원바다낚시터",
+      "district": "포항시 남구",
+      "rank": 78,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 78,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "에코비즈니스호텔",
+      "district": "포항시 남구",
+      "rank": 79,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 79,
+      "spotRole": "support"
+    },
+    {
+      "name": "삼정방파제",
+      "district": "포항시 남구",
+      "rank": 80,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 80,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항큰동해시장",
+      "district": "포항시 남구",
+      "rank": 81,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 81,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "화이트7",
+      "district": "포항시 남구",
+      "rank": 82,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 82,
+      "spotRole": "support"
+    },
+    {
+      "name": "영일만온천",
+      "district": "포항시 남구",
+      "rank": 83,
+      "category": "관광지",
+      "subcategory": "체험관광",
+      "usage": "tourist_spot",
+      "sourceRank": 83,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "모포방파제",
+      "district": "포항시 남구",
+      "rank": 84,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 84,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "르네상스호텔",
+      "district": "포항시 남구",
+      "rank": 85,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 85,
+      "spotRole": "support"
+    },
+    {
+      "name": "호텔팰리스/포항지점",
+      "district": "포항시 남구",
+      "rank": 86,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 86,
+      "spotRole": "support"
+    },
+    {
+      "name": "문화동대잠홀",
+      "district": "포항시 남구",
+      "rank": 87,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 87,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "형산강장미원",
+      "district": "포항시 남구",
+      "rank": 88,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 88,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항철길숲/활력의길",
+      "district": "포항시 남구",
+      "rank": 89,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 89,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "이엔에이호텔",
+      "district": "포항시 남구",
+      "rank": 90,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 90,
+      "spotRole": "support"
+    },
+    {
+      "name": "오이아풀빌라",
+      "district": "포항시 남구",
+      "rank": 91,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 91,
+      "spotRole": "support"
+    },
+    {
+      "name": "대동배2리방파제",
+      "district": "포항시 남구",
+      "rank": 92,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 92,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "솔루나호텔",
+      "district": "포항시 남구",
+      "rank": 93,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 93,
+      "spotRole": "support"
+    },
+    {
+      "name": "강변체육공원",
+      "district": "포항시 남구",
+      "rank": 94,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 94,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔701/구룡포점",
+      "district": "포항시 남구",
+      "rank": 95,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 95,
+      "spotRole": "support"
+    },
+    {
+      "name": "호텔여기어때/포항문덕점",
+      "district": "포항시 남구",
+      "rank": 96,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 96,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항철길숲",
+      "district": "포항시 남구",
+      "rank": 97,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 97,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "레지덴셜호텔",
+      "district": "포항시 남구",
+      "rank": 98,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 99,
+      "spotRole": "support"
+    },
+    {
+      "name": "동인호선착장",
+      "district": "포항시 남구",
+      "rank": 99,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 100,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "죽도시장",
+      "district": "포항시 북구",
+      "rank": 1,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 1,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "영일대해수욕장",
+      "district": "포항시 북구",
+      "rank": 2,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 2,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "환호공원/스페이스워크",
+      "district": "포항시 북구",
+      "rank": 3,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 3,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항역",
+      "district": "포항시 북구",
+      "rank": 4,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 4,
+      "spotRole": "support"
+    },
+    {
+      "name": "이가리닻전망대",
+      "district": "포항시 북구",
+      "rank": 5,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 5,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "해상스카이워크",
+      "district": "포항시 북구",
+      "rank": 6,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "tourist_spot",
+      "sourceRank": 6,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "칠포해수욕장",
+      "district": "포항시 북구",
+      "rank": 7,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 7,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "월포해수욕장",
+      "district": "포항시 북구",
+      "rank": 8,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 8,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "보경사",
+      "district": "포항시 북구",
+      "rank": 9,
+      "category": "관광지",
+      "subcategory": "역사관광",
+      "usage": "tourist_spot",
+      "sourceRank": 9,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "롯데백화점/포항점",
+      "district": "포항시 북구",
+      "rank": 10,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "commercial_facility",
+      "sourceRank": 10,
+      "spotRole": "support"
+    },
+    {
+      "name": "오도1리해수욕장",
+      "district": "포항시 북구",
+      "rank": 11,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 11,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "라한호텔/포항",
+      "district": "포항시 북구",
+      "rank": 12,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 12,
+      "spotRole": "support"
+    },
+    {
+      "name": "화진해수욕장",
+      "district": "포항시 북구",
+      "rank": 13,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 13,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "오션힐스포항CC",
+      "district": "포항시 북구",
+      "rank": 14,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "leisure_facility",
+      "sourceRank": 14,
+      "spotRole": "support"
+    },
+    {
+      "name": "울릉크루즈여객터미널",
+      "district": "포항시 북구",
+      "rank": 15,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 15,
+      "spotRole": "support"
+    },
+    {
+      "name": "영일만항",
+      "district": "포항시 북구",
+      "rank": 16,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 16,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "환호공원/식물원",
+      "district": "포항시 북구",
+      "rank": 17,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 17,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "CGV/북포항",
+      "district": "포항시 북구",
+      "rank": 18,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "commercial_facility",
+      "sourceRank": 18,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항CC",
+      "district": "포항시 북구",
+      "rank": 19,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "leisure_facility",
+      "sourceRank": 19,
+      "spotRole": "support"
+    },
+    {
+      "name": "포항여객선터미널",
+      "district": "포항시 북구",
+      "rank": 20,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 20,
+      "spotRole": "support"
+    },
+    {
+      "name": "용한1리해수욕장",
+      "district": "포항시 북구",
+      "rank": 21,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 21,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "롯데시네마/포항",
+      "district": "포항시 북구",
+      "rank": 22,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "commercial_facility",
+      "sourceRank": 22,
+      "spotRole": "support"
+    },
+    {
+      "name": "영일대전망대",
+      "district": "포항시 북구",
+      "rank": 23,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 23,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "이가리간이해수욕장",
+      "district": "포항시 북구",
+      "rank": 24,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 24,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "경상북도수목원",
+      "district": "포항시 북구",
+      "rank": 25,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 25,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "환호공원",
+      "district": "포항시 북구",
+      "rank": 26,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 26,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "청하공진시장",
+      "district": "포항시 북구",
+      "rank": 27,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 27,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "흥해시장",
+      "district": "포항시 북구",
+      "rank": 28,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 28,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항영일신항만",
+      "district": "포항시 북구",
+      "rank": 29,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 29,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항농산물도매시장",
+      "district": "포항시 북구",
+      "rank": 30,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 30,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "사방기념관",
+      "district": "포항시 북구",
+      "rank": 31,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 31,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "경상북도교육청과학원",
+      "district": "포항시 북구",
+      "rank": 32,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 32,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "죽천해수욕장",
+      "district": "포항시 북구",
+      "rank": 33,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 33,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "영일만항국제여객터미널",
+      "district": "포항시 북구",
+      "rank": 34,
+      "category": "관광지",
+      "subcategory": "기타관광",
+      "usage": "transport_hub",
+      "sourceRank": 34,
+      "spotRole": "support"
+    },
+    {
+      "name": "이스턴CC",
+      "district": "포항시 북구",
+      "rank": 35,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "leisure_facility",
+      "sourceRank": 35,
+      "spotRole": "support"
+    },
+    {
+      "name": "신항만방파제",
+      "district": "포항시 북구",
+      "rank": 36,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 36,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔뷰",
+      "district": "포항시 북구",
+      "rank": 37,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 37,
+      "spotRole": "support"
+    },
+    {
+      "name": "비치호텔",
+      "district": "포항시 북구",
+      "rank": 38,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 38,
+      "spotRole": "support"
+    },
+    {
+      "name": "브라운도트호텔/포항영일대점",
+      "district": "포항시 북구",
+      "rank": 39,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 39,
+      "spotRole": "support"
+    },
+    {
+      "name": "브라운도트호텔/포항죽도점",
+      "district": "포항시 북구",
+      "rank": 40,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 40,
+      "spotRole": "support"
+    },
+    {
+      "name": "조사리간이해수욕장",
+      "district": "포항시 북구",
+      "rank": 41,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 41,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항시립미술관",
+      "district": "포항시 북구",
+      "rank": 42,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 42,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "흥해복합커뮤니티센터",
+      "district": "포항시 북구",
+      "rank": 43,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 43,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "곡강파크골프장",
+      "district": "포항시 북구",
+      "rank": 44,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "leisure_facility",
+      "sourceRank": 44,
+      "spotRole": "support"
+    },
+    {
+      "name": "보경사12폭포",
+      "district": "포항시 북구",
+      "rank": 45,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 45,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "갤럭시호텔",
+      "district": "포항시 북구",
+      "rank": 46,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 46,
+      "spotRole": "support"
+    },
+    {
+      "name": "영일대장미원",
+      "district": "포항시 북구",
+      "rank": 47,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 47,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "칠포항",
+      "district": "포항시 북구",
+      "rank": 48,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 48,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "브라운도트호텔/테라스여객터미널점",
+      "district": "포항시 북구",
+      "rank": 49,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 49,
+      "spotRole": "support"
+    },
+    {
+      "name": "대구교육해양수련원",
+      "district": "포항시 북구",
+      "rank": 50,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 50,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "윈호텔",
+      "district": "포항시 북구",
+      "rank": 51,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 51,
+      "spotRole": "support"
+    },
+    {
+      "name": "에이원호텔/영일대점",
+      "district": "포항시 북구",
+      "rank": 52,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 52,
+      "spotRole": "support"
+    },
+    {
+      "name": "기청산식물원",
+      "district": "포항시 북구",
+      "rank": 53,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 53,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "양학시장",
+      "district": "포항시 북구",
+      "rank": 54,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 54,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "양덕스포츠타운축구장",
+      "district": "포항시 북구",
+      "rank": 55,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 55,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항영일만항여객쉼터",
+      "district": "포항시 북구",
+      "rank": 56,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 56,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "하옥계곡",
+      "district": "포항시 북구",
+      "rank": 57,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 57,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "이데아호텔",
+      "district": "포항시 북구",
+      "rank": 58,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 58,
+      "spotRole": "support"
+    },
+    {
+      "name": "이가리방파제",
+      "district": "포항시 북구",
+      "rank": 59,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 59,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "경상북도교육청/수학문화관",
+      "district": "포항시 북구",
+      "rank": 60,
+      "category": "관광지",
+      "subcategory": "체험관광",
+      "usage": "tourist_spot",
+      "sourceRank": 60,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "여남방파제",
+      "district": "포항시 북구",
+      "rank": 61,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 61,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "스위스벨라호텔/포항죽도점",
+      "district": "포항시 북구",
+      "rank": 62,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 62,
+      "spotRole": "support"
+    },
+    {
+      "name": "POSCO/월포수련관",
+      "district": "포항시 북구",
+      "rank": 63,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 63,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "발렌타인호텔",
+      "district": "포항시 북구",
+      "rank": 64,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 64,
+      "spotRole": "support"
+    },
+    {
+      "name": "칠포해오름전망대",
+      "district": "포항시 북구",
+      "rank": 65,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 65,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "하운드호텔/포항영일대점",
+      "district": "포항시 북구",
+      "rank": 66,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 66,
+      "spotRole": "support"
+    },
+    {
+      "name": "사방기념공원",
+      "district": "포항시 북구",
+      "rank": 67,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 67,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "도음산산림문화수련장",
+      "district": "포항시 북구",
+      "rank": 68,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 68,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "곤륜산패러글라이딩활공장",
+      "district": "포항시 북구",
+      "rank": 69,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 69,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "호텔야자/포항영일대점",
+      "district": "포항시 북구",
+      "rank": 70,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 70,
+      "spotRole": "support"
+    },
+    {
+      "name": "동빈문화창고1969",
+      "district": "포항시 북구",
+      "rank": 71,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 71,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "빈땅서프",
+      "district": "포항시 북구",
+      "rank": 72,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 72,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "창포지",
+      "district": "포항시 북구",
+      "rank": 73,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 73,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "영일대북부시장",
+      "district": "포항시 북구",
+      "rank": 74,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 74,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항청소년수련관",
+      "district": "포항시 북구",
+      "rank": 75,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 75,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "브라운도트호텔/쌍용사거리점",
+      "district": "포항시 북구",
+      "rank": 76,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 76,
+      "spotRole": "support"
+    },
+    {
+      "name": "조사리방파제",
+      "district": "포항시 북구",
+      "rank": 77,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 77,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "풀빌라영일",
+      "district": "포항시 북구",
+      "rank": 78,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 78,
+      "spotRole": "support"
+    },
+    {
+      "name": "죽도어시장",
+      "district": "포항시 북구",
+      "rank": 79,
+      "category": "관광지",
+      "subcategory": "쇼핑",
+      "usage": "tourist_spot",
+      "sourceRank": 79,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "비학산자연휴양림",
+      "district": "포항시 북구",
+      "rank": 80,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 80,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "슬로우오션&히든포레스트",
+      "district": "포항시 북구",
+      "rank": 81,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 81,
+      "spotRole": "support"
+    },
+    {
+      "name": "블루모텔",
+      "district": "포항시 북구",
+      "rank": 82,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 82,
+      "spotRole": "support"
+    },
+    {
+      "name": "호텔야자/포항여객터미널점",
+      "district": "포항시 북구",
+      "rank": 83,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 83,
+      "spotRole": "support"
+    },
+    {
+      "name": "호텔라자비",
+      "district": "포항시 북구",
+      "rank": 84,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 84,
+      "spotRole": "support"
+    },
+    {
+      "name": "칠포방파제",
+      "district": "포항시 북구",
+      "rank": 85,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 85,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항영일신항만/일반부두",
+      "district": "포항시 북구",
+      "rank": 86,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 86,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "앨리스파파",
+      "district": "포항시 북구",
+      "rank": 87,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 87,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "에이치에비뉴호텔/포항영일대점",
+      "district": "포항시 북구",
+      "rank": 88,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 88,
+      "spotRole": "support"
+    },
+    {
+      "name": "칠포파인비치호텔",
+      "district": "포항시 북구",
+      "rank": 89,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 89,
+      "spotRole": "support"
+    },
+    {
+      "name": "월드킹/포항점",
+      "district": "포항시 북구",
+      "rank": 90,
+      "category": "관광지",
+      "subcategory": "문화관광",
+      "usage": "tourist_spot",
+      "sourceRank": 90,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "죽림사",
+      "district": "포항시 북구",
+      "rank": 91,
+      "category": "관광지",
+      "subcategory": "역사관광",
+      "usage": "tourist_spot",
+      "sourceRank": 91,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "원법사",
+      "district": "포항시 북구",
+      "rank": 92,
+      "category": "관광지",
+      "subcategory": "역사관광",
+      "usage": "tourist_spot",
+      "sourceRank": 92,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "포항스틸러스클럽하우스",
+      "district": "포항시 북구",
+      "rank": 93,
+      "category": "관광지",
+      "subcategory": "레저스포츠",
+      "usage": "tourist_spot",
+      "sourceRank": 93,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "리스테이",
+      "district": "포항시 북구",
+      "rank": 94,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 94,
+      "spotRole": "support"
+    },
+    {
+      "name": "릴리모텔",
+      "district": "포항시 북구",
+      "rank": 95,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 95,
+      "spotRole": "support"
+    },
+    {
+      "name": "G7호텔",
+      "district": "포항시 북구",
+      "rank": 96,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 96,
+      "spotRole": "support"
+    },
+    {
+      "name": "곤륜산",
+      "district": "포항시 북구",
+      "rank": 97,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 97,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "방석항",
+      "district": "포항시 북구",
+      "rank": 98,
+      "category": "관광지",
+      "subcategory": "자연관광",
+      "usage": "tourist_spot",
+      "sourceRank": 98,
+      "spotRole": "hub_spot"
+    },
+    {
+      "name": "보경사온천파크&글램핑",
+      "district": "포항시 북구",
+      "rank": 99,
+      "category": "숙박",
+      "subcategory": "숙박",
+      "usage": "lodging",
+      "sourceRank": 100,
+      "spotRole": "support"
+    }
+  ],
+  "countsBySpotRole": {
+    "support": 75,
+    "hub_spot": 123
+  }
+}

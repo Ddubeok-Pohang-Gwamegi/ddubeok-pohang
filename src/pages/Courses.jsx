@@ -1,15 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus } from 'lucide-react';
 import { ALL_COURSES, getAllUserCourses } from '../data/courses';
 import { getSpotById } from '../data/spots';
+import { loadWalkingCourses } from '../services/supplementaryApis';
 import './Courses.css';
 
 function Courses() {
   const [activeTab, setActiveTab] = useState('ai');
   const [likedCourses, setLikedCourses] = useState({});
   const [showCommentModal, setShowCommentModal] = useState(false);
-  const [activeCommentCourseId, setActiveCommentCourseId] = useState(null);
+  const [walkingCourses, setWalkingCourses] = useState([]);
+  const [walkingStatus, setWalkingStatus] = useState('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    loadWalkingCourses()
+      .then((payload) => {
+        if (cancelled) return;
+        setWalkingCourses(payload.courses ?? []);
+        setWalkingStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setWalkingStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleLike = (id, e) => {
     e.preventDefault();
@@ -21,7 +39,6 @@ function Courses() {
 
   const openComments = (id, e) => {
     e.preventDefault();
-    setActiveCommentCourseId(id);
     setShowCommentModal(true);
   };
   return (
@@ -49,7 +66,8 @@ function Courses() {
 
       <div className="courses-list">
         {activeTab === 'ai' ? (
-          ALL_COURSES.map((course) => {
+          <>
+          {ALL_COURSES.map((course) => {
           // 경로 텍스트: step의 spotId로 스팟 이름 조회
           const routeText = course.steps
             .map((step) => getSpotById(step.spotId)?.name ?? '?')
@@ -117,7 +135,32 @@ function Courses() {
               </div>
             </Link>
           );
-        })
+        })}
+          <section className="walking-course-section">
+            <div className="walking-course-heading">
+              <h2>포항 걷기 코스</h2>
+              <p>바다를 따라 길게 걷고 싶은 여행자를 위한 코스예요.</p>
+            </div>
+            {walkingStatus === 'loading' && <p className="walking-course-message">걷기 코스를 불러오는 중입니다.</p>}
+            {walkingStatus === 'error' && <p className="walking-course-message">걷기 코스를 불러오지 못했습니다.</p>}
+            <div className="walking-course-list">
+              {walkingCourses.map((course) => (
+                <article key={course.courseId} className="walking-course-card">
+                  <div className="walking-course-title-row">
+                    <h3>{course.name}</h3>
+                    <span>{course.difficultyLevel === 1 ? '가볍게' : course.difficultyLevel === 2 ? '적당히' : '도전'}</span>
+                  </div>
+                  <p>{course.summary || course.description || '코스 정보를 확인해 보세요.'}</p>
+                  <div className="walking-course-meta">
+                    <span><MapPin size={14} /> {course.distanceKm}km</span>
+                    <span><Clock size={14} /> 약 {Math.round(course.durationMinutes / 60)}시간</span>
+                    <span><Footprints size={14} /> 걷기길</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+          </>
         ) : (
           getAllUserCourses().map((course) => {
             const isLiked = likedCourses[course.id];
