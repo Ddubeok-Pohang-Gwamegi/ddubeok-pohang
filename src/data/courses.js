@@ -195,8 +195,24 @@ export const USER_COURSES = [
   }
 ];
 
+/** 로컬 스토리지에서 퍼블리싱된 코스 가져오기 */
+export function getPublishedCourses() {
+  try {
+    const published = localStorage.getItem('publishedCourses');
+    return published ? JSON.parse(published) : [];
+  } catch (error) {
+    console.error('Failed to parse publishedCourses', error);
+    return [];
+  }
+}
+
+/** 전체 유저 코스 가져오기 (기본 목업 + 로컬 공개 코스) */
+export function getAllUserCourses() {
+  return [...USER_COURSES, ...getPublishedCourses()];
+}
+
 /** id로 코스 단건 조회 (AI 코스와 유저 코스 모두 검색) */
 export function getCourseById(id) {
   return ALL_COURSES.find((c) => String(c.id) === String(id)) || 
-         USER_COURSES.find((c) => String(c.id) === String(id));
+         getAllUserCourses().find((c) => String(c.id) === String(id));
 }

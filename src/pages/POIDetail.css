@@ -5,6 +5,55 @@
   flex-direction: column;
 }
 
+.poi-loading-state {
+  flex: 1;
+  min-height: calc(100dvh - 140px);
+  padding: 72px 24px 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+  background: var(--white);
+}
+
+.poi-loading-state h1 {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--text-dark);
+}
+
+.poi-loading-state p {
+  font-size: 0.95rem;
+  color: var(--text-light);
+}
+
+.poi-loading-spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid var(--primary-light);
+  border-top-color: var(--primary-color);
+  border-radius: 50%;
+  animation: poiSpin 0.8s linear infinite;
+}
+
+.poi-loading-action {
+  margin-top: 10px;
+  padding: 13px 18px;
+  border-radius: var(--radius-md);
+  background: var(--primary-color);
+  color: var(--white);
+  font-weight: 800;
+  box-shadow: 0 8px 22px rgba(0, 85, 212, 0.22);
+}
+
+@keyframes poiSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ── 히어로 이미지 ── */
 .poi-hero {
   height: 280px;

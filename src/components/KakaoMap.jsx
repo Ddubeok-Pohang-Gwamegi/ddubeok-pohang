@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadKakaoMaps } from '../lib/kakaoMaps';
 
 const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
+const CLUSTER_DISTANCE_PX = 64;
+const CLUSTER_MIN_SIZE = 2;
 
 function zoomToLevel(zoom = 13) {
   return Math.max(1, Math.min(14, 18 - zoom));
@@ -40,6 +42,35 @@ function createMarkerElement({ label, type, variant, active, dimmed, title, onCl
   return { marker, cleanup: () => marker.removeEventListener('click', onClick) };
 }
 
+function createClusterElement({ count, title, onClick }) {
+  const cluster = document.createElement('button');
+  cluster.type = 'button';
+  cluster.className = [
+    'custom-marker',
+    'custom-marker-cluster',
+    count >= 10 ? 'cluster-medium' : '',
+    count >= 30 ? 'cluster-large' : '',
+  ].filter(Boolean).join(' ');
+  cluster.title = title;
+  cluster.setAttribute('aria-label', `${count}개 장소 묶음 보기`);
+
+  const body = document.createElement('span');
+  body.className = 'cluster-body';
+  body.textContent = String(count);
+
+  const tip = document.createElement('span');
+  tip.className = 'cluster-tip';
+
+  cluster.append(body, tip);
+  cluster.addEventListener('click', onClick);
+
+  return { marker: cluster, cleanup: () => cluster.removeEventListener('click', onClick) };
+}
+
+function canCluster(entry, expandedClusterIds) {
+  return !entry.active && entry.variant !== 'course' && !expandedClusterIds.has(entry.spot.id);
+}
+
 function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -48,6 +79,8 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
   const polylineRef = useRef(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
+  const [mapRevision, setMapRevision] = useState(0);
+  const [expandedClusterIds, setExpandedClusterIds] = useState(() => new Set());
 
   const validMarkers = useMemo(
     () => markers.filter(({ spot }) => Number.isFinite(spot.lat) && Number.isFinite(spot.lng)),
@@ -88,29 +121,145 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
 
   useEffect(() => {
     if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return undefined;
+
     const kakao = kakaoRef.current;
+    const map = mapRef.current;
+    const rerenderMarkers = () => setMapRevision((value) => value + 1);
+    kakao.maps.event.addListener(map, 'idle', rerenderMarkers);
+
+    return () => {
+      kakao.maps.event.removeListener(map, 'idle', rerenderMarkers);
+    };
+  }, [status]);
+
+  useEffect(() => {
+    setExpandedClusterIds(new Set());
+  }, [validMarkers]);
+
+  const getMarkerGroups = useCallback(() => {
+    if (!mapRef.current || !kakaoRef.current) {
+      return validMarkers.map((entry) => ({ type: 'marker', entries: [entry] }));
+    }
+
+    const kakao = kakaoRef.current;
+    const projection = mapRef.current.getProjection();
+    const groups = [];
+    const clusterGroups = [];
+
+    validMarkers.forEach((entry) => {
+      if (!canCluster(entry, expandedClusterIds)) {
+        groups.push({ type: 'marker', entries: [entry] });
+        return;
+      }
+
+      const position = new kakao.maps.LatLng(entry.spot.lat, entry.spot.lng);
+      const point = projection.containerPointFromCoords(position);
+      const matchedGroup = clusterGroups.find((group) => (
+        Math.hypot(group.centerPoint.x - point.x, group.centerPoint.y - point.y) <= CLUSTER_DISTANCE_PX
+      ));
+
+      if (matchedGroup) {
+        matchedGroup.entries.push(entry);
+        matchedGroup.centerPoint = {
+          x: matchedGroup.entries.reduce((sum, item) => (
+            sum + projection.containerPointFromCoords(
+              new kakao.maps.LatLng(item.spot.lat, item.spot.lng),
+            ).x
+          ), 0) / matchedGroup.entries.length,
+          y: matchedGroup.entries.reduce((sum, item) => (
+            sum + projection.containerPointFromCoords(
+              new kakao.maps.LatLng(item.spot.lat, item.spot.lng),
+            ).y
+          ), 0) / matchedGroup.entries.length,
+        };
+        return;
+      }
+
+      clusterGroups.push({
+        type: 'cluster',
+        entries: [entry],
+        centerPoint: point,
+      });
+    });
+
+    clusterGroups.forEach((group) => {
+      if (group.entries.length >= CLUSTER_MIN_SIZE) {
+        groups.push(group);
+      } else {
+        groups.push({ type: 'marker', entries: group.entries });
+      }
+    });
+
+    return groups;
+  }, [expandedClusterIds, validMarkers]);
+
+  const zoomIntoCluster = useCallback((entries, event) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    if (!mapRef.current || !kakaoRef.current || entries.length === 0) return;
+
+    const kakao = kakaoRef.current;
+    const bounds = new kakao.maps.LatLngBounds();
+    entries.forEach((entry) => {
+      bounds.extend(new kakao.maps.LatLng(entry.spot.lat, entry.spot.lng));
+    });
+
+    setExpandedClusterIds(new Set(entries.map((entry) => entry.spot.id)));
+
+    if (entries.length === 1) {
+      mapRef.current.panTo(new kakao.maps.LatLng(entries[0].spot.lat, entries[0].spot.lng));
+      mapRef.current.setLevel(Math.max(1, mapRef.current.getLevel() - 2), { animate: true });
+      return;
+    }
+
+    mapRef.current.setBounds(bounds, 80, 80, 80, 80);
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return undefined;
+    const kakao = kakaoRef.current;
+    const markerGroups = getMarkerGroups();
 
     overlaysRef.current.forEach(({ overlay, cleanup }) => {
       cleanup();
       overlay.setMap(null);
     });
 
-    overlaysRef.current = validMarkers.map((entry) => {
-      const { marker, cleanup } = createMarkerElement({
-        label: String(entry.label),
-        type: entry.spot.type,
-        variant: entry.variant,
-        active: entry.active,
-        dimmed: entry.dimmed,
-        title: entry.spot.name,
-        onClick: () => onMarkerClick(entry),
-      });
+    overlaysRef.current = markerGroups.map((group) => {
+      const isCluster = group.type === 'cluster';
+      const entry = group.entries[0];
+      const center = group.entries.reduce(
+        (acc, item) => ({
+          lat: acc.lat + item.spot.lat,
+          lng: acc.lng + item.spot.lng,
+        }),
+        { lat: 0, lng: 0 },
+      );
+      const position = new kakao.maps.LatLng(
+        center.lat / group.entries.length,
+        center.lng / group.entries.length,
+      );
+      const { marker, cleanup } = isCluster
+        ? createClusterElement({
+            count: group.entries.length,
+            title: group.entries.map((item) => item.spot.name).join(', '),
+            onClick: (event) => zoomIntoCluster(group.entries, event),
+          })
+        : createMarkerElement({
+            label: String(entry.label),
+            type: entry.spot.type,
+            variant: entry.variant,
+            active: entry.active,
+            dimmed: entry.dimmed,
+            title: entry.spot.name,
+            onClick: () => onMarkerClick(entry),
+          });
       const overlay = new kakao.maps.CustomOverlay({
-        position: new kakao.maps.LatLng(entry.spot.lat, entry.spot.lng),
+        position,
         content: marker,
         xAnchor: 0.5,
         yAnchor: 1,
-        zIndex: entry.active ? 5 : 2,
+        zIndex: isCluster ? 3 : entry.active ? 5 : 2,
       });
       overlay.setMap(mapRef.current);
       return { overlay, cleanup };
@@ -123,7 +272,7 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
       });
       overlaysRef.current = [];
     };
-  }, [onMarkerClick, status, validMarkers]);
+  }, [getMarkerGroups, mapRevision, onMarkerClick, status, zoomIntoCluster]);
 
   useEffect(() => {
     if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return;

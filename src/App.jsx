@@ -1,4 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import Conditions from './pages/Conditions';
 import Courses from './pages/Courses';
@@ -14,13 +16,43 @@ import AccountSettings from './pages/AccountSettings';
 import Terms from './pages/Terms';
 import Help from './pages/Help';
 import BottomNav from './components/BottomNav';
+import ErrorBoundary from './components/ErrorBoundary';
 
-function App() {
+function ScrollToTop() {
+  const { pathname, search } = useLocation();
+
+  useLayoutEffect(() => {
+    const resetScroll = () => {
+      const mainContent = document.querySelector('.main-content');
+      mainContent?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+
+    resetScroll();
+    const frameId = window.requestAnimationFrame(resetScroll);
+    const timeoutId = window.setTimeout(resetScroll, 80);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(timeoutId);
+    };
+  }, [pathname, search]);
+
+  return null;
+}
+
+function AppShell() {
+  const location = useLocation();
+  const routeKey = `${location.pathname}${location.search}`;
+
   return (
-    <Router>
-      <div className="app-container">
-        <main className="main-content">
-          <Routes>
+    <div className="app-container">
+      <ScrollToTop />
+      <main className="main-content">
+        <ErrorBoundary resetKey={routeKey}>
+          <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/conditions" element={<Conditions />} />
             <Route path="/courses" element={<Courses />} />
@@ -38,9 +70,17 @@ function App() {
             <Route path="/profile/terms" element={<Terms />} />
             <Route path="/profile/help" element={<Help />} />
           </Routes>
-        </main>
-        <BottomNav />
-      </div>
+        </ErrorBoundary>
+      </main>
+      <BottomNav />
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <Router>
+      <AppShell />
     </Router>
   );
 }

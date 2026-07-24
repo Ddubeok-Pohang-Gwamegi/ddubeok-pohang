@@ -1,13 +1,11 @@
-import { useNavigate } from 'react-router-dom';
-import { X, MapPin, Bus, Footprints, Clock, ArrowRight } from 'lucide-react';
+import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus } from 'lucide-react';
 import './SpotBottomSheet.css';
 
-function SpotBottomSheet({ spot, onClose }) {
-  const navigate = useNavigate();
-
+function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
   if (!spot) return null;
 
   const isLastSpot = !spot.transit;
+  const detailUrl = `/poi/${spot.contentId ?? spot.id}`;
   const typeLabel = spot.type === 'bus_stop'
     ? '🚌 버스 정류장'
     : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
@@ -85,6 +83,17 @@ function SpotBottomSheet({ spot, onClose }) {
               : '')}
           </p>
 
+          {onAddToCourse && spot.type !== 'bus_stop' && (
+            <button
+              type="button"
+              className="sheet-add-course-btn"
+              onClick={() => onAddToCourse(spot)}
+            >
+              <Plus size={18} />
+              <span>내 코스에 담기</span>
+            </button>
+          )}
+
           {/* 다음 이동 수단 */}
           {!isLastSpot && (
             <div className={`sheet-transit transit-${spot.transit.type}`}>
@@ -110,13 +119,14 @@ function SpotBottomSheet({ spot, onClose }) {
 
           {/* 상세보기 버튼 */}
           {spot.type !== 'bus_stop' && (
-            <button
+            <a
+              href={detailUrl}
               className="sheet-detail-btn"
-              onClick={() => navigate(`/poi/${spot.contentId ?? spot.id}`, { state: { spot } })}
+              onClick={onClose}
             >
               <span>장소 상세 정보 보기</span>
               <ArrowRight size={18} />
-            </button>
+            </a>
           )}
         </div>
       </div>

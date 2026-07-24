@@ -10,6 +10,9 @@ const TRANSIT_ICON = {
   walk: <PersonStanding size={14} />,
 };
 
+const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200';
+const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+
 function CourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -31,12 +34,25 @@ function CourseDetail() {
     );
   }
 
-  const isUserCourse = course.id >= 100;
+  const safeCourse = {
+    ...course,
+    title: course.title || '나만의 포항 뚜벅이 코스',
+    description: course.description || '직접 담은 장소로 만든 코스입니다.',
+    coverImage: course.coverImage || course.image || DEFAULT_COURSE_IMAGE,
+    tags: Array.isArray(course.tags) ? course.tags : ['뚜벅포항'],
+    difficulty: course.difficulty || '보통',
+    duration: course.duration || '정보 없음',
+    cost: course.cost || '정보 없음',
+    walking: course.walking || '정보 없음',
+    steps: Array.isArray(course.steps) ? course.steps : [],
+  };
+
+  const isUserCourse = Number(safeCourse.id) >= 100 || String(safeCourse.id).startsWith('custom-');
   const difficultyColor = {
     '쉬움': '#10b981',
     '보통': '#f59e0b',
     '어려움': '#ef4444',
-  }[course.difficulty] ?? '#64748b';
+  }[safeCourse.difficulty] ?? '#64748b';
 
   const handleShare = () => {
     const url = `${window.location.origin}/course/${id}`;
@@ -51,14 +67,14 @@ function CourseDetail() {
     }
   };
 
-  const routeSteps = course.steps ?? [];
+  const routeSteps = safeCourse.steps;
 
   return (
     <div className="course-detail-page">
       {/* ── 히어로 이미지 ── */}
       <div
         className="cd-hero"
-        style={{ backgroundImage: `url(${course.coverImage})` }}
+        style={{ backgroundImage: `url(${safeCourse.coverImage})` }}
       >
         <div className="cd-hero-overlay">
           <button className="cd-back-btn" onClick={() => navigate(-1)}>
@@ -71,20 +87,20 @@ function CourseDetail() {
       <div className="cd-body">
         {/* 태그 및 난이도 배지 (body 상단으로 이동) */}
         <div className="cd-hero-badges-inline">
-          {course.tags?.map(tag => (
+          {safeCourse.tags.map(tag => (
             <span key={tag} className="cd-tag-inline">#{tag}</span>
           ))}
           <span className="cd-difficulty-badge-inline" style={{ background: difficultyColor }}>
-            {course.difficulty}
+            {safeCourse.difficulty}
           </span>
         </div>
         {/* 작성자 정보 (유저 코스인 경우) */}
-        {isUserCourse && course.author && (
+        {isUserCourse && (
           <div className="cd-author-row">
-            <img src={course.authorAvatar} alt={course.author} className="cd-author-avatar" />
+            <img src={safeCourse.authorAvatar || DEFAULT_AVATAR} alt={safeCourse.author || '작성자'} className="cd-author-avatar" />
             <div className="cd-author-info">
-              <span className="cd-author-name">{course.author}</span>
-              <span className="cd-author-time">공유한 코스 · {course.createdAt}</span>
+              <span className="cd-author-name">{safeCourse.author || '뚜벅이 여행자'}</span>
+              <span className="cd-author-time">공유한 코스 · {safeCourse.createdAt || safeCourse.savedAt || '방금 전'}</span>
             </div>
             <div className="cd-social-btns">
               <button
@@ -92,45 +108,45 @@ function CourseDetail() {
                 onClick={() => setIsLiked(v => !v)}
               >
                 <Heart size={18} className={isLiked ? 'fill-heart' : ''} />
-                <span>{(course.likes ?? 0) + (isLiked ? 1 : 0)}</span>
+                <span>{Number(safeCourse.likes ?? 0) + (isLiked ? 1 : 0)}</span>
               </button>
               <Link to="#" className="cd-action-btn">
                 <MessageCircle size={18} />
-                <span>{course.comments ?? 0}</span>
+                <span>{safeCourse.comments ?? 0}</span>
               </Link>
             </div>
           </div>
         )}
 
         {/* 제목 & 설명 */}
-        <h1 className="cd-title">{course.title}</h1>
-        {course.subtitle && <p className="cd-subtitle">{course.subtitle}</p>}
-        {course.description && <p className="cd-desc">{course.description}</p>}
+        <h1 className="cd-title">{safeCourse.title}</h1>
+        {safeCourse.subtitle && <p className="cd-subtitle">{safeCourse.subtitle}</p>}
+        {safeCourse.description && <p className="cd-desc">{safeCourse.description}</p>}
 
         {/* 메타 정보 */}
         <div className="cd-meta-grid">
           <div className="cd-meta-item">
             <Clock size={18} />
             <span className="cd-meta-label">소요 시간</span>
-            <span className="cd-meta-value">{course.duration}</span>
+            <span className="cd-meta-value">{safeCourse.duration}</span>
           </div>
           <div className="cd-meta-item">
             <CreditCard size={18} />
             <span className="cd-meta-label">예상 비용</span>
-            <span className="cd-meta-value">{course.cost}</span>
+            <span className="cd-meta-value">{safeCourse.cost}</span>
           </div>
           <div className="cd-meta-item">
             <Footprints size={18} />
             <span className="cd-meta-label">도보 난이도</span>
-            <span className="cd-meta-value">{course.walking}</span>
+            <span className="cd-meta-value">{safeCourse.walking}</span>
           </div>
         </div>
 
         {/* 절약 배지 (AI 코스인 경우) */}
-        {course.savedCost && (
+        {safeCourse.savedCost && (
           <div className="cd-saving-badge">
             <span>💡</span>
-            <span>{course.savedCost}</span>
+            <span>{safeCourse.savedCost}</span>
           </div>
         )}
 

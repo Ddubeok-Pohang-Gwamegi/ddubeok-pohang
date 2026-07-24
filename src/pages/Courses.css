@@ -1,6 +1,7 @@
 .courses-page {
   padding: 36px 24px;
   background-color: var(--background-color);
+  min-height: 100%;
 }
 
 .courses-header {
@@ -132,12 +133,12 @@
   overflow: hidden;
   border: 1px solid rgba(226, 232, 240, 0.8);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.course-card:hover {
-  transform: translateY(-6px);
+}@media (hover: hover) {
+  .course-card:hover {
+    transform: translateY(-6px);
   box-shadow: var(--shadow-lg);
   border-color: rgba(0, 85, 212, 0.15);
+  }
 }
 
 .course-img {
@@ -234,11 +235,11 @@
   flex-shrink: 0;
   margin-top: 2px;
   transition: color 0.2s, transform 0.2s;
-}
-
-.course-card:hover .course-arrow {
-  color: var(--primary-color);
+}@media (hover: hover) {
+  .course-card:hover .course-arrow {
+    color: var(--primary-color);
   transform: translateX(3px);
+  }
 }
 
 /* 서브타이틀 */
@@ -251,12 +252,29 @@
 
 .route {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  background: var(--background-color);
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--border-color);
   margin-bottom: 12px;
+}
+
+.route-text {
+  flex: 1;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--text-light);
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  word-break: keep-all;
+}
+
+.route svg {
+  color: var(--text-light);
+  flex-shrink: 0;
+  opacity: 0.6;
+  margin-top: 2px;
 }
 
 /* 절약 비용 배지 */
@@ -391,8 +409,11 @@
   padding: 4px;
   border-radius: 50%;
   transition: background 0.2s;
+}@media (hover: hover) {
+  .more-btn:hover {
+    background: var(--background-color);
+  }
 }
-.more-btn:hover { background: var(--background-color); }
 
 .user-course-img {
   border-radius: var(--radius-md);
@@ -451,9 +472,11 @@
   font-size: 0.85rem;
   transition: color 0.2s;
   cursor: pointer;
+}@media (hover: hover) {
+  .action-btn:hover {
+    color: var(--text-dark);
+  }
 }
-
-.action-btn:hover { color: var(--text-dark); }
 .like-btn.liked { color: #ef4444; }
 .fill-heart { fill: #ef4444; color: #ef4444; }
 
@@ -476,11 +499,11 @@
   z-index: 100;
   transition: transform 0.2s, box-shadow 0.2s;
   border: none;
-}
-
-.fab-create-course:hover {
-  transform: translateY(-2px);
+}@media (hover: hover) {
+  .fab-create-course:hover {
+    transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(0, 85, 212, 0.4);
+  }
 }
 
 /* ── 댓글 모달 (BottomSheet) ── */
@@ -513,8 +536,11 @@
 }
 
 .comment-modal-header h3 { font-size: 1.1rem; font-weight: 800; margin: 0; }
-.close-sheet-btn { padding: 4px; border-radius: 50%; color: var(--text-dark); transition: background 0.2s; background: none; border: none; cursor: pointer; }
-.close-sheet-btn:hover { background: var(--background-color); }
+.close-sheet-btn { padding: 4px; border-radius: 50%; color: var(--text-dark); transition: background 0.2s; background: none; border: none; cursor: pointer; }@media (hover: hover) {
+  .close-sheet-btn:hover {
+    background: var(--background-color);
+  }
+}
 
 .comment-list {
   flex: 1;

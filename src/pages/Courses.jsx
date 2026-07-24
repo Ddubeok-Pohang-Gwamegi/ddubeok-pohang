@@ -1,10 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus } from 'lucide-react';
-import { ALL_COURSES, USER_COURSES } from '../data/courses';
+import { ALL_COURSES, getAllUserCourses } from '../data/courses';
 import { getSpotById } from '../data/spots';
 import { loadWalkingCourses } from '../services/supplementaryApis';
 import './Courses.css';
+
+const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800';
+const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+
+function getCourseTags(course) {
+  return Array.isArray(course?.tags) ? course.tags : ['뚜벅포항'];
+}
+
+function getCourseCover(course) {
+  return course?.coverImage || course?.image || DEFAULT_COURSE_IMAGE;
+}
+
+function getCourseSpotCount(course) {
+  return course?.spotsCount ?? course?.spots ?? course?.steps?.length ?? 0;
+}
 
 function Courses() {
   const [activeTab, setActiveTab] = useState('ai');
@@ -83,11 +98,11 @@ function Courses() {
               <div
                 className="course-img"
                 style={{
-                  background: `linear-gradient(to bottom, rgba(15,23,42,0.1), rgba(15,23,42,0.65)), url('${course.coverImage}') center/cover`,
+                  background: `linear-gradient(to bottom, rgba(15,23,42,0.1), rgba(15,23,42,0.65)), url('${getCourseCover(course)}') center/cover`,
                 }}
               >
                 <div className="course-tags">
-                  {course.tags.map((tag) => (
+                  {getCourseTags(course).map((tag) => (
                     <span key={tag} className="tag">
                       #{tag}
                     </span>
@@ -162,16 +177,18 @@ function Courses() {
           </section>
           </>
         ) : (
-          USER_COURSES.map((course) => {
+          getAllUserCourses().map((course) => {
             const isLiked = likedCourses[course.id];
+            const likeCount = Number(course.likes ?? 0);
+            const commentCount = Number(course.comments ?? 0);
             return (
               <Link to={`/course/${course.id}`} key={course.id} className="course-card user-card-style">
                 {/* 작성자 정보 헤더 */}
                 <div className="user-card-header">
-                  <img src={course.authorAvatar} alt="작성자" className="author-avatar" />
+                  <img src={course.authorAvatar || DEFAULT_AVATAR} alt="작성자" className="author-avatar" />
                   <div className="author-info">
-                    <span className="author-name">{course.author}</span>
-                    <span className="author-time">{course.createdAt}</span>
+                    <span className="author-name">{course.author || '뚜벅이 여행자'}</span>
+                    <span className="author-time">{course.createdAt || course.savedAt || '방금 전'}</span>
                   </div>
                   <button className="more-btn" onClick={(e) => e.preventDefault()}>
                     <MoreHorizontal size={18} />
@@ -182,11 +199,11 @@ function Courses() {
                 <div
                   className="course-img user-course-img"
                   style={{
-                    background: `linear-gradient(to bottom, rgba(15,23,42,0), rgba(15,23,42,0.4)), url('${course.coverImage}') center/cover`,
+                    background: `linear-gradient(to bottom, rgba(15,23,42,0), rgba(15,23,42,0.4)), url('${getCourseCover(course)}') center/cover`,
                   }}
                 >
                   <div className="course-tags">
-                    {course.tags.map((tag) => (
+                    {getCourseTags(course).map((tag) => (
                       <span key={tag} className="tag">#{tag}</span>
                     ))}
                   </div>
@@ -194,12 +211,12 @@ function Courses() {
 
                 {/* 코스 정보 */}
                 <div className="course-content">
-                  <h2 className="user-course-title">{course.title}</h2>
-                  <p className="user-course-desc">{course.description}</p>
+                  <h2 className="user-course-title">{course.title || '나만의 포항 뚜벅이 코스'}</h2>
+                  <p className="user-course-desc">{course.description || '직접 담은 장소로 만든 코스입니다.'}</p>
                   
                   <div className="user-course-meta">
                     <MapPin size={13} />
-                    <span>스팟 {course.spotsCount}개 포함</span>
+                    <span>스팟 {getCourseSpotCount(course)}개 포함</span>
                   </div>
                 </div>
 
@@ -210,14 +227,14 @@ function Courses() {
                     onClick={(e) => toggleLike(course.id, e)}
                   >
                     <Heart size={20} className={isLiked ? 'fill-heart' : ''} />
-                    <span>{course.likes + (isLiked ? 1 : 0)}</span>
+                    <span>{likeCount + (isLiked ? 1 : 0)}</span>
                   </button>
                   <button 
                     className="action-btn comment-btn"
                     onClick={(e) => openComments(course.id, e)}
                   >
                     <MessageCircle size={20} />
-                    <span>{course.comments}</span>
+                    <span>{commentCount}</span>
                   </button>
                 </div>
               </Link>

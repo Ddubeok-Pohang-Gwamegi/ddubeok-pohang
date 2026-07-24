@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Bus, Footprints, MapPin, ChevronDown, X, ListOrdered, Edit2, Trash2, GripVertical, AlertTriangle, Navigation, ArrowLeft, Search } from 'lucide-react';
+import { Bus, Footprints, MapPin, ChevronDown, ChevronsUp, ChevronsDown, X, ListOrdered, Edit2, Trash2, GripVertical, AlertTriangle, Navigation, ArrowLeft, Search } from 'lucide-react';
 
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES, getCourseById } from '../data/courses';
@@ -17,6 +17,16 @@ const MARKER_LEGEND = [
   { variant: 'leisure', label: '레저', symbol: '레' },
   { variant: 'lodging', label: '숙박', symbol: '숙' },
   { variant: 'support', label: '기타', symbol: '+' },
+];
+
+const CATEGORY_FILTERS = [
+  { id: 'all', label: '전체', variants: ['hub', 'general', 'food', 'leisure', 'lodging', 'support'] },
+  { id: 'hub', label: '중심', variants: ['hub'] },
+  { id: 'general', label: '일반', variants: ['general'] },
+  { id: 'food', label: '음식', variants: ['food'] },
+  { id: 'leisure', label: '레저', variants: ['leisure'] },
+  { id: 'lodging', label: '숙박', variants: ['lodging'] },
+  { id: 'support', label: '기타', variants: ['support'] },
 ];
 
 const spotEnrichmentCache = new Map();
@@ -108,8 +118,22 @@ function MapView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [spotScope, setSpotScope] = useState('hub');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [customCourse, setCustomCourse] = useState([]);
+  const [courseName, setCourseName] = useState('');
+  const [showSaveModal, setShowSaveModal] = useState(false);
   const [additionalSearchResults, setAdditionalSearchResults] = useState([]);
   const [additionalSearchStatus, setAdditionalSearchStatus] = useState('idle');
+  const [sheetY, setSheetY] = useState(null);
+  const sheetRef = useRef(null);
+  const isDragging = useRef(false);
+  const startY = useRef(0);
+  const currentY = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => () => {
+    isMountedRef.current = false;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,13 +165,16 @@ function MapView() {
 
   // 코스 선택 시 사용할 스팟 목록과 폴리라인
   const courseSteps = useMemo(
-    () => activeCourse
-      ? activeCourse.steps.map((step) => ({
+    () => {
+      if (activeCourse) {
+        return activeCourse.steps.map((step) => ({
           ...step,
           spot: getSpotById(step.spotId),
-        })).filter((s) => s.spot)
-      : [],
-    [activeCourse],
+        })).filter((s) => s.spot);
+      }
+      return customCourse;
+    },
+    [activeCourse, customCourse],
   );
 
   const polylineCoords = useMemo(
@@ -168,6 +195,7 @@ function MapView() {
       && Number.isFinite(spot.lng)
     ) {
       loadSpotEnrichment(spot).then((enrichment) => {
+        if (!isMountedRef.current) return;
         setActiveSpot((current) => (
           current?.id === spot.id ? { ...current, ...enrichment } : current
         ));
@@ -185,23 +213,168 @@ function MapView() {
     setActiveSpot(null);
   };
 
+  const handleAddToCustomCourse = useCallback((spot) => {
+    setCustomCourse((current) => {
+      if (current.some((step) => step.spot.id === spot.id)) {
+        return current;
+      }
+
+      return [
+        ...current,
+        {
+          spotId: spot.id,
+          order: current.length + 1,
+          duration: '약 1시간',
+          transit: current.length > 0
+            ? { type: 'walk', line: '도보 이동', duration: '15분', cost: '무료', stopName: '다음 장소 방향' }
+            : null,
+          spot,
+        },
+      ];
+    });
+    setActiveSpot(null);
+  }, []);
+
+  const handleRemoveFromCustomCourse = useCallback((spotId) => {
+    setCustomCourse((current) => (
+      current
+        .filter((step) => step.spot.id !== spotId)
+        .map((step, index) => ({ ...step, order: index + 1 }))
+    ));
+  }, []);
+
+  const handleSaveCustomCourse = () => {
+    if (customCourse.length === 0) return;
+
+    const title = courseName.trim() || '나만의 포항 뚜벅이 코스';
+    const savedCourse = {
+      id: Date.now(),
+      title,
+      savedAt: new Date().toISOString().slice(0, 10),
+      spots: customCourse.length,
+      duration: `${customCourse.length}시간`,
+      coverColor: 'linear-gradient(135deg, #0055d4, #0099ff)',
+      steps: customCourse.map((step) => ({
+        ...step,
+        spot: {
+          id: step.spot.id,
+          contentId: step.spot.contentId,
+          contentTypeId: step.spot.contentTypeId,
+          source: step.spot.source,
+          name: step.spot.name,
+          lat: step.spot.lat,
+          lng: step.spot.lng,
+          address: step.spot.address,
+          image: step.spot.image,
+          thumbnail: step.spot.thumbnail,
+          usage: step.spot.usage,
+          spotRole: step.spot.spotRole,
+          categoryLabel: step.spot.categoryLabel,
+          tags: step.spot.tags ?? [],
+        },
+      })),
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('savedCourses') || '[]');
+      localStorage.setItem('savedCourses', JSON.stringify([...saved, savedCourse]));
+      setCourseName('');
+      setShowSaveModal(false);
+      setCustomCourse([]);
+      navigate('/profile/my-courses');
+    } catch {
+      alert('코스 저장에 실패했습니다.');
+    }
+  };
+
   const handleTimelineClick = (stepInfo) => {
     const spot = stepInfo.spot;
     setActiveSpot({ ...spot, order: stepInfo.order, duration: stepInfo.duration, transit: stepInfo.transit });
     setFlyTarget({ lat: spot.lat, lng: spot.lng });
   };
 
+  const getInitialSheetY = () => {
+    if (typeof window === 'undefined') return 400;
+    return window.innerHeight * 0.45;
+  };
+
+  const handleTouchStart = (event) => {
+    if (window.innerWidth >= 768) return;
+    isDragging.current = true;
+    startY.current = event.touches[0].clientY;
+
+    const currentYStyle = sheetRef.current?.style.getPropertyValue('--sheet-y');
+    currentY.current = currentYStyle ? parseFloat(currentYStyle) : (sheetY ?? getInitialSheetY());
+
+    if (sheetRef.current) {
+      sheetRef.current.style.transition = 'none';
+    }
+  };
+
+  const handleTouchMove = (event) => {
+    if (!isDragging.current || !sheetRef.current) return;
+
+    const deltaY = event.touches[0].clientY - startY.current;
+    const viewportHeight = window.innerHeight;
+    const expandedY = 70;
+    const collapsedY = viewportHeight - 115;
+    const nextY = Math.min(Math.max(currentY.current + deltaY, expandedY), collapsedY);
+
+    sheetRef.current.style.setProperty('--sheet-y', `${nextY}px`);
+  };
+
+  const handleTouchEnd = () => {
+    if (!isDragging.current) return;
+    isDragging.current = false;
+
+    if (sheetRef.current) {
+      sheetRef.current.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
+    }
+
+    const currentYStyle = sheetRef.current?.style.getPropertyValue('--sheet-y');
+    let finalY = currentYStyle ? parseFloat(currentYStyle) : currentY.current;
+    const viewportHeight = window.innerHeight;
+    const expandedY = 70;
+    const halfY = viewportHeight * 0.45;
+    const collapsedY = viewportHeight - 115;
+
+    if (Math.abs(finalY - currentY.current) < 5) {
+      finalY = Math.abs(finalY - expandedY) < 10 ? collapsedY : expandedY;
+    } else {
+      const totalRange = collapsedY - expandedY;
+      const startedFromMiddle = Math.abs(currentY.current - halfY) < 30;
+      const threshold = startedFromMiddle ? (totalRange / 5) * 2 : totalRange / 7;
+
+      if (finalY < expandedY + threshold) {
+        finalY = expandedY;
+      } else if (finalY > collapsedY - threshold) {
+        finalY = collapsedY;
+      } else {
+        finalY = halfY;
+      }
+    }
+
+    if (sheetRef.current) {
+      sheetRef.current.style.setProperty('--sheet-y', `${finalY}px`);
+    }
+    setSheetY(finalY);
+  };
+
   // ── 렌더링 ──
   const isCourseMode = !!activeCourse;
+  const isTimelineMode = isCourseMode || customCourse.length > 0;
   const visibleTourSpots = useMemo(() => {
     const baseSpots = spotScope === 'all'
       ? tourSpots
       : tourSpots.filter((spot) => spot.spotRole === 'hub_spot' || !spot.spotRole);
-    if (activeSpot && !baseSpots.some((spot) => spot.id === activeSpot.id)) {
-      return [...baseSpots, activeSpot];
+    const filteredSpots = spotScope === 'all' && activeCategory !== 'all'
+      ? baseSpots.filter((spot) => CATEGORY_FILTERS.find((item) => item.id === activeCategory)?.variants.includes(getMarkerPresentation(spot).variant))
+      : baseSpots;
+    if (activeSpot && !filteredSpots.some((spot) => spot.id === activeSpot.id)) {
+      return [...filteredSpots, activeSpot];
     }
-    return baseSpots;
-  }, [activeSpot, spotScope, tourSpots]);
+    return filteredSpots;
+  }, [activeCategory, activeSpot, spotScope, tourSpots]);
   const mapMarkers = useMemo(
     () => isCourseMode
       ? courseSteps.map((stepInfo) => ({
@@ -217,17 +390,24 @@ function MapView() {
           dimmed: activeSpot?.id !== stepInfo.spot.id,
         }))
       : visibleTourSpots.map((spot) => {
+          const customStep = customCourse.find((step) => step.spot.id === spot.id);
           const presentation = getMarkerPresentation(spot);
           return {
             spot,
-            stepInfo: null,
-            label: presentation.symbol,
-            variant: presentation.variant,
+            stepInfo: customStep
+              ? {
+                  order: customStep.order,
+                  duration: customStep.duration,
+                  transit: customStep.transit,
+                }
+              : null,
+            label: customStep ? customStep.order : presentation.symbol,
+            variant: customStep ? 'course' : presentation.variant,
             active: activeSpot?.id === spot.id,
             dimmed: false,
           };
         }),
-    [activeSpot?.id, courseSteps, isCourseMode, visibleTourSpots],
+    [activeSpot?.id, courseSteps, customCourse, isCourseMode, visibleTourSpots],
   );
   const handleMapMarkerClick = useCallback(
     (entry) => handleSpotClick(entry.spot, entry.stepInfo),
@@ -404,6 +584,7 @@ function MapView() {
                   className={spotScope === 'hub' ? 'active' : ''}
                   onClick={() => {
                     setSpotScope('hub');
+                    setActiveCategory('all');
                     setActiveSpot(null);
                   }}
                 >
@@ -416,6 +597,20 @@ function MapView() {
                 >
                   전체 보기
                 </button>
+              </div>
+            )}
+            {!isCourseMode && spotScope === 'all' && (
+              <div className="category-filter-bar" aria-label="지도 카테고리 필터">
+                {CATEGORY_FILTERS.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className={`filter-chip ${activeCategory === category.id ? 'active' : ''}`}
+                    onClick={() => setActiveCategory(category.id)}
+                  >
+                    {category.label}
+                  </button>
+                ))}
               </div>
             )}
             <div className={`map-search-input-wrap ${isSearchFocused ? 'focused' : ''}`}>
@@ -514,7 +709,7 @@ function MapView() {
           )}
           <KakaoMap
             markers={mapMarkers}
-            polylineCoordinates={isCourseMode ? polylineCoords : []}
+            polylineCoordinates={isTimelineMode ? polylineCoords : []}
             flyTarget={flyTarget}
             onMarkerClick={handleMapMarkerClick}
           />
@@ -522,12 +717,53 @@ function MapView() {
       </div>
 
       {/* ── 오른쪽: 코스 타임라인 OR 스팟 목록 안내 ── */}
-      <div className="timeline-container">
-        {isCourseMode ? (
-          <>
+      <div
+        ref={sheetRef}
+        className="timeline-container"
+        style={{ '--sheet-y': `${sheetY ?? getInitialSheetY()}px` }}
+      >
+        <div
+          className="bottom-sheet-handle-area"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          {(() => {
+            const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+            const currentDisplayedY = sheetY ?? getInitialSheetY();
+            const isCollapsed = currentDisplayedY >= viewportHeight - 165;
+            const isExpanded = currentDisplayedY <= 90;
+
+            if (isCollapsed) {
+              return (
+                <div className="tap-to-open-hint">
+                  <ChevronsUp size={16} />
+                  <span>탭 하여 열기</span>
+                  <ChevronsUp size={16} />
+                </div>
+              );
+            }
+
+            if (isExpanded) {
+              return (
+                <div className="tap-to-close-hint">
+                  <ChevronsDown size={16} />
+                  <span>탭 하여 닫기</span>
+                  <ChevronsDown size={16} />
+                </div>
+              );
+            }
+
+            return <div className="bottom-sheet-pill" />;
+          })()}
+        </div>
+
+        <div className="timeline-content-scroll">
+          {isTimelineMode ? (
+            <>
             <div className="timeline-header-row">
               <div className="timeline-header-title">
-                <h2>코스 일정</h2>
+                <h2>{isCourseMode ? '코스 일정' : '내 코스'}</h2>
                 <button
                   className={`edit-course-btn ${isEditMode ? 'active' : ''}`}
                   onClick={() => setIsEditMode(!isEditMode)}
@@ -538,10 +774,13 @@ function MapView() {
               </div>
               <button
                 className="exit-course-btn"
-                onClick={() => handleCourseSelect(null)}
+                onClick={() => {
+                  handleCourseSelect(null);
+                  setCustomCourse([]);
+                }}
               >
                 <X size={14} />
-                코스 해제
+                {isCourseMode ? '코스 해제' : '초기화'}
               </button>
             </div>
             
@@ -595,7 +834,14 @@ function MapView() {
                       </div>
                       
                       {isEditMode && (
-                        <button className="delete-spot-btn">
+                        <button
+                          type="button"
+                          className="delete-spot-btn"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleRemoveFromCustomCourse(stepInfo.spot.id);
+                          }}
+                        >
                           <Trash2 size={16} />
                         </button>
                       )}
@@ -643,40 +889,55 @@ function MapView() {
                 </div>
               ))}
             </div>
-          </>
-        ) : (
-          /* ── 기본 모드: 코스 선택 유도 패널 ── */
-          <div className="no-course-panel">
-            <div className="no-course-icon">🗺️</div>
-            <h2>코스를 선택하면<br />경로를 확인할 수 있어요</h2>
-            <p>지도에서 스팟을 클릭하거나,<br />아래 코스를 선택해보세요.</p>
-
-            <div className="course-shortcut-list">
-              {ALL_COURSES.map((c) => (
+            {!isCourseMode && customCourse.length > 0 && (
+              <div className="timeline-footer">
                 <button
-                  key={c.id}
-                  className="course-shortcut-card"
-                  onClick={() => handleCourseSelect(c.id)}
+                  type="button"
+                  className="save-custom-course-btn"
+                  onClick={() => {
+                    setCourseName('');
+                    setShowSaveModal(true);
+                  }}
                 >
-                  <div
-                    className="shortcut-img"
-                    style={{
-                      background: `linear-gradient(to right, rgba(15,23,42,0.4), rgba(15,23,42,0.1)), url('${c.coverImage}') center/cover`,
-                    }}
-                  />
-                  <div className="shortcut-info">
-                    <strong>{c.title}</strong>
-                    <span>{c.duration} · {c.cost}</span>
-                  </div>
-                  <ChevronDown
-                    size={16}
-                    style={{ transform: 'rotate(-90deg)', color: 'var(--text-light)', flexShrink: 0 }}
-                  />
+                  💾 내 코스로 저장하기
                 </button>
-              ))}
+              </div>
+            )}
+            </>
+          ) : (
+            /* ── 기본 모드: 코스 선택 유도 패널 ── */
+            <div className="no-course-panel">
+              <div className="no-course-icon">🗺️</div>
+              <h2>코스를 선택하면<br />경로를 확인할 수 있어요</h2>
+              <p>지도에서 스팟을 클릭하거나,<br />아래 코스를 선택해보세요.</p>
+
+              <div className="course-shortcut-list">
+                {ALL_COURSES.map((c) => (
+                  <button
+                    key={c.id}
+                    className="course-shortcut-card"
+                    onClick={() => handleCourseSelect(c.id)}
+                  >
+                    <div
+                      className="shortcut-img"
+                      style={{
+                        background: `linear-gradient(to right, rgba(15,23,42,0.4), rgba(15,23,42,0.1)), url('${c.coverImage}') center/cover`,
+                      }}
+                    />
+                    <div className="shortcut-info">
+                      <strong>{c.title}</strong>
+                      <span>{c.duration} · {c.cost}</span>
+                    </div>
+                    <ChevronDown
+                      size={16}
+                      style={{ transform: 'rotate(-90deg)', color: 'var(--text-light)', flexShrink: 0 }}
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* ── 바텀시트 ── */}
@@ -684,7 +945,55 @@ function MapView() {
         <SpotBottomSheet
           spot={activeSpot}
           onClose={() => setActiveSpot(null)}
+          onAddToCourse={!isCourseMode ? handleAddToCustomCourse : undefined}
         />
+      )}
+
+      {showSaveModal && (
+        <div className="save-modal-overlay" onClick={() => setShowSaveModal(false)}>
+          <div className="save-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="save-modal-header">
+              <span className="save-modal-icon">💾</span>
+              <h3>코스 이름 설정</h3>
+              <p>내 코스에 저장할 이름을 입력해 주세요.</p>
+            </div>
+            <div className="save-modal-body">
+              <div className="save-course-input-wrap">
+                <input
+                  className="save-course-name-input"
+                  type="text"
+                  placeholder="예) 포항 당일치기 코스"
+                  maxLength={20}
+                  value={courseName}
+                  autoFocus
+                  onChange={(event) => setCourseName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') handleSaveCustomCourse();
+                  }}
+                />
+                <span className={`save-course-char-count ${courseName.length >= 20 ? 'limit' : ''}`}>
+                  {courseName.length}/20
+                </span>
+              </div>
+            </div>
+            <div className="save-modal-actions">
+              <button
+                type="button"
+                className="save-modal-cancel"
+                onClick={() => setShowSaveModal(false)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="save-modal-confirm"
+                onClick={handleSaveCustomCourse}
+              >
+                저장하기
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
