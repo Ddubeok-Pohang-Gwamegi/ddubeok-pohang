@@ -363,6 +363,10 @@ function MapView() {
   // ── 렌더링 ──
   const isCourseMode = !!activeCourse;
   const isTimelineMode = isCourseMode || customCourse.length > 0;
+  const sheetDisplayY = sheetY ?? getInitialSheetY();
+  const isSheetCollapsed = typeof window !== 'undefined'
+    ? sheetDisplayY >= window.innerHeight - 165
+    : false;
   const visibleTourSpots = useMemo(() => {
     const baseSpots = spotScope === 'all'
       ? tourSpots
@@ -719,8 +723,8 @@ function MapView() {
       {/* ── 오른쪽: 코스 타임라인 OR 스팟 목록 안내 ── */}
       <div
         ref={sheetRef}
-        className="timeline-container"
-        style={{ '--sheet-y': `${sheetY ?? getInitialSheetY()}px` }}
+        className={`timeline-container ${isSheetCollapsed ? 'collapsed' : ''}`}
+        style={{ '--sheet-y': `${sheetDisplayY}px` }}
       >
         <div
           className="bottom-sheet-handle-area"
@@ -730,7 +734,7 @@ function MapView() {
         >
           {(() => {
             const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-            const currentDisplayedY = sheetY ?? getInitialSheetY();
+            const currentDisplayedY = sheetDisplayY;
             const isCollapsed = currentDisplayedY >= viewportHeight - 165;
             const isExpanded = currentDisplayedY <= 90;
 

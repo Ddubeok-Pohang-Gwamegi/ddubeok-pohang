@@ -15,6 +15,8 @@
   display: flex;
   flex-direction: column;
   background-color: var(--white);
+  flex: 1;
+  min-height: 0;
 }
 
 @media (min-width: 768px) {
@@ -204,10 +206,10 @@
 
 /* ── 지도 영역 ── */
 .map-area {
-  height: 340px;
+  flex: 1;
+  min-height: 0;
   position: relative;
   overflow: hidden;
-  flex-shrink: 0;
 }
 
 .map-search {
@@ -728,6 +730,22 @@
   will-change: transform;
 }
 
+.timeline-container.collapsed {
+  height: auto;
+  min-height: 0;
+  background-color: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.timeline-container.collapsed .bottom-sheet-handle-area {
+  pointer-events: auto;
+}
+
+.timeline-container.collapsed .timeline-content-scroll {
+  display: none;
+}
+
 .bottom-sheet-handle-area {
   display: flex;
   align-items: center;
@@ -777,6 +795,16 @@
     box-shadow: none;
     transform: none;
     transition: none;
+  }
+
+  .timeline-container.collapsed {
+    height: 100%;
+    background-color: var(--background-color);
+    pointer-events: auto;
+  }
+
+  .timeline-container.collapsed .timeline-content-scroll {
+    display: block;
   }
 
   .bottom-sheet-handle-area {
