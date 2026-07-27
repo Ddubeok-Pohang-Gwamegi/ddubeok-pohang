@@ -15,12 +15,8 @@
   justify-content: center;
 }
 
-/* 바텀 시트 메인 -> 모달 메인 */
 .spot-bottom-sheet {
-  position: fixed;
-  bottom: 70px; /* 바텀 네비게이션 위 */
-  left: 0;
-  right: 0;
+  position: relative;
   z-index: 1850;
   background: var(--white);
   border-radius: 24px;
@@ -29,7 +25,7 @@
   width: 90%;
   max-width: 400px;
   overflow-y: auto;
-  animation: slideUp 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   border: 1px solid var(--border-color);
 }
 
@@ -329,13 +325,13 @@
 }
 
 /* 애니메이션 */
-@keyframes slideUp {
+@keyframes popIn {
   from {
-    transform: translateY(100%);
+    transform: scale(0.9);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
+    transform: scale(1);
     opacity: 1;
   }
 }

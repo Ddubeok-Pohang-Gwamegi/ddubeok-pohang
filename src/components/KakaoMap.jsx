@@ -202,20 +202,23 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
     if (!mapRef.current || !kakaoRef.current || entries.length === 0) return;
 
     const kakao = kakaoRef.current;
-    const bounds = new kakao.maps.LatLngBounds();
-    entries.forEach((entry) => {
-      bounds.extend(new kakao.maps.LatLng(entry.spot.lat, entry.spot.lng));
-    });
-
-    setExpandedClusterIds(new Set(entries.map((entry) => entry.spot.id)));
-
-    if (entries.length === 1) {
-      mapRef.current.panTo(new kakao.maps.LatLng(entries[0].spot.lat, entries[0].spot.lng));
-      mapRef.current.setLevel(Math.max(1, mapRef.current.getLevel() - 2), { animate: true });
-      return;
-    }
-
-    mapRef.current.setBounds(bounds, 80, 80, 80, 80);
+    
+    // 1. 중심 좌표 계산
+    const centerLat = entries.reduce((sum, item) => sum + parseFloat(item.spot.lat), 0) / entries.length;
+    const centerLng = entries.reduce((sum, item) => sum + parseFloat(item.spot.lng), 0) / entries.length;
+    const centerLatLng = new kakao.maps.LatLng(centerLat, centerLng);
+    const currentLevel = mapRef.current.getLevel();
+    
+    // 2. 중심점으로 부드럽게 이동 (panTo)
+    mapRef.current.panTo(centerLatLng);
+    
+    // 3. 이동이 끝날 즈음(300ms) 클러스터를 풀고 확대 (setLevel) 시작
+    setTimeout(() => {
+      if (mapRef.current) {
+        mapRef.current.setLevel(Math.max(1, currentLevel - 2), { animate: true });
+        setExpandedClusterIds(new Set(entries.map((entry) => entry.spot.id)));
+      }
+    }, 300);
   }, []);
 
   useEffect(() => {
@@ -233,8 +236,8 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
       const entry = group.entries[0];
       const center = group.entries.reduce(
         (acc, item) => ({
-          lat: acc.lat + item.spot.lat,
-          lng: acc.lng + item.spot.lng,
+          lat: acc.lat + parseFloat(item.spot.lat),
+          lng: acc.lng + parseFloat(item.spot.lng),
         }),
         { lat: 0, lng: 0 },
       );

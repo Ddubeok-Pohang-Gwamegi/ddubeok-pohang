@@ -183,9 +183,11 @@ function MapView() {
     opacity: 0.75,
   };
 
-  const handleSpotClick = (spot, stepInfo = null) => {
+  const handleSpotClick = (spot, stepInfo = null, moveMap = true) => {
     setActiveSpot({ ...spot, ...(stepInfo ?? {}) });
-    setFlyTarget({ lat: spot.lat, lng: spot.lng });
+    if (moveMap) {
+      setFlyTarget({ lat: spot.lat, lng: spot.lng });
+    }
     setShowCourseDropdown(false);
     if (
       spot.type === 'api_spot'
@@ -413,7 +415,7 @@ function MapView() {
     [activeSpot?.id, courseSteps, customCourse, isCourseMode, visibleTourSpots],
   );
   const handleMapMarkerClick = useCallback(
-    (entry) => handleSpotClick(entry.spot, entry.stepInfo),
+    (entry) => handleSpotClick(entry.spot, entry.stepInfo, false),
     [handleSpotClick],
   );
   const localSearchResults = useMemo(() => {

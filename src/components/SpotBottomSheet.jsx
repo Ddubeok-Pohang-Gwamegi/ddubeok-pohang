@@ -14,11 +14,11 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
     : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
 
   return (
-    <>
-      {/* 배경 오버레이 (모바일) */}
-      <div className="sheet-overlay" onClick={onClose} />
-
-      <div className={`spot-bottom-sheet theme-${spot.type}`}>
+    <div className="sheet-overlay" onClick={onClose}>
+      <div 
+        className={`spot-bottom-sheet theme-${spot.type}`} 
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* 드래그 핸들 */}
         <div className="sheet-handle" />
 
@@ -78,15 +78,7 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
           <p className="sheet-desc">{spot.description}</p>
 
           {/* 내 코스에 담기 버튼 */}
-          {onAddToCourse && (
-            <button
-              className="sheet-add-course-btn"
-              onClick={() => onAddToCourse(spot)}
-            >
-              <Plus size={18} />
-              <span>내 코스에 담기</span>
-            </button>
-          )}
+
 
           {onAddToCourse && spot.type !== 'bus_stop' && (
             <button
@@ -143,7 +135,7 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
