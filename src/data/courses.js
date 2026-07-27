@@ -275,6 +275,8 @@ export function getPublishedCourses() {
     console.error('Failed to parse publishedCourses', error);
     return [];
   }
+}
+
 export function getAllUserCourses() {
   return [...USER_COURSES, ...getPublishedCourses()];
 }

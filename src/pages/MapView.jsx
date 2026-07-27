@@ -38,21 +38,6 @@ function createMarkerIcon(label, type, isActive, isCourseMode) {
 
   const html = `
     <div class="custom-marker ${activeClass} ${dimClass} marker-${type}">
-      <span class="marker-label">${label}</span>
-    </div>
-  `;
-
-  return L.divIcon({
-    className: 'custom-icon',
-    html,
-    iconSize: [32, 40],
-    iconAnchor: [16, 40],
-    popupAnchor: [0, -40],
-  });
-}
-
-  const html = `
-    <div class="custom-marker ${activeClass} ${dimClass} marker-${type}">
       <div class="marker-pulse ${isActive ? 'pulse-active' : ''}"></div>
       <div class="marker-body">
         <span class="marker-order">${type === 'bus_stop' || type === 'transport_hub' ? '🚌' : type === 'food' ? '🍽️' : type === 'lodging' ? '🛏️' : type === 'leisure_facility' ? '🎢' : label}</span>
@@ -107,12 +92,10 @@ function MapView() {
   const [activeCategory, setActiveCategory] = useState('all');
   const [customCourse, setCustomCourse] = useState([]);
   const [courseName, setCourseName] = useState('');
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [customCourse, setCustomCourse] = useState([]);
-  const [courseName, setCourseName] = useState('');
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [additionalSearchResults, setAdditionalSearchResults] = useState([]);
   const [additionalSearchStatus, setAdditionalSearchStatus] = useState('idle');
+  // 바텀 시트 (드래그) 상태
   const [sheetY, setSheetY] = useState(null);
   const sheetRef = useRef(null);
   const isDragging = useRef(false);
@@ -123,13 +106,6 @@ function MapView() {
   useEffect(() => () => {
     isMountedRef.current = false;
   }, []);
-
-  // 바텀 시트 (드래그) 상태
-  const [sheetY, setSheetY] = useState(null); // 숫자로 위치 직접 관리
-  const sheetRef = useRef(null);
-  const isDragging = useRef(false);
-  const startY = useRef(0);
-  const currentY = useRef(0);
 
   // 코스 선택 시 해당 코스 중심으로 지도 이동
   useEffect(() => {
@@ -262,9 +238,6 @@ function MapView() {
       setCustomCourse([]);
       navigate('/profile/my-courses');
     } catch {
-      alert('코스 저장에 실패했습니다.');
-    }
-  };
       alert('코스 저장에 실패했습니다.');
     }
   };
@@ -402,123 +375,21 @@ function MapView() {
   const localSearchResults = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase('ko-KR');
     if (!query) return [];
+    return visibleTourSpots
+      .filter((spot) => spot.name.toLowerCase().includes(query))
+      .map((spot) => ({ spot }));
+  }, [searchQuery, visibleTourSpots]);
 
-  const handleTouchStart = (e) => {
-    if (window.innerWidth >= 768) return; 
-    isDragging.current = true;
-    startY.current = e.touches[0].clientY;
-    
-    // 현재 CSS 변수 값을 읽어서 정확한 시작 위치 기록 (클릭 시 튀는 현상 방지)
-    const currentYStr = sheetRef.current?.style.getPropertyValue('--sheet-y');
-    currentY.current = currentYStr ? parseFloat(currentYStr) : (sheetY !== null ? sheetY : getInitialSheetY());
-    
-    if (sheetRef.current) {
-      sheetRef.current.style.transition = 'none';
+  const handleSearchSelect = (entry) => {
+    handleSpotClick(entry.spot, entry.stepInfo);
+    setSearchQuery('');
+    setIsSearchFocused(false);
+  };
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      // Optional: trigger first search result
     }
   };
-
-  const handleTouchMove = (e) => {
-    if (!isDragging.current || !sheetRef.current) return;
-    const deltaY = e.touches[0].clientY - startY.current;
-    let newY = currentY.current + deltaY;
-    
-    const vh = window.innerHeight;
-    const EXPANDED_Y = 70;
-    const COLLAPSED_Y = vh - 115; // 패널 하한선 (닫힌 상태 높이)
-    
-    if (newY < EXPANDED_Y) newY = EXPANDED_Y; 
-    if (newY > COLLAPSED_Y) newY = COLLAPSED_Y; 
-    
-    sheetRef.current.style.setProperty('--sheet-y', `${newY}px`);
-  };
-
-  const handleTouchEnd = () => {
-    if (!isDragging.current) return;
-    isDragging.current = false;
-    
-    if (sheetRef.current) {
-      sheetRef.current.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)'; 
-    }
-    
-    const currentYStr = sheetRef.current?.style.getPropertyValue('--sheet-y');
-    let finalY = currentYStr ? parseFloat(currentYStr) : currentY.current;
-    
-    const vh = window.innerHeight;
-    const EXPANDED_Y = 70;
-    const HALF_Y = vh * 0.45;
-    const COLLAPSED_Y = vh - 115;
-
-    // 제자리 클릭(탭) 시 상태 토글
-    if (Math.abs(finalY - currentY.current) < 5) {
-      let targetY = finalY;
-      
-      if (Math.abs(finalY - EXPANDED_Y) < 10) {
-        targetY = COLLAPSED_Y; // 완전히 열려있으면 닫기
-      } else if (Math.abs(finalY - COLLAPSED_Y) < 10) {
-        targetY = EXPANDED_Y; // 완전히 닫혀있으면 열기
-      }
-      
-      if (sheetRef.current) {
-        sheetRef.current.style.setProperty('--sheet-y', `${targetY}px`);
-      }
-      setSheetY(targetY);
-      return;
-    }
-
-    const isStartingFromMiddle = Math.abs(currentY.current - HALF_Y) < 30;
-    const totalRange = COLLAPSED_Y - EXPANDED_Y;
-
-    if (isStartingFromMiddle) {
-      // 중간에서 시작한 경우: 2:1:2 비율 (다른 상태로 넘어갈 때 민감)
-      const twoFifths = (totalRange / 5) * 2;
-      if (finalY < EXPANDED_Y + twoFifths) {
-        finalY = EXPANDED_Y;
-      } else if (finalY > COLLAPSED_Y - twoFifths) {
-        finalY = COLLAPSED_Y;
-      } else {
-        finalY = HALF_Y;
-      }
-    } else {
-      // 상/하단에서 시작한 경우: 1:5:1 비율 (중간 상태로 넘어갈 때 매우 민감)
-      const oneSeventh = totalRange / 7;
-      if (finalY < EXPANDED_Y + oneSeventh) {
-        finalY = EXPANDED_Y;
-      } else if (finalY > COLLAPSED_Y - oneSeventh) {
-        finalY = COLLAPSED_Y;
-      } else {
-        finalY = HALF_Y;
-      }
-    }
-
-    if (sheetRef.current) {
-      sheetRef.current.style.setProperty('--sheet-y', `${finalY}px`);
-    }
-    setSheetY(finalY);
-  };
-
-  // ── 렌더링 ──
-  const isCourseMode = !!activeCourse;
-  
-  // 카테고리 맵
-  const CATEGORIES = [
-    { id: 'all', label: '전체보기' },
-    { id: 'tourist_spot', label: '🏞️ 관광/레저' },
-    { id: 'food', label: '🍽️ 음식점' },
-    { id: 'lodging', label: '🛏️ 숙박' },
-    { id: 'transport_hub', label: '🚌 교통' },
-  ];
-
-  // 스팟 필터링 (activeCategory에 따라)
-  const filteredSpots = ALL_SPOTS.filter(spot => {
-    if (activeCategory === 'all') return true;
-    if (activeCategory === 'tourist_spot') return spot.type === 'tourist_spot' || spot.type === 'spot' || spot.type === 'leisure_facility';
-    if (activeCategory === 'transport_hub') return spot.type === 'transport_hub' || spot.type === 'bus_stop';
-    return spot.type === activeCategory;
-  });
-
-  // 커스텀 코스에 포함된 스팟 ID 목록 (클러스터링에서 제외하기 위함)
-  const customCourseSpotIds = new Set(customCourse.map(c => c.spot.id));
-  const clusteredSpots = filteredSpots.filter(spot => !customCourseSpotIds.has(spot.id));
 
   return (
     <div className="map-page">
@@ -745,6 +616,7 @@ function MapView() {
         className={`timeline-container ${isSheetCollapsed ? 'collapsed' : ''}`}
         style={{ '--sheet-y': `${sheetDisplayY}px` }}
       >
+        <div
           className="bottom-sheet-handle-area"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}

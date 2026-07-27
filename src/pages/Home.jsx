@@ -180,9 +180,6 @@ function Home() {
               >
                 <div className="spot-rank">{idx + 1}</div>
               </div>
-              >
-                <div className="spot-rank">{idx + 1}</div>
-              </div>
               <div className="spot-card-info">
                 <h3>{spot.name}</h3>
                 <p>{(spot.tags ?? [spot.categoryLabel, spot.district]).filter(Boolean).slice(0, 2).map(tag => `#${tag}`).join(' ')}</p>
