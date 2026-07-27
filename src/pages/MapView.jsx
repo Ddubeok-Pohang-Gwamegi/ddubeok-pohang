@@ -9,6 +9,7 @@ import 'leaflet/dist/leaflet.css';
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES, getCourseById } from '../data/courses';
 import SpotBottomSheet from '../components/SpotBottomSheet';
+import KakaoMap from '../components/KakaoMap';
 import './MapView.css';
 
 // ─── Leaflet 기본 마커 이미지 경로 버그 수정 ───
@@ -645,6 +646,7 @@ function MapView() {
                   <ChevronsDown size={16} />
                 </div>
               );
+            }
             return <div className="bottom-sheet-pill" />;
           })()}
         </div>
