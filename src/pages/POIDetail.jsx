@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Clock, Footprints, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone } from 'lucide-react';
 import { getSpotById } from '../data/spots';
 import { loadTourSpotDetail, loadTourSpots } from '../services/tourSpots';
@@ -56,12 +56,10 @@ async function enrichGenericSpot(spot) {
 
 function POIDetail() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { id } = useParams();
   const [showToast, setShowToast] = useState(false);
   const [showGalleryModal, setShowGalleryModal] = useState(false);
   const localSpot = getSpotById(id);
-  const passedSpot = location.state?.spot ?? null;
   const [remoteSpot, setRemoteSpot] = useState(null);
   const [detailStatus, setDetailStatus] = useState(localSpot ? 'ready' : 'loading');
   const [busStops, setBusStops] = useState([]);
@@ -73,7 +71,7 @@ function POIDetail() {
   const [routeInfo, setRouteInfo] = useState(null);
   const [transitStatus, setTransitStatus] = useState('idle');
   const spot = localSpot ?? remoteSpot;
-  const busTarget = spot?.type === 'api_spot' ? spot : passedSpot;
+  const busTarget = spot?.type === 'api_spot' ? spot : null;
 
   useEffect(() => {
     if (localSpot) {
@@ -84,13 +82,10 @@ function POIDetail() {
     let cancelled = false;
     setDetailStatus('loading');
     const loadDetail = async () => {
-      let baseSpot = passedSpot;
-      if (!baseSpot) {
-        const listPayload = await loadTourSpots();
-        baseSpot = listPayload.spots.find((entry) => (
-          String(entry.id) === String(id) || String(entry.contentId) === String(id)
-        ));
-      }
+      const listPayload = await loadTourSpots();
+      const baseSpot = listPayload.spots.find((entry) => (
+        String(entry.id) === String(id) || String(entry.contentId) === String(id)
+      ));
 
       if (baseSpot?.contentId) {
         try {
@@ -118,7 +113,7 @@ function POIDetail() {
     return () => {
       cancelled = true;
     };
-  }, [id, localSpot, passedSpot]);
+  }, [id, localSpot]);
 
   useEffect(() => {
     if (
@@ -217,8 +212,10 @@ function POIDetail() {
   if (detailStatus === 'loading') {
     return (
       <div className="poi-detail-page">
-        <div className="poi-content" style={{ padding: '40px 24px', textAlign: 'center' }}>
-          <p style={{ color: 'var(--text-light)' }}>관광 정보를 불러오는 중입니다.</p>
+        <div className="poi-loading-state" role="status" aria-live="polite">
+          <div className="poi-loading-spinner" aria-hidden="true" />
+          <h1>상세 정보를 불러오는 중입니다</h1>
+          <p>잠시만 기다려주세요.</p>
         </div>
       </div>
     );
@@ -233,41 +230,56 @@ function POIDetail() {
             <ArrowLeft size={24} />
           </button>
         </div>
-        <div className="poi-content" style={{ padding: '40px 24px', textAlign: 'center' }}>
-          <p style={{ color: 'var(--text-light)' }}>장소 정보를 찾을 수 없습니다.</p>
+        <div className="poi-loading-state">
+          <h1>장소 정보를 불러오지 못했습니다</h1>
+          <p>잠시 후 다시 시도해주세요.</p>
+          <button type="button" className="poi-loading-action" onClick={() => navigate('/map')}>
+            지도로 돌아가기
+          </button>
         </div>
       </div>
     );
   }
 
-  const typeLabel = spot.type === 'bus_stop'
+  const safeSpot = {
+    ...spot,
+    id: spot.id ?? id,
+    name: spot.name || '장소 정보',
+    type: spot.type || 'api_spot',
+    tags: Array.isArray(spot.tags) ? spot.tags : [],
+    gallery: Array.isArray(spot.gallery) ? spot.gallery.filter(Boolean) : [],
+    operation: spot.operation && typeof spot.operation === 'object' ? spot.operation : {},
+    transit: spot.transit && typeof spot.transit === 'object' ? spot.transit : null,
+  };
+
+  const typeLabel = safeSpot.type === 'bus_stop'
     ? '🚌 버스 정류장'
-    : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
-  const typeBadgeClass = spot.type === 'bus_stop' ? 'badge-bus' : 'badge-spot';
-  const isApiSpot = spot.type === 'api_spot';
+    : `📍 ${safeSpot.categoryLabel ?? '관광 스팟'}`;
+  const typeBadgeClass = safeSpot.type === 'bus_stop' ? 'badge-bus' : 'badge-spot';
+  const isApiSpot = safeSpot.type === 'api_spot';
   const prototypeGallery = [
-    spot.image,
+    safeSpot.image,
     'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800',
     'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=800',
     'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=800',
     'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
     'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=800',
   ];
-  const galleryImages = spot.gallery?.length
-    ? spot.gallery
+  const galleryImages = safeSpot.gallery.length
+    ? safeSpot.gallery
     : isApiSpot
-      ? [spot.image].filter(Boolean)
+      ? [safeSpot.image].filter(Boolean)
       : prototypeGallery;
-  const infoUrl = /^https?:\/\//i.test(spot.homepage ?? '') ? spot.homepage : spot.placeUrl;
-  const hasOperationInfo = Object.values(spot.operation ?? {}).some(Boolean);
+  const infoUrl = /^https?:\/\//i.test(safeSpot.homepage ?? '') ? safeSpot.homepage : safeSpot.placeUrl;
+  const hasOperationInfo = Object.values(safeSpot.operation).some(Boolean);
   return (
     <div className="poi-detail-page">
       {/* 히어로 이미지 */}
       <div
-        className={`poi-hero ${spot.image ? '' : 'no-image'}`}
-        style={spot.image ? { backgroundImage: `url(${spot.image})` } : undefined}
+        className={`poi-hero ${safeSpot.image ? '' : 'no-image'}`}
+        style={safeSpot.image ? { backgroundImage: `url(${safeSpot.image})` } : undefined}
       >
-        {!spot.image && (
+        {!safeSpot.image && (
           <div className="poi-hero-placeholder">
             <ImageOff size={34} aria-hidden="true" />
             <span>사진 준비 중</span>
@@ -286,12 +298,12 @@ function POIDetail() {
         {/* 헤더 */}
         <div className="poi-header">
           <div className="poi-title-row">
-            <h1>{spot.name}</h1>
+            <h1>{safeSpot.name}</h1>
             <span className={`access-badge ${typeBadgeClass}`}>{typeLabel}</span>
           </div>
           <p className="poi-address">
             <MapPin size={14} />
-            {spot.address || '주소 정보 없음'}
+            {safeSpot.address || '주소 정보 없음'}
           </p>
         </div>
 
@@ -307,7 +319,7 @@ function POIDetail() {
             <div className="poi-gallery-grid">
               {galleryImages.slice(0, 4).map((imgUrl, index) => (
                 <button key={imgUrl} type="button" className="grid-gallery-item" onClick={() => setShowGalleryModal(true)}>
-                  <img src={imgUrl} alt={`${spot.name} 사진 ${index + 1}`} loading="lazy" decoding="async" />
+                  <img src={imgUrl} alt={`${safeSpot.name} 사진 ${index + 1}`} loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>
@@ -320,16 +332,16 @@ function POIDetail() {
         </div>
 
         {/* 소요 시간 */}
-        {spot.duration && (
+        {safeSpot.duration && (
           <div className="poi-duration-row">
             <Clock size={15} />
-            <span>{spot.duration}</span>
+            <span>{safeSpot.duration}</span>
           </div>
         )}
 
         {/* 태그 */}
         <div className="poi-tags">
-          {(spot.tags ?? []).map((tag) => (
+          {safeSpot.tags.map((tag) => (
             <span key={tag} className="tag">
               #{tag}
             </span>
@@ -339,18 +351,18 @@ function POIDetail() {
         {/* 장소 소개 */}
         <div className="poi-section">
           <h2>장소 소개</h2>
-          <p className="poi-desc">{spot.description || '등록된 장소 소개가 없습니다.'}</p>
+          <p className="poi-desc">{safeSpot.description || '등록된 장소 소개가 없습니다.'}</p>
         </div>
 
-        {(spot.telephone || infoUrl || hasOperationInfo) && (
+        {(safeSpot.telephone || infoUrl || hasOperationInfo) && (
           <div className="poi-section poi-basic-info">
             <h2>이용 정보</h2>
-            {spot.telephone && (
-              <p><Phone size={15} aria-hidden="true" /><span>{spot.telephone}</span></p>
+            {safeSpot.telephone && (
+              <p><Phone size={15} aria-hidden="true" /><span>{safeSpot.telephone}</span></p>
             )}
-            {spot.operation?.useTime && <p><strong>이용 시간</strong><span>{spot.operation.useTime}</span></p>}
-            {spot.operation?.restDate && <p><strong>쉬는 날</strong><span>{spot.operation.restDate}</span></p>}
-            {spot.operation?.parking && <p><strong>주차</strong><span>{spot.operation.parking}</span></p>}
+            {safeSpot.operation.useTime && <p><strong>이용 시간</strong><span>{safeSpot.operation.useTime}</span></p>}
+            {safeSpot.operation.restDate && <p><strong>쉬는 날</strong><span>{safeSpot.operation.restDate}</span></p>}
+            {safeSpot.operation.parking && <p><strong>주차</strong><span>{safeSpot.operation.parking}</span></p>}
             {infoUrl && (
               <a href={infoUrl} target="_blank" rel="noreferrer">
                 장소 정보 확인 <ExternalLink size={14} aria-hidden="true" />
@@ -458,27 +470,27 @@ function POIDetail() {
                 <Footprints 
                   key={i} 
                   size={18} 
-                  className={i < (spot.accessibilityRating || 2) ? 'active' : 'inactive'} 
+                  className={i < (safeSpot.accessibilityRating || 2) ? 'active' : 'inactive'} 
                 />
               ))}
             </div>
           </div>
-          <p className="poi-desc">{spot.accessDesc}</p>
+          <p className="poi-desc">{safeSpot.accessDesc || '접근성 정보가 준비 중입니다.'}</p>
         </div>}
 
         {/* 다음 이동 수단 */}
-        {spot.transit && (
+        {safeSpot.transit && (
           <div className="poi-section transit-section">
             <h2>다음 이동 수단</h2>
-            <div className={`transit-card transit-${spot.transit.type}`}>
+            <div className={`transit-card transit-${safeSpot.transit.type}`}>
               <div className="transit-card-header">
-                <strong>{spot.transit.line}</strong>
-                <span className="transit-card-cost">{spot.transit.cost}</span>
+                <strong>{safeSpot.transit.line}</strong>
+                <span className="transit-card-cost">{safeSpot.transit.cost}</span>
               </div>
               <p className="transit-card-detail">
-                소요 시간: {spot.transit.duration}
+                소요 시간: {safeSpot.transit.duration}
               </p>
-              <p className="transit-card-stop">{spot.transit.stopName}</p>
+              <p className="transit-card-stop">{safeSpot.transit.stopName}</p>
             </div>
           </div>
         )}
@@ -522,7 +534,7 @@ function POIDetail() {
             <div className="gallery-modal-content">
               {galleryImages.map((imgUrl, index) => (
                 <div key={index} className="modal-gallery-item">
-                  <img src={imgUrl} alt={`${spot.name} 상세 사진 ${index + 1}`} loading="lazy" decoding="async" />
+                  <img src={imgUrl} alt={`${safeSpot.name} 상세 사진 ${index + 1}`} loading="lazy" decoding="async" />
                 </div>
               ))}
             </div>

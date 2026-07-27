@@ -1,12 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES } from '../data/courses';
+import { loadTourSpots } from '../services/tourSpots';
+import { loadPhotoCandidates } from '../services/supplementaryApis';
 import './Home.css';
+
+const FALLBACK_SPOT_IMAGES = {
+  food: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&q=80&w=800',
+  lodging: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=800',
+  leisure_facility: 'https://images.unsplash.com/photo-1533560904424-a0c61dc306fc?auto=format&fit=crop&q=80&w=800',
+  tourist_spot: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
+  default: 'https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&q=80&w=800',
+};
+const NORTH_DISTRICT = '\uBD81\uAD6C';
+const SOUTH_DISTRICT = '\uB0A8\uAD6C';
+
+function getSpotImage(spot) {
+  return spot.image || spot.thumbnail || FALLBACK_SPOT_IMAGES[spot.usage] || FALLBACK_SPOT_IMAGES[spot.type] || FALLBACK_SPOT_IMAGES.default;
+}
+
+function getDistrictTopSpots(spots, districtKeyword) {
+  return spots
+    .filter((spot) => (
+      spot.spotRole === 'hub_spot'
+      && spot.usage === 'tourist_spot'
+      && String(spot.district ?? spot.address ?? '').includes(districtKeyword)
+    ))
+    .sort((a, b) => (
+      (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)
+      || (a.sourceRank ?? Number.MAX_SAFE_INTEGER) - (b.sourceRank ?? Number.MAX_SAFE_INTEGER)
+      || String(a.name).localeCompare(String(b.name), 'ko')
+    ))
+    .slice(0, 10);
+}
 
 function Home() {
   const [activeCourseIndex, setActiveCourseIndex] = useState(0);
+  const [tourSpots, setTourSpots] = useState([]);
+  const [tourSpotsStatus, setTourSpotsStatus] = useState('loading');
 
   const scrollCourse = (direction) => {
     if (direction === 'left') {
@@ -16,8 +49,53 @@ function Home() {
     }
   };
 
-  // 관광지(tourist_spot), 스팟(spot) 등 메인 명소 위주로 상위 10개 추출
-  const topSpots = ALL_SPOTS.filter(s => s.type !== 'bus_stop' && s.type !== 'transport_hub').slice(0, 10);
+  useEffect(() => {
+    let cancelled = false;
+
+    loadTourSpots()
+      .then((payload) => {
+        if (cancelled) return;
+        const rankedSpots = [
+          ...getDistrictTopSpots(payload.spots ?? [], NORTH_DISTRICT),
+          ...getDistrictTopSpots(payload.spots ?? [], SOUTH_DISTRICT),
+        ];
+
+        setTourSpots(rankedSpots);
+        setTourSpotsStatus('ready');
+
+        rankedSpots
+          .filter((spot) => !spot.image && !spot.thumbnail)
+          .forEach((spot) => {
+            loadPhotoCandidates(spot.name)
+              .then((photoPayload) => {
+                if (cancelled) return;
+                const imageUrl = photoPayload.photos?.find((photo) => photo.imageUrl)?.imageUrl;
+                if (!imageUrl) return;
+                setTourSpots((current) => current.map((item) => (
+                  item.id === spot.id ? { ...item, image: imageUrl, thumbnail: imageUrl } : item
+                )));
+              })
+              .catch(() => {});
+          });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTourSpots([]);
+          setTourSpotsStatus('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const northTopSpots = useMemo(() => (
+    tourSpots.filter((spot) => String(spot.district ?? spot.address ?? '').includes(NORTH_DISTRICT)).slice(0, 10)
+  ), [tourSpots]);
+  const southTopSpots = useMemo(() => (
+    tourSpots.filter((spot) => String(spot.district ?? spot.address ?? '').includes(SOUTH_DISTRICT)).slice(0, 10)
+  ), [tourSpots]);
 
   return (
     <div className="home-page">
@@ -86,20 +164,28 @@ function Home() {
       </section>
 
       <section className="recommendation-section popular-spots-section">
-        <h2>⭐ 인기 스팟 Top 10</h2>
-        <p className="section-desc">뚜벅이 여행자들이 가장 많이 찾은 명소</p>
+        <h2>⭐ 북구 인기 스팟 Top 10</h2>
+        {tourSpotsStatus === 'loading' && <p className="section-loading">데이터를 불러오는 중입니다.</p>}
+        {tourSpotsStatus === 'error' && <p className="section-loading">데이터를 불러오지 못했습니다.</p>}
         <div className="spot-carousel">
-          {topSpots.map((spot, idx) => (
-            <Link to={`/map?spotId=${spot.id}`} key={spot.id} className="spot-card-mini">
+          {northTopSpots.map((spot, idx) => (
+            <Link
+              to={`/poi/${spot.contentId ?? spot.id}`}
+              key={spot.id}
+              className="spot-card-mini"
+            >
               <div 
                 className="spot-card-img" 
-                style={{ background: `linear-gradient(to top, rgba(0,0,0,0.4), transparent), url('${spot.image}') center/cover` }}
+                style={{ background: `linear-gradient(to top, rgba(0,0,0,0.4), transparent), url('${getSpotImage(spot)}') center/cover` }}
+              >
+                <div className="spot-rank">{idx + 1}</div>
+              </div>
               >
                 <div className="spot-rank">{idx + 1}</div>
               </div>
               <div className="spot-card-info">
                 <h3>{spot.name}</h3>
-                <p>{spot.tags.slice(0, 2).map(tag => `#${tag}`).join(' ')}</p>
+                <p>{(spot.tags ?? [spot.categoryLabel, spot.district]).filter(Boolean).slice(0, 2).map(tag => `#${tag}`).join(' ')}</p>
               </div>
             </Link>
           ))}

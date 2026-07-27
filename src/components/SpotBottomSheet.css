@@ -7,7 +7,7 @@
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.4);
-  z-index: 900;
+  z-index: 1800;
   backdrop-filter: blur(2px);
   animation: fadeIn 0.2s ease;
   display: flex; /* Add flex to center the modal */
@@ -17,8 +17,11 @@
 
 /* 바텀 시트 메인 -> 모달 메인 */
 .spot-bottom-sheet {
-  position: relative;
-  z-index: 950;
+  position: fixed;
+  bottom: 70px; /* 바텀 네비게이션 위 */
+  left: 0;
+  right: 0;
+  z-index: 1850;
   background: var(--white);
   border-radius: 24px;
   box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
@@ -202,6 +205,34 @@
   line-height: 1.65;
   color: var(--text-light);
   margin-bottom: 16px;
+}
+
+.sheet-add-course-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  margin: 0 0 16px;
+  color: #fff;
+  background: var(--primary-color);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px rgba(0, 85, 212, 0.22);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+@media (hover: hover) {
+  .sheet-add-course-btn:hover {
+    background: var(--primary-hover);
+    box-shadow: 0 7px 18px rgba(0, 85, 212, 0.32);
+    transform: translateY(-1px);
+  }
 }
 
 /* 이동 수단 카드 */

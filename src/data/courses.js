@@ -270,16 +270,11 @@ export const USER_COURSES = [
 export function getPublishedCourses() {
   try {
     const published = localStorage.getItem('publishedCourses');
-    if (published) {
-      return JSON.parse(published);
-    }
-  } catch (e) {
-    console.error('Failed to parse publishedCourses', e);
+    return published ? JSON.parse(published) : [];
+  } catch (error) {
+    console.error('Failed to parse publishedCourses', error);
+    return [];
   }
-  return [];
-}
-
-/** 전체 유저 코스 가져오기 (하드코딩 + 로컬 퍼블리싱) */
 export function getAllUserCourses() {
   return [...USER_COURSES, ...getPublishedCourses()];
 }

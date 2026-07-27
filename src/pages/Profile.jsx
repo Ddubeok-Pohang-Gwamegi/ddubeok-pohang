@@ -10,7 +10,6 @@ import {
   FileText,
   HelpCircle,
   LogIn,
-  Star,
 } from 'lucide-react';
 import './Profile.css';
 

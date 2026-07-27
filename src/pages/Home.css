@@ -394,6 +394,12 @@
   margin-bottom: 20px;
 }
 
+.section-loading {
+  font-size: 0.9rem;
+  color: var(--text-light);
+  margin: 4px 0 16px;
+}
+
 .spot-carousel {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
