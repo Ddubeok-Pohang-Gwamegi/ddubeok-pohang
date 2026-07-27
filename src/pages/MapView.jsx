@@ -8,6 +8,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES, getCourseById } from '../data/courses';
+import { loadTourSpots } from '../services/tourSpots';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import './MapView.css';
@@ -30,6 +31,23 @@ const CATEGORY_FILTERS = [
   { id: 'support', label: '기타', variants: ['support'] },
 ];
 
+const MARKER_LEGEND = [
+  { variant: 'hub', label: '중심(거점)', symbol: '⭐' },
+  { variant: 'general', label: '일반 스팟', symbol: '📍' },
+  { variant: 'food', label: '음식점', symbol: '🍽️' },
+  { variant: 'leisure', label: '레저', symbol: '🎢' },
+  { variant: 'lodging', label: '숙박', symbol: '🛏️' },
+  { variant: 'support', label: '기타 편의', symbol: 'ℹ️' },
+];
+
+function getMarkerPresentation(spot) {
+  if (spot.spotRole === 'hub_spot') return { variant: 'hub', symbol: '⭐' };
+  if (spot.usage === 'food') return { variant: 'food', symbol: '🍽️' };
+  if (spot.usage === 'leisure_facility') return { variant: 'leisure', symbol: '🎢' };
+  if (spot.usage === 'lodging') return { variant: 'lodging', symbol: '🛏️' };
+  if (spot.spotRole === 'general_spot') return { variant: 'general', symbol: '📍' };
+  return { variant: 'support', symbol: 'ℹ️' };
+}
 const spotEnrichmentCache = new Map();
 
 // ─── 커스텀 마커 아이콘 ───
@@ -108,6 +126,21 @@ function MapView() {
     isMountedRef.current = false;
   }, []);
 
+  // ── API에서 투어 스팟 불러오기 ──
+  useEffect(() => {
+    setTourStatus('loading');
+    loadTourSpots()
+      .then((payload) => {
+        if (!isMountedRef.current) return;
+        setTourSpots(payload.spots ?? []);
+        setTourStatus('ready');
+      })
+      .catch(() => {
+        if (!isMountedRef.current) return;
+        setTourStatus('error');
+      });
+  }, []);
+
   // 코스 선택 시 해당 코스 중심으로 지도 이동
   useEffect(() => {
     if (activeCourse) {
@@ -124,12 +157,12 @@ function MapView() {
       if (activeCourse) {
         return activeCourse.steps.map((step) => ({
           ...step,
-          spot: getSpotById(step.spotId),
+          spot: tourSpots.find((s) => s.id === step.spotId) || getSpotById(step.spotId),
         })).filter((s) => s.spot);
       }
       return customCourse;
     },
-    [activeCourse, customCourse],
+    [activeCourse, customCourse, tourSpots],
   );
 
   const polylineCoords = courseSteps.map((s) => [s.spot.lat, s.spot.lng]);
@@ -492,20 +525,21 @@ function MapView() {
                 >
                   전체 보기
                 </button>
-              </div>
-            )}
-            {!isCourseMode && spotScope === 'all' && (
-              <div className="category-filter-bar" aria-label="지도 카테고리 필터">
-                {CATEGORY_FILTERS.map((category) => (
-                  <button
-                    key={category.id}
-                    type="button"
-                    className={`filter-chip ${activeCategory === category.id ? 'active' : ''}`}
-                    onClick={() => setActiveCategory(category.id)}
-                  >
-                    {category.label}
-                  </button>
-                ))}
+                {spotScope === 'all' && (
+                  <>
+                    <div className="scope-toggle-divider" />
+                    {CATEGORY_FILTERS.map((category) => (
+                      <button
+                        key={category.id}
+                        type="button"
+                        className={`filter-chip ${activeCategory === category.id ? 'active' : ''}`}
+                        onClick={() => setActiveCategory(category.id)}
+                      >
+                        {category.label}
+                      </button>
+                    ))}
+                  </>
+                )}
               </div>
             )}
             <div className={`map-search-input-wrap ${isSearchFocused ? 'focused' : ''}`}>

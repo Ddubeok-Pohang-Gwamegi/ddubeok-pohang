@@ -229,16 +229,26 @@
 
 .map-scope-toggle {
   display: inline-flex;
-  gap: 3px;
+  align-items: center;
+  gap: 2px;
   margin-bottom: 7px;
   padding: 3px;
   background: rgba(255, 255, 255, 0.97);
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 10px;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  max-width: min(520px, calc(100vw - 28px));
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
 }
 
-.map-scope-toggle button {
+.map-scope-toggle::-webkit-scrollbar {
+  display: none;
+}
+
+.map-scope-toggle > button {
+  flex: 0 0 auto;
   padding: 7px 10px;
   color: var(--text-light);
   background: transparent;
@@ -248,38 +258,29 @@
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.map-scope-toggle button.active {
+.map-scope-toggle > button.active {
   color: #fff;
   background: var(--primary-color);
 }
 
-.category-filter-bar {
-  display: flex;
-  gap: 6px;
-  max-width: min(420px, calc(100vw - 28px));
-  margin-bottom: 7px;
-  padding: 3px;
-  overflow-x: auto;
-  background: rgba(255, 255, 255, 0.97);
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  border-radius: 999px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-  scrollbar-width: none;
-}
-
-.category-filter-bar::-webkit-scrollbar {
-  display: none;
+.scope-toggle-divider {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 20px;
+  background: rgba(148, 163, 184, 0.5);
+  margin: 0 2px;
 }
 
 .filter-chip {
   flex: 0 0 auto;
-  padding: 7px 11px;
+  padding: 7px 10px;
   color: var(--text-light);
   background: transparent;
   border: 0;
-  border-radius: 999px;
+  border-radius: 7px;
   font-family: inherit;
   font-size: 0.74rem;
   font-weight: 800;
