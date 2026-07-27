@@ -3,7 +3,7 @@
  * - 실제 로컬 API 캐시 데이터(pohang-tour-spots.json)를 기반으로 동작
  */
 
-import fallbackData from '../../public/data/pohang-tour-spots.json';
+import fallbackData from './pohang-tour-spots-copy.json';
 
 function getFallbackImage(usage) {
   switch (usage) {

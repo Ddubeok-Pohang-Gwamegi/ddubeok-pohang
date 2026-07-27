@@ -6,7 +6,7 @@ let fallbackDetailsRequest;
 async function fetchJson(url) {
   const response = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`);
+    throw new Error(`Request failed: ${response.status} ${url}`);
   }
   return response.json();
 }
@@ -32,23 +32,38 @@ function validateList(payload) {
 }
 
 async function requestTourSpots() {
+  // 먼저 live API 시도
   try {
-    return validateList(await fetchJson('/api/tour-spots'));
-  } catch {
-    const fallback = validateList(await fetchJson('/data/pohang-tour-spots.json'));
-    return { ...fallback, source: 'fallback' };
+    const payload = await fetchJson('/api/tour-spots');
+    return validateList(payload);
+  } catch (apiError) {
+    console.warn('[tourSpots] Live API failed, falling back to static JSON:', apiError.message);
   }
+
+  // fallback: 정적 JSON 파일 사용
+  try {
+    const payload = await fetchJson('/data/pohang-tour-spots.json');
+    return { ...validateList(payload), source: 'fallback' };
+  } catch (fallbackError) {
+    console.error('[tourSpots] Fallback JSON also failed:', fallbackError.message);
+    throw fallbackError;
+  }
+}
+
+export function resetTourSpotsCache() {
+  listRequest = undefined;
 }
 
 export function loadTourSpots() {
   if (!listRequest) {
     listRequest = requestTourSpots().catch((error) => {
-      listRequest = undefined;
+      listRequest = undefined; // 실패 시 캐시 비워서 재시도 가능
       throw error;
     });
   }
   return listRequest;
 }
+
 
 async function loadFallbackDetails() {
   if (!fallbackDetailsRequest) {

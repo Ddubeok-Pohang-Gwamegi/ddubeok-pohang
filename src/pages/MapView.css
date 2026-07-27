@@ -10,7 +10,7 @@
   background-color: var(--background-color);
   position: relative;
   overflow: hidden;
-  touch-action: none; /* 드래그 시 전체 페이지 스크롤 방지 */
+  /* touch-action은 각 하위 요소에서 개별 지정 */
 }
 
 .map-left-pane {
@@ -224,41 +224,58 @@
   top: 14px;
   left: 14px;
   z-index: 20;
-  width: min(360px, calc(100% - 28px));
+  width: min(640px, calc(100% - 28px));
+  pointer-events: none; /* 빈 공간 터치 통과 */
+}
+
+/* 내부 컨테이너들도 포인터 이벤트 통과 */
+.map-top-row,
+.map-category-filters {
+  pointer-events: none;
+}
+
+/* 실제 상호작용 가능한 요소들만 터치 활성화 */
+.map-scope-toggle,
+.map-category-filters > button,
+.map-search-icon-btn,
+.map-search-input-wrap,
+.map-search-results {
+  pointer-events: auto;
+}
+
+.map-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  width: 100%;
 }
 
 .map-scope-toggle {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-bottom: 7px;
   padding: 3px;
   background: rgba(255, 255, 255, 0.97);
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 10px;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-  max-width: min(520px, calc(100vw - 28px));
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex-wrap: nowrap;
-}
-
-.map-scope-toggle::-webkit-scrollbar {
-  display: none;
+  flex-shrink: 0;
 }
 
 .map-scope-toggle > button {
   flex: 0 0 auto;
-  padding: 7px 10px;
+  padding: 6px 10px;
   color: var(--text-light);
   background: transparent;
   border: 0;
   border-radius: 7px;
   font-family: inherit;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: all 0.2s;
 }
 
 .map-scope-toggle > button.active {
@@ -266,59 +283,67 @@
   background: var(--primary-color);
 }
 
-.scope-toggle-divider {
-  flex: 0 0 1px;
-  width: 1px;
-  height: 20px;
-  background: rgba(148, 163, 184, 0.5);
-  margin: 0 2px;
+.map-category-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
 }
 
-.filter-chip {
+.map-category-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-pill {
   flex: 0 0 auto;
-  padding: 7px 10px;
-  color: var(--text-light);
-  background: transparent;
-  border: 0;
-  border-radius: 7px;
+  padding: 6px 14px;
+  color: var(--text-dark);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
   font-family: inherit;
   font-size: 0.74rem;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
   transition: all 0.18s ease;
 }
 
-.filter-chip.active {
+.filter-pill.active {
   color: #fff;
   background: var(--primary-color);
-  box-shadow: 0 4px 10px rgba(0, 85, 212, 0.25);
+  border-color: var(--primary-color);
+  box-shadow: 0 4px 12px rgba(0, 85, 212, 0.3);
 }
 
 @media (hover: hover) {
-  .filter-chip:hover {
-    color: var(--primary-color);
-    background: var(--primary-light);
+  .filter-pill:hover {
+    background: #f1f5f9;
   }
 
-  .filter-chip.active:hover {
-    color: #fff;
-    background: var(--primary-color);
+  .filter-pill.active:hover {
+    background: #0046b3;
   }
 }
 
 .map-search-input-wrap {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 0 12px;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
   color: var(--text-light);
   background: rgba(255, 255, 255, 0.97);
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
   transition: border-color 0.2s, box-shadow 0.2s;
+  flex: 1;
 }
 
 .map-search-input-wrap.focused {
@@ -501,6 +526,7 @@
 .kakao-map-container {
   width: 100%;
   height: 100%;
+  touch-action: none; /* 카카오 SDK가 JS로 터치 직접 처리 */
 }
 
 .map-status {
@@ -533,17 +559,20 @@
   --marker-color: #64748b;
   position: relative;
   width: 32px;
-  height: 38px;
+  height: 62px;        /* 24px 라벨 공간 + 28px body + 6px tip + 4px 여유 */
+  padding-top: 24px;   /* 이름 라벨 공간 확보 */
   cursor: pointer;
-  padding: 0;
   border: 0;
   background: transparent;
   font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .marker-name-label {
   position: absolute;
-  top: -22px;
+  top: 0;
   left: 50%;
   z-index: 4;
   display: block;
@@ -574,6 +603,7 @@
 .marker-body {
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--marker-color);
   border: 2px solid white;
@@ -604,6 +634,8 @@
 .custom-marker-cluster {
   width: 42px;
   height: 50px;
+  padding-top: 0;       /* 클러스터는 이름 라벨 없음 */
+  flex-direction: column;
   --cluster-color: #0055d4;
 }
 
@@ -700,7 +732,8 @@
 /* 펄스 */
 .marker-pulse {
   position: absolute;
-  top: 0; left: 0;
+  top: 24px; /* padding-top 만큼 아래로 이동하여 body 원과 정렬 */
+  left: 2px;
   border-radius: 50%;
   opacity: 0;
   width: 28px;
@@ -735,27 +768,20 @@
   transform: translateY(var(--sheet-y, 45vh));
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: transform;
+  /* 투명 영역(지도 위)의 터치 차단 방지 */
+  pointer-events: none;
+}
+
+/* 실제 상호작용 가능한 자식 요소만 pointer-events 복원 */
+.timeline-container > * {
+  pointer-events: auto;
 }
 
 .timeline-container.dragging {
   transition: none;
 }
 
-.timeline-container.collapsed {
-  height: auto;
-  min-height: 0;
-  background-color: transparent;
-  box-shadow: none;
-  pointer-events: none;
-}
 
-.timeline-container.collapsed .bottom-sheet-handle-area {
-  pointer-events: auto;
-}
-
-.timeline-container.collapsed .timeline-content-scroll {
-  display: none;
-}
 
 .bottom-sheet-handle-area {
   display: flex;
@@ -763,7 +789,7 @@
   justify-content: center;
   width: 100%;
   padding: 14px 0;
-  touch-action: none;
+  touch-action: none; /* 바텀시트 드래그 전용 */
 }
 
 .bottom-sheet-pill {
@@ -1774,3 +1800,107 @@
   }
 }
 
+/* ═══════════════════════════════════
+   모바일 전용 스타일 (max-width: 767px)
+   ═══════════════════════════════════ */
+@media (max-width: 767px) {
+
+  /* ── 검색: 아이콘 버튼 (기본 표시) ── */
+  .map-search-icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    color: var(--primary-color);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.18s, box-shadow 0.18s;
+  }
+
+  .map-search-icon-btn.hidden {
+    display: none;
+  }
+
+  /* 확장 전: 입력창 숨김 */
+  .map-search-input-wrap:not(.expanded) {
+    display: none;
+  }
+
+  /* 확장 후: 전체 너비로 표시 */
+  .map-search-input-wrap.expanded {
+    display: flex;
+    width: 100%;
+  }
+
+  /* 닫기 버튼 (확장 상태) */
+  .map-search-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex-shrink: 0;
+    color: var(--text-light);
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  /* ── scope-toggle & filter-chip 소형화 ── */
+  .map-scope-toggle {
+    gap: 1px;
+    padding: 2px;
+    border-radius: 8px;
+  }
+
+  .map-scope-toggle > button {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+  }
+
+  .filter-pill {
+    padding: 5px 9px;
+    font-size: 0.68rem;
+  }
+
+  /* ── 헤더 소형화 ── */
+  .map-title h1 { font-size: 0.95rem; }
+  .map-title p  { font-size: 0.72rem; }
+
+  .course-selector-btn {
+    padding: 5px 9px;
+    font-size: 0.74rem;
+  }
+
+  /* ── 타임라인 내부 스크롤 허용 ── */
+  .timeline-content-scroll {
+    touch-action: pan-y;
+  }
+
+  /* ── 레전드가 바텀시트 핸들에 가려지지 않도록 위로 이동 ── */
+  .map-marker-legend {
+    bottom: 60px;
+  }
+}
+
+/* ── 데스크탑: 아이콘 버튼 숨김, 입력창 항상 표시 ── */
+@media (min-width: 768px) {
+  .map-search-icon-btn {
+    display: none;
+  }
+
+  .map-search-input-wrap {
+    display: flex !important;
+  }
+
+  .map-search-close-btn {
+    display: none;
+  }
+}

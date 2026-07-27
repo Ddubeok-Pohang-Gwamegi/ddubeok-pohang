@@ -97,7 +97,10 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
         mapRef.current = new kakaoMaps.Map(containerRef.current, {
           center: new kakaoMaps.LatLng(DEFAULT_CENTER.lat, DEFAULT_CENTER.lng),
           level: zoomToLevel(13),
+          draggable: true,
+          scrollwheel: true,
         });
+        mapRef.current.setDraggable(true);
         setStatus('ready');
       })
       .catch((loadError) => {
@@ -258,7 +261,7 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
         position,
         content: marker,
         xAnchor: 0.5,
-        yAnchor: 1,
+        yAnchor: 0.935, /* tip 하단(58px) / 전체 높이(62px) */
         zIndex: isCluster ? 3 : entry.active ? 5 : 2,
       });
       overlay.setMap(mapRef.current);

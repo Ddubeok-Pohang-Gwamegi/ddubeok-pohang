@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES, getCourseById } from '../data/courses';
-import { loadTourSpots } from '../services/tourSpots';
+import { loadTourSpots, resetTourSpotsCache } from '../services/tourSpots';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import './MapView.css';
@@ -104,8 +104,11 @@ function MapView() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [tourSpots, setTourSpots] = useState([]);
   const [tourStatus, setTourStatus] = useState('loading');
+  const [tourLoadRetry, setTourLoadRetry] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+  const searchInputRef = useRef(null);
   const [spotScope, setSpotScope] = useState('hub');
 
   const [activeCategory, setActiveCategory] = useState('all');
@@ -128,18 +131,25 @@ function MapView() {
 
   // ── API에서 투어 스팟 불러오기 ──
   useEffect(() => {
+    let cancelled = false;
+    if (tourLoadRetry > 0) resetTourSpotsCache();
     setTourStatus('loading');
     loadTourSpots()
       .then((payload) => {
-        if (!isMountedRef.current) return;
-        setTourSpots(payload.spots ?? []);
-        setTourStatus('ready');
+        if (cancelled) return;
+        const spots = payload.spots ?? [];
+        setTourSpots(spots);
+        setTourStatus(spots.length > 0 ? 'ready' : 'error');
       })
       .catch(() => {
-        if (!isMountedRef.current) return;
+        if (cancelled) return;
         setTourStatus('error');
       });
-  }, []);
+    return () => { cancelled = true; };
+  }, [tourLoadRetry]);
+
+
+
 
   // 코스 선택 시 해당 코스 중심으로 지도 이동
   useEffect(() => {
@@ -418,10 +428,23 @@ function MapView() {
     handleSpotClick(entry.spot, entry.stepInfo);
     setSearchQuery('');
     setIsSearchFocused(false);
+    setIsSearchExpanded(false);
   };
   const handleSearchKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      // Optional: trigger first search result
+    if (e.key === 'Escape') {
+      setSearchQuery('');
+      setIsSearchFocused(false);
+      setIsSearchExpanded(false);
+    }
+  };
+  const handleSearchIconClick = () => {
+    setIsSearchExpanded(true);
+    setTimeout(() => searchInputRef.current?.focus(), 50);
+  };
+  const handleSearchCollapse = () => {
+    if (!searchQuery) {
+      setIsSearchExpanded(false);
+      setIsSearchFocused(false);
     }
   };
 
@@ -502,68 +525,91 @@ function MapView() {
           onClick={() => {
             setShowCourseDropdown(false);
             setIsSearchFocused(false);
+            if (!searchQuery) setIsSearchExpanded(false);
           }}
         >
           <div className="map-search" onClick={(event) => event.stopPropagation()}>
-            {!isCourseMode && (
-              <div className="map-scope-toggle" aria-label="지도 스팟 범위">
-                <button
-                  type="button"
-                  className={spotScope === 'hub' ? 'active' : ''}
-                  onClick={() => {
-                    setSpotScope('hub');
-                    setActiveCategory('all');
-                    setActiveSpot(null);
-                  }}
-                >
-                  중심 스팟
-                </button>
-                <button
-                  type="button"
-                  className={spotScope === 'all' ? 'active' : ''}
-                  onClick={() => setSpotScope('all')}
-                >
-                  전체 보기
-                </button>
-                {spotScope === 'all' && (
-                  <>
-                    <div className="scope-toggle-divider" />
-                    {CATEGORY_FILTERS.map((category) => (
-                      <button
-                        key={category.id}
-                        type="button"
-                        className={`filter-chip ${activeCategory === category.id ? 'active' : ''}`}
-                        onClick={() => setActiveCategory(category.id)}
-                      >
-                        {category.label}
-                      </button>
-                    ))}
-                  </>
+            <div className="map-top-row">
+              {!isCourseMode && (
+                <div className="map-scope-toggle" aria-label="지도 스팟 범위">
+                  <button
+                    type="button"
+                    className={spotScope === 'hub' ? 'active' : ''}
+                    onClick={() => {
+                      setSpotScope('hub');
+                      setActiveCategory('all');
+                      setActiveSpot(null);
+                    }}
+                  >
+                    중심 스팟
+                  </button>
+                  <button
+                    type="button"
+                    className={spotScope === 'all' ? 'active' : ''}
+                    onClick={() => setSpotScope('all')}
+                  >
+                    전체 보기
+                  </button>
+                </div>
+              )}
+              {/* 모바일: 아이콘만 표시 → 탭하면 입력창 확장 */}
+              <button
+                type="button"
+                className={`map-search-icon-btn ${isSearchExpanded ? 'hidden' : ''}`}
+                onClick={handleSearchIconClick}
+                aria-label="스팟 검색"
+              >
+                <Search size={20} />
+              </button>
+              <div className={`map-search-input-wrap ${isSearchFocused ? 'focused' : ''} ${isSearchExpanded ? 'expanded' : ''}`}>
+                <Search size={18} aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={handleSearchCollapse}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder={isCourseMode ? '현재 코스 스팟 검색' : '포항 스팟 이름 검색'}
+                  aria-label="지도 스팟 검색"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="map-search-clear"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="검색어 지우기"
+                  >
+                    <X size={16} />
+                  </button>
                 )}
-              </div>
-            )}
-            <div className={`map-search-input-wrap ${isSearchFocused ? 'focused' : ''}`}>
-              <Search size={18} aria-hidden="true" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder={isCourseMode ? '현재 코스 스팟 검색' : '포항 스팟 이름 검색'}
-                aria-label="지도 스팟 검색"
-              />
-              {searchQuery && (
                 <button
                   type="button"
-                  className="map-search-clear"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="검색어 지우기"
+                  className="map-search-close-btn"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { setSearchQuery(''); setIsSearchExpanded(false); setIsSearchFocused(false); }}
+                  aria-label="검색 닫기"
                 >
                   <X size={16} />
                 </button>
-              )}
+              </div>
             </div>
+
+            {!isCourseMode && spotScope === 'all' && (
+              <div className="map-category-filters" aria-label="지도 스팟 범주">
+                {CATEGORY_FILTERS.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className={`filter-pill ${activeCategory === category.id ? 'active' : ''}`}
+                    onClick={() => setActiveCategory(category.id)}
+                  >
+                    {category.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {isSearchFocused && searchQuery.trim() && (
               <div className="map-search-results">
