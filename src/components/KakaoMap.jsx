@@ -67,8 +67,8 @@ function createClusterElement({ count, title, onClick }) {
   return { marker: cluster, cleanup: () => cluster.removeEventListener('click', onClick) };
 }
 
-function canCluster(entry, expandedClusterIds) {
-  return !entry.active && entry.variant !== 'course' && !expandedClusterIds.has(entry.spot.id);
+function canCluster(entry) {
+  return !entry.active && entry.variant !== 'course';
 }
 
 function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
@@ -80,7 +80,7 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [mapRevision, setMapRevision] = useState(0);
-  const [expandedClusterIds, setExpandedClusterIds] = useState(() => new Set());
+
 
   const validMarkers = useMemo(
     () => markers.filter(({ spot }) => Number.isFinite(spot.lat) && Number.isFinite(spot.lng)),
@@ -135,10 +135,6 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
     };
   }, [status]);
 
-  useEffect(() => {
-    setExpandedClusterIds(new Set());
-  }, [validMarkers]);
-
   const getMarkerGroups = useCallback(() => {
     if (!mapRef.current || !kakaoRef.current) {
       return validMarkers.map((entry) => ({ type: 'marker', entries: [entry] }));
@@ -150,7 +146,7 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
     const clusterGroups = [];
 
     validMarkers.forEach((entry) => {
-      if (!canCluster(entry, expandedClusterIds)) {
+      if (!canCluster(entry)) {
         groups.push({ type: 'marker', entries: [entry] });
         return;
       }
@@ -194,7 +190,7 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
     });
 
     return groups;
-  }, [expandedClusterIds, validMarkers]);
+  }, [validMarkers]);
 
   const zoomIntoCluster = useCallback((entries, event) => {
     event?.preventDefault();
@@ -216,7 +212,6 @@ function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
     setTimeout(() => {
       if (mapRef.current) {
         mapRef.current.setLevel(Math.max(1, currentLevel - 2), { animate: true });
-        setExpandedClusterIds(new Set(entries.map((entry) => entry.spot.id)));
       }
     }, 300);
   }, []);
