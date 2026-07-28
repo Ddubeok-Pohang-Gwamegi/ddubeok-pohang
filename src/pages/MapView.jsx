@@ -690,6 +690,15 @@ function MapView() {
             flyTarget={flyTarget}
             onMarkerClick={handleMapMarkerClick}
           />
+
+          {/* ── 지도 영역 내부 중앙 모달창 ── */}
+          {activeSpot && (
+            <SpotBottomSheet
+              spot={activeSpot}
+              onClose={() => setActiveSpot(null)}
+              onAddToCourse={!isCourseMode ? handleAddToCustomCourse : undefined}
+            />
+          )}
         </div>
       </div>
 
@@ -914,15 +923,6 @@ function MapView() {
           )}
         </div>
       </div>
-
-      {/* ── 바텀시트 ── */}
-      {activeSpot && (
-        <SpotBottomSheet
-          spot={activeSpot}
-          onClose={() => setActiveSpot(null)}
-          onAddToCourse={!isCourseMode ? handleAddToCustomCourse : undefined}
-        />
-      )}
 
       {showSaveModal && (
         <div className="save-modal-overlay" onClick={() => setShowSaveModal(false)}>

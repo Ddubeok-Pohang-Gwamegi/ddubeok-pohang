@@ -2,9 +2,9 @@
    SpotBottomSheet 컴포넌트
    ============================ */
 
-/* 배경 오버레이 (모바일 및 PC 동일) */
+/* 배경 오버레이 (PC & 모바일 동일) */
 .sheet-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.4);
   z-index: 1800;
