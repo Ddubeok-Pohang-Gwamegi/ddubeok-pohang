@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:transit-graph": "node scripts/build-transit-graph.mjs",
+    "validate:transit-graph": "node scripts/validate-transit-graph.mjs",
+    "check:routing": "node scripts/check-routing.mjs",
+    "try:route": "node scripts/try-route.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

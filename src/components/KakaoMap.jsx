@@ -71,7 +71,12 @@ function canCluster(entry, expandedClusterIds) {
   return !entry.active && entry.variant !== 'course' && !expandedClusterIds.has(entry.spot.id);
 }
 
-function KakaoMap({ markers, polylineCoordinates, flyTarget, onMarkerClick }) {
+function KakaoMap({
+  markers = [],
+  polylineCoordinates = [],
+  flyTarget = null,
+  onMarkerClick = () => {},
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const kakaoRef = useRef(null);

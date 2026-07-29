@@ -189,19 +189,9 @@ function MapView() {
       setFlyTarget({ lat: spot.lat, lng: spot.lng });
     }
     setShowCourseDropdown(false);
-    if (
-      spot.type === 'api_spot'
-      && (spot.detailAvailable === false || !spot.address || !spot.image)
-      && Number.isFinite(spot.lat)
-      && Number.isFinite(spot.lng)
-    ) {
-      loadSpotEnrichment(spot).then((enrichment) => {
-        if (!isMountedRef.current) return;
-        setActiveSpot((current) => (
-          current?.id === spot.id ? { ...current, ...enrichment } : current
-        ));
-      });
-    }
+    // 주소·이미지가 빈 장소를 카카오 장소검색으로 보완하던 블록이 있었으나
+    // loadSpotEnrichment 구현이 존재하지 않아 마커 클릭마다 ReferenceError가 발생했다.
+    // POIDetail.jsx의 enrichGenericSpot이 상세 화면에서 같은 보완을 이미 수행한다.
   };
 
   const handleCourseSelect = (courseId) => {
@@ -845,7 +835,9 @@ function MapView() {
                         </p>
                         <p className="transit-cost">{stepInfo.transit.cost}</p>
                         
-                        {/* 가성비 비교 인포그래픽 목업 */}
+                        {/* TODO(mock): 아래 택시/버스 비교는 전부 하드코딩된 가짜 숫자다.
+                            어떤 구간에서도 15분/8,000원 vs 30분/1,500원을 그대로 표시한다.
+                            Phase 6에서 src/lib/routing의 실제 비교 결과로 교체할 것. */}
                         {stepInfo.transit.type === 'bus' && (
                           <div className="transit-comparison">
                             <div className="comparison-row">
