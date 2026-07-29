@@ -3,6 +3,8 @@
 > 지금까지 한 일과 그 이유는 [history.md](./history.md)에 있다. 이 문서는 **앞으로 할 일**만 다룬다.
 > 기획 문서: `Ddubeok_Pohang_doc/docs/spec/ddubeok_pohang_service_plan.md`
 
+> https://claude.ai/code/artifact/7b431db2-d666-4b04-af8f-a7fd6e5a6c76
+
 ---
 
 ## 목표

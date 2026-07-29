@@ -382,3 +382,7 @@ history.md                        이 문서
 3. **`config.js`의 `// VERIFY` 값들을 먼저 확인해 주세요.** 특히 택시 요율. 사용자에게 금액을 약속하는 근거입니다.
 4. **`search.js`의 전수 스캔에 최적화를 넣지 마세요.** 왜 안 되는지는 §4 문제 3에 적어 뒀습니다.
 5. 코어는 순수 모듈이라는 규칙을 지켜 주세요. `fetch`는 `realtimeClient.js`에만.
+
+> https://claude.ai/code/artifact/7b431db2-d666-4b04-af8f-a7fd6e5a6c76
+
+---
