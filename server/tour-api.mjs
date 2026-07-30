@@ -7,6 +7,7 @@ const POHANG_DISTRICTS = [
 ];
 
 const VERIFIED_ALIAS_MATCHES = new Map([
+  ['환호공원', '환호공원/스페이스워크'],
   ['Park1538 포스코역사박물관', 'Park1538 포스코역사관박물관'],
   ['연일중명자연생태공원', '중명자연생태공원'],
   ['연오랑세오녀테마공원 귀비고', '연오랑세오녀테마공원'],

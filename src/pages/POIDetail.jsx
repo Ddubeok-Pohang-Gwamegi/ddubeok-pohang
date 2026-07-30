@@ -20,6 +20,16 @@ function normalizePlaceName(value) {
     .replace(/[^0-9a-z가-힣]/g, '');
 }
 
+function cleanDetailText(value) {
+  return typeof value === 'string'
+    ? value.replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').trim()
+    : value;
+}
+
+const VERIFIED_DETAIL_CONTENT_IDS = {
+  [normalizePlaceName('환호공원/스페이스워크')]: '129142',
+};
+
 async function enrichGenericSpot(spot) {
   const [placeResult, photoResult] = await Promise.allSettled([
     searchAdditionalPlaces(spot.name, {
@@ -70,26 +80,26 @@ function POIDetail() {
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [routeInfo, setRouteInfo] = useState(null);
   const [transitStatus, setTransitStatus] = useState('idle');
-  const spot = localSpot ?? remoteSpot;
+  const spot = remoteSpot ?? localSpot;
   const busTarget = spot?.type === 'api_spot' ? spot : null;
 
   useEffect(() => {
-    if (localSpot) {
-      setDetailStatus('ready');
-      return undefined;
-    }
-
     let cancelled = false;
-    setDetailStatus('loading');
+    setRemoteSpot(null);
+    setDetailStatus(localSpot ? 'ready' : 'loading');
     const loadDetail = async () => {
       const listPayload = await loadTourSpots();
       const baseSpot = listPayload.spots.find((entry) => (
         String(entry.id) === String(id) || String(entry.contentId) === String(id)
-      ));
+      )) ?? listPayload.spots.find((entry) => (
+        localSpot && normalizePlaceName(entry.name) === normalizePlaceName(localSpot.name)
+      )) ?? localSpot;
+      const detailContentId = baseSpot?.contentId
+        || VERIFIED_DETAIL_CONTENT_IDS[normalizePlaceName(baseSpot?.name)];
 
-      if (baseSpot?.contentId) {
+      if (detailContentId) {
         try {
-          const payload = await loadTourSpotDetail(baseSpot.contentId);
+          const payload = await loadTourSpotDetail(detailContentId);
           return { ...baseSpot, ...payload.spot, id: baseSpot.id };
         } catch {
           return enrichGenericSpot(baseSpot);
@@ -244,11 +254,20 @@ function POIDetail() {
   const safeSpot = {
     ...spot,
     id: spot.id ?? id,
-    name: spot.name || '장소 정보',
+    name: cleanDetailText(spot.name) || '장소 정보',
     type: spot.type || 'api_spot',
     tags: Array.isArray(spot.tags) ? spot.tags : [],
     gallery: Array.isArray(spot.gallery) ? spot.gallery.filter(Boolean) : [],
-    operation: spot.operation && typeof spot.operation === 'object' ? spot.operation : {},
+    address: cleanDetailText(spot.address),
+    description: cleanDetailText(spot.description),
+    telephone: cleanDetailText(spot.telephone),
+    duration: cleanDetailText(spot.duration),
+    accessDesc: cleanDetailText(spot.accessDesc),
+    operation: spot.operation && typeof spot.operation === 'object'
+      ? Object.fromEntries(
+        Object.entries(spot.operation).map(([key, value]) => [key, cleanDetailText(value)]),
+      )
+      : {},
     transit: spot.transit && typeof spot.transit === 'object' ? spot.transit : null,
   };
 

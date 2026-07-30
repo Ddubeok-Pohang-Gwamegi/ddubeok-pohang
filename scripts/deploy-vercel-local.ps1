@@ -1,0 +1,67 @@
+$ErrorActionPreference = 'Stop'
+
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$projectConfig = Join-Path $projectRoot '.vercel\project.json'
+$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+$deployRoot = Join-Path $tempRoot ('ddubeok-vercel-nogit-' + [guid]::NewGuid().ToString('N'))
+$deploySource = Join-Path $deployRoot 'source'
+
+if (-not (Test-Path -LiteralPath $projectConfig)) {
+  throw 'Vercel project is not linked. Run "vercel link" once, then retry.'
+}
+
+try {
+  New-Item -ItemType Directory -Path $deploySource | Out-Null
+
+  & robocopy $projectRoot $deploySource /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP `
+    /XD .git node_modules dist .vercel .codex-deploy .agents .codex `
+    /XF .env '.env.*' '*.local' '*.log'
+
+  if ($LASTEXITCODE -gt 7) {
+    throw "Failed to prepare deployment source (robocopy exit code $LASTEXITCODE)."
+  }
+
+  $tempVercelDir = Join-Path $deploySource '.vercel'
+  New-Item -ItemType Directory -Path $tempVercelDir | Out-Null
+  Copy-Item -LiteralPath $projectConfig -Destination (Join-Path $tempVercelDir 'project.json')
+
+  # Prevent Vercel CLI from discovering Git metadata above the temporary folder.
+  $env:GIT_CEILING_DIRECTORIES = $tempRoot.TrimEnd('\')
+
+  Push-Location $deploySource
+  try {
+    & vercel.cmd deploy --prod --yes --logs
+    if ($LASTEXITCODE -ne 0) {
+      throw "Vercel deployment failed (exit code $LASTEXITCODE)."
+    }
+  }
+  finally {
+    Pop-Location
+  }
+}
+finally {
+  $resolvedDeployRoot = [IO.Path]::GetFullPath($deployRoot)
+  $isSafeTempPath = $resolvedDeployRoot.StartsWith(
+    $tempRoot,
+    [StringComparison]::OrdinalIgnoreCase
+  ) -and (Split-Path $resolvedDeployRoot -Leaf).StartsWith('ddubeok-vercel-nogit-')
+
+  if ($isSafeTempPath -and (Test-Path -LiteralPath $resolvedDeployRoot)) {
+    $removed = $false
+    for ($attempt = 1; $attempt -le 3 -and -not $removed; $attempt++) {
+      try {
+        Remove-Item -LiteralPath $resolvedDeployRoot -Recurse -Force -ErrorAction Stop
+        $removed = $true
+      }
+      catch {
+        if ($attempt -lt 3) {
+          Start-Sleep -Seconds 1
+        }
+      }
+    }
+
+    if (-not $removed) {
+      Write-Warning "Deployment succeeded, but temporary files remain at: $resolvedDeployRoot"
+    }
+  }
+}
