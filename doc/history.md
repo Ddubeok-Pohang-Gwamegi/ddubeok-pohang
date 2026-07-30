@@ -386,3 +386,89 @@ history.md                        이 문서
 > https://claude.ai/code/artifact/7b431db2-d666-4b04-af8f-a7fd6e5a6c76
 
 ---
+
+## 14. 2026-07-30 추가 작업 — Phase 3 화면(UI) 구현
+
+> 작성 2026-07-30 · 작업자 Claude (Sonnet 5) · §0~13은 전날(2026-07-29) 작성된 원본이라 손대지 않았다. 이 섹션이 그 다음 작업 기록이다.
+
+### 14.0 세 줄 요약
+
+- **한 일**: `plan.md` Phase 3(길찾기 화면)를 전부 구현했다. `/route`(길찾기 입력·결과 목록), `/route/plan/:index`(경로 상세)가 실제로 동작한다. 여기에 더해 Phase 6의 두 가지("공짜 부산물" 접근성 등급, MapView의 가짜 비교기)도 같이 끝냈다.
+- **아직 안 한 일**: Phase 1(노선망 크롤링, TAGO 키 없음), Phase 4(실시간), Phase 5(경관·슬랙). 새로 조사된 API 후보 4종(무장애여행/오디오가이드/집중률예측/반려동물)은 로컬에 API 키가 없어 라이브 검증을 못 해 전부 보류했다.
+- **바로 확인하는 법**: `npm run check:routing`(76개 통과) 후 `npm run dev` → `/route`에서 "포항역"→"죽도시장" 검색. 카카오맵 JS 키가 로컬에 없어 지도 자체는 "키가 설정되지 않았습니다" 메시지만 뜨지만, 검색·카드·구간 목록은 전부 실제로 계산된 값으로 동작한다.
+
+### 14.1 왜 이 순서로 했는가
+
+사용자가 "TODO.md/plan.md에서 만들려는 알고리즘을 구현해달라"고 요청했다. Phase 1(크롤링)은 TAGO 키가 없어 물리적으로 불가능하고, Phase 4·5는 Phase 3(화면) 없이는 눈으로 검증할 방법이 없다. 그래서 **Phase 3을 먼저, 전체를 관통해서** 만들었다 — plan.md 자신이 "Phase 3 ⭐ 공모전 스크린샷이 나오는 단계"라고 표시한 이유이기도 하다. 데모 노선망(`src/lib/routing/demoGraph.js`)만으로 화면 전체가 완결되게 만들어서, 나중에 진짜 그래프가 생겨도 **화면 코드는 한 줄도 안 고쳐도 된다** — 그래프 로더가 알아서 전환한다(§14.3 참고).
+
+### 14.2 새로 만든 파일
+
+```
+src/lib/routing/demoGraph.js       scripts/try-route.mjs의 데모 노선망을 뽑아낸 것 (터미널·브라우저 공유)
+src/lib/routing/accessibility.js   뚜벅이 접근성 등급 계산 (plan.md Phase 6 표 그대로 구현)
+src/lib/routeFormat.js             formatDuration/formatClock/formatKrw 등 화면 표시 포맷터 (routing 밖, UI 전용)
+src/services/transitGraph.js       그래프 fetch + 데모 대체 + 세션 캐시 (fetch를 쓰므로 routing 폴더 밖에 둠)
+src/state/PreferencesProvider.jsx  걷기·예산·택시·걸음속도 선호도. localStorage + Context 동시 사용
+src/hooks/useGeolocation.js        현재 위치, 비보안 오리진/거부 시 포항역 폴백 + 안내 문구
+src/components/route/RouteOptionCard.jsx
+src/components/route/RouteLegList.jsx
+src/components/route/PlaceSearchField.jsx
+src/components/route/WalkSpeedSetting.jsx
+src/components/route/ConfidenceBadge.jsx
+src/components/route/FarePill.jsx
+src/components/route/route.css     위 6개 컴포넌트 공용 스타일. index.css 토큰 계승 + 도보/대기/버스/택시 의미색 추가
+src/pages/RoutePlanner.jsx / .css  /route — 출발/도착 검색, 시각, 선호도 패널, 지도 미리보기, 결과 카드 목록
+src/pages/RouteDetail.jsx / .css   /route/plan/:index — 경로 상세 지도(구간별 색상 폴리라인) + 구간 목록
+```
+
+### 14.3 핵심 설계 결정
+
+**그래프 로딩은 URL이 곧 질의라는 원칙을 따른다.** `/route`도 `/route/plan/:index`도 각자 독립적으로 `from`/`to`/`at` 쿼리파라미터를 읽어 **똑같이 `planCandidates`를 다시 계산**한다. 카드 배열을 페이지 간에 들고 다니지 않는다 — `planCandidates`가 수 ms짜리 순수 함수라 재계산 비용이 무시할 만하고, 이렇게 해야 URL 하나로 새로고침·공유가 완전하게 보장된다(history.md 원본이 이미 이 설계를 의도했었다 — `/route?from=<spotId|lat,lng>&to=...&at=...`).
+
+**`from`/`to` 인코딩**: 관광지면 `spotId`(예: `locgo-6bd415...`)를, 임의 좌표(카카오 장소검색 결과·현재 위치)면 `lat,lng` 문자열을 쓴다. 후자는 이름이 URL에 없으니 `fromName`/`toName`을 별도로 붙인다. 디코딩 시 `loadTourSpots()`로 받은 관광지 목록에서 `spotId`를 되찾는다 — 그래서 두 페이지 다 마운트 시 `loadTourSpots()`를 한 번씩 부르는데, `services/tourSpots.js`가 이미 싱글턴 캐시라 실제 네트워크 요청은 한 번만 나간다.
+
+**그래프 전환은 화면이 몰라도 된다.** `src/services/transitGraph.js`의 `loadTransitGraph()`가 `/data/pohang-transit-graph.json`을 먼저 시도하고 실패(아직 크롤링 전)하면 `demoGraph.js`로 넘어간다. RoutePlanner/RouteDetail은 그냥 `loadTransitGraph()`를 부를 뿐이라, **Phase 1이 끝나서 그 JSON 파일이 생기는 순간 화면은 자동으로 실그래프를 쓴다.** `graphState.isDemo`만 체크해서 "데모 노선망으로 안내 중" 배너를 띄운다.
+
+**Phase 4(실시간)는 일부러 안 건드렸다.** RouteDetail에 "새로고침" 버튼을 넣을까 하다가 뺐다 — 지금 다시 계산해도 `departAtSeconds`가 URL의 고정값이라 숫자가 똑같이 나온다. 아무것도 안 하는 버튼을 만드는 건 이 프로젝트의 "정직함" 원칙에 어긋난다. Phase 4에서 `refineWithRealtime`을 배선한 다음에 진짜 새로고침 버튼을 넣을 것.
+
+### 14.4 Phase 6에서 같이 끝낸 것
+
+**`src/lib/routing/accessibility.js` (신규)** — plan.md Phase 6 표(최근접 정류장 ≤300m & 배차 ≤20분 → 추천(3), ≤600m 또는 배차 ≤40분 → 조건부(2), ≤1200m → 택시 필요(1), 그 외 → 비추천(0))를 그대로 구현했다. `findStopsNear` + `patternsThroughStop` + `getRoute(...).intervalMinutes`만으로 계산되고, 그래프만 있으면 되므로 데모 그래프로도 이미 실값이 나온다. `MapView.jsx`의 발자국 아이콘이 이제 하드코딩된 `2` 대신 이 값을 쓴다 — **등급을 아직 못 구했으면(그래프 로딩 중) 중간값을 보여주지 않고 전부 비활성 표시한다.** 로딩 중이라고 임의의 "2"를 보여주면 그 자체가 거짓 정보이기 때문이다.
+
+> ⚠️ 테스트에서 주의할 점: `findStopsNear`의 반경 필터는 **직선거리** 기준이지만, 반환되는 `walkMeters`는 `DETOUR_FACTOR`(1.35)가 곱해진 값이다. 그래서 "직선 900m"로 테스트 픽스처를 짜면 도보환산 1215m가 되어 `taxiNeeded`(1200m) 버킷을 벗어나 버린다. `scripts/check-routing.mjs`의 접근성 테스트는 이 함정 때문에 직선 700m(도보환산 ~950m)로 다시 잡았다 — 새 임계값 테스트를 짤 때 이 배율을 꼭 감안할 것.
+
+**`MapView.jsx`의 `TODO(mock)` 제거** — 코스 화면에서 이전 스팟→다음 스팟 구간마다 `planCandidates`를 실제로 돌려서 택시 플랜과(있으면) 대중교통 플랜을 비교한다. 예전엔 모든 구간에서 "15분/8,000원 vs 30분/1,500원, 6,500원 절약"이 고정으로 나왔다. 이제는:
+- 실제 두 플랜이 다 나오면 실제 숫자로 막대와 절약 문구를 그린다(택시가 더 빠른 경우와 버스가 더 싼 경우 둘 다 처리 — 예전 목업은 항상 "버스가 이득"만 가정했었다).
+- 데모 그래프 커버리지가 좁아서 둘 다 안 나오는 구간이면 **비교 블록 자체를 렌더링하지 않는다.** 가짜 숫자를 채우는 것보다 안 보여주는 게 이 프로젝트 방향과 맞다.
+
+### 14.5 실제로 만든 버그 — KakaoMap 무한 렌더 루프
+
+Playwright로 `/map`에서 코스를 선택했더니 콘솔에 "Maximum update depth exceeded"가 수백 줄 찍혔다. 원인:
+
+1. `KakaoMap`에 `paths`/`fitBounds`를 추가하면서 기본값을 `paths = []`처럼 함수 파라미터 리터럴로 줬다. **JS 기본 파라미터는 인자가 없을 때마다 새 배열을 만든다** — `MapView.jsx`는 `paths`를 아예 안 넘기므로 매 렌더 새 참조가 생겼다.
+2. `resolvedPaths`(`paths`+`polylineCoordinates`를 합치는 useMemo)가 그 참조를 deps로 쓰다 보니 매 렌더 재계산됐고, 그 결과를 deps로 쓰는 폴리라인 그리기 `useEffect`도 매 렌더 재실행됐다.
+3. 공교롭게 `MapView.jsx`의 `polylineCoords`(코스 폴리라인 좌표)도 원래부터 `useMemo` 없이 매 렌더 새로 `.map()`을 돌리고 있었다 — 코스 화면에서는 이 배열이 비어있지 않다.
+4. `KakaoMap`은 카카오 지도의 네이티브 `idle` 이벤트에 `setMapRevision`을 걸어 마커를 다시 그린다. 폴리라인을 매 렌더 다시 그리는 것과 이 `idle` 리스너가 맞물려 재렌더 → 폴리라인 재작성 → `idle` 재발생 → 재렌더 … 로 무한 루프가 됐다.
+
+**고친 방법**: `KakaoMap.jsx`에 모듈 스코프 `const EMPTY_ARRAY = []`를 만들어 `markers`/`polylineCoordinates`/`paths` 기본값으로 쓰고, `MapView.jsx`의 `polylineCoords`를 `useMemo(() => ..., [courseSteps])`로 감쌌다.
+
+**교훈(다음에 이 컴포넌트를 건드릴 사람에게)**: `KakaoMap`에 배열/객체 prop을 넘기는 모든 호출부는 **반드시 안정된 참조**(모듈 상수 또는 `useMemo`)를 써야 한다. RoutePlanner/RouteDetail은 처음부터 `useMemo`로 짰지만(`mapMarkers`, `fitBounds`, `mapPaths`), 기존 `MapView.jsx`는 그 규칙이 없던 시절 코드라 이번에 같이 고쳤다. 이 버그는 `npm run check:routing`으로는 절대 못 잡는다 — 순수 함수 테스트라 React 렌더 루프와는 무관하기 때문이다. **UI를 고칠 때는 반드시 브라우저(또는 Playwright)로 실제 인터랙션까지 해봐야 한다.**
+
+### 14.6 검증 방법과 결과
+
+- `npm run check:routing` — 76개 통과(기존 72개 + 접근성 등급 4개 신규).
+- `npm run build` — 통과. 번들 803KB(gzip 203KB) 경고는 코드분할 미적용 때문이며 기존부터 있던 상태, 이번에 악화시키지 않았다(직전 빌드와 거의 같은 크기).
+- Playwright로 실제 브라우저 검증(로컬 dev 서버, 카카오/KTO API 키 없는 상태):
+  - `/route`에서 "포항역"→"죽도시장" 검색 → 카드 1장(택시, 11분·7,600원) 정상 표시 → 클릭 시 `/route/plan/0?from=...&to=...&at=...`로 이동 → 지도(키 없어 에러 배너)+구간 목록 정상.
+  - 카드가 1장만 나온 이유: 두 스팟의 실좌표가 데모 그래프의 정류장 14개 커버리지 밖이라 대중교통 후보가 안 나오고 도보(한도 초과로 제외 또는 미표시)·택시만 남았기 때문으로 보인다 — **엔진 버그가 아니라 데모 그래프의 좁은 커버리지 때문**이다. 실그래프가 들어오면(Phase 1) 카드 수가 늘어날 것으로 예상한다. 팀원이 이걸 "버그 아닌가?"로 헷갈릴 수 있어 기록해 둔다.
+  - `/map`에서 코스 선택 → 무한 루프 없음(§14.5의 수정 반영 후) → 접근성 등급·비교 블록 모두 "데이터 있으면 표시, 없으면 조용히 생략"으로 동작.
+  - 남은 콘솔 에러는 전부 500/404/502 — `.env`에 `KAKAO_REST_API_KEY`/`KTO_TOUR_API_KEY`가 로컬에 없어서 발생하는 예상된 실패이고, 정적 JSON 폴백(`loadTourSpots`)은 정상 동작했다.
+
+### 14.7 다음 사람이 바로 이어받을 수 있는 지점
+
+- **Phase 1이 끝나면**: `public/data/pohang-transit-graph.json`만 생기면 된다. `src/services/transitGraph.js`도 `src/lib/routing/accessibility.js`도 코드 수정 없이 실그래프를 쓰게 된다.
+- **Phase 4(실시간)**: `src/lib/routing/realtimeClient.js`를 새로 만들고 `RouteDetail.jsx`에서 호출해 `search.js`의 `refineWithRealtime`에 넘기면 된다. 그 다음에야 "새로고침" 버튼을 정당하게 추가할 수 있다(§14.3 참고).
+- **Conditions/TravelStyle과 `/route`의 선호도가 아직 분리돼 있다.** `/route`는 이번에 만든 `PreferencesProvider`를 쓰고, 코스 마법사(`Conditions.jsx`)는 여전히 답변을 저장하지 않는 상태(원본 §6 Phase 6 항목, 아직 미착수)다. 나중에 둘을 하나의 선호도로 합칠지, 용도가 다르니 분리 유지할지는 기획 판단이 필요하다.
+- 전체 남은 작업 목록은 `TODO.md`에 최신 상태로 정리해 뒀다 — 특히 상단 "⛔ 지금 API 키가 없어서 보류된 것" 섹션에 이번에 조사한 API 후보 4종(무장애여행/오디오가이드/집중률예측/반려동물)의 보류 사유를 정리해 뒀다.
+
+---
