@@ -9,6 +9,9 @@ import 'leaflet/dist/leaflet.css';
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES, getCourseById } from '../data/courses';
 import { loadTourSpots, resetTourSpotsCache } from '../services/tourSpots';
+import { loadTransitGraph } from '../services/transitGraph';
+import { computeAccessibility, buildWeights, planCandidates, WALK_PROFILES } from '../lib/routing/index.js';
+import { formatDuration, formatKrw } from '../lib/routeFormat';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import './MapView.css';
@@ -110,6 +113,8 @@ function MapView() {
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const searchInputRef = useRef(null);
   const [spotScope, setSpotScope] = useState('hub');
+  const [transitGraph, setTransitGraph] = useState(null);
+  const [legComparisons, setLegComparisons] = useState(new Map());
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [customCourse, setCustomCourse] = useState([]);
@@ -148,8 +153,14 @@ function MapView() {
     return () => { cancelled = true; };
   }, [tourLoadRetry]);
 
-
-
+  // ── 노선망 그래프 (뚜벅이 접근성 등급 + 실제 도보/택시/버스 비교기에 쓴다) ──
+  useEffect(() => {
+    let cancelled = false;
+    loadTransitGraph()
+      .then(({ graph }) => { if (!cancelled) setTransitGraph(graph); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // 코스 선택 시 해당 코스 중심으로 지도 이동
   useEffect(() => {
@@ -175,7 +186,63 @@ function MapView() {
     [activeCourse, customCourse, tourSpots],
   );
 
-  const polylineCoords = courseSteps.map((s) => [s.spot.lat, s.spot.lng]);
+  // ── 뚜벅이 접근성 등급 (plan.md Phase 6 "공짜 부산물") ──
+  // 노선망 그래프에서 실제로 계산한다. 그래프가 아직 안 실렸으면 등급을 매기지 않는다
+  // (로딩 중이라고 임의의 중간값을 보여주면 그 자체가 거짓 정보가 된다).
+  const spotAccessibility = useMemo(() => {
+    if (!transitGraph) return new Map();
+    const map = new Map();
+    courseSteps.forEach(({ spot }) => {
+      if (!spot || map.has(spot.id)) return;
+      map.set(spot.id, computeAccessibility(transitGraph, spot));
+    });
+    return map;
+  }, [transitGraph, courseSteps]);
+
+  // ── 구간별 실제 도보/택시/버스 비교 (TODO(mock) 대체) ──
+  // 이전 정류장이 아니라 "코스의 이전 스팟"을 기준으로, 실제 라우팅 코어로 계산한다.
+  useEffect(() => {
+    if (!transitGraph || courseSteps.length < 2) {
+      setLegComparisons(new Map());
+      return;
+    }
+    const weights = buildWeights();
+    const departAtSeconds = (() => {
+      const now = new Date();
+      return now.getHours() * 3600 + now.getMinutes() * 60;
+    })();
+
+    const next = new Map();
+    for (let i = 1; i < courseSteps.length; i += 1) {
+      const from = courseSteps[i - 1].spot;
+      const to = courseSteps[i].spot;
+      if (!from || !to) continue;
+      const { plans } = planCandidates({
+        origin: from,
+        destination: to,
+        departAtSeconds,
+        graph: transitGraph,
+        weights,
+        walkSpeed: WALK_PROFILES.normal,
+      });
+      const taxiPlan = plans.find((plan) => plan.kind === 'taxi');
+      const transitPlan = plans
+        .filter((plan) => plan.kind === 'transit' || plan.kind === 'transit+taxi')
+        .sort((a, b) => a.totalSeconds - b.totalSeconds)[0];
+      if (taxiPlan && transitPlan) {
+        next.set(to.id, { taxiPlan, transitPlan });
+      }
+    }
+    setLegComparisons(next);
+  }, [transitGraph, courseSteps]);
+
+  // KakaoMap의 polylineCoordinates 이펙트는 이 배열을 참조 비교로 deps 판정한다.
+  // 매 렌더 새 배열을 넘기면 이펙트가 계속 재실행되고, 렌더가 idle 이벤트를 다시 부르면서
+  // 무한 렌더 루프가 될 수 있다 — 반드시 courseSteps가 바뀔 때만 새로 만든다.
+  const polylineCoords = useMemo(
+    () => courseSteps.map((s) => [s.spot.lat, s.spot.lng]),
+    [courseSteps],
+  );
   const polylineOptions = {
     color: '#0055d4',
     weight: 3.5,
@@ -544,6 +611,16 @@ function MapView() {
                   </button>
                 </div>
               )}
+              {!isCourseMode && !isSearchExpanded && (
+                <button
+                  type="button"
+                  className="map-route-btn"
+                  onClick={() => navigate('/route')}
+                >
+                  <Navigation size={15} />
+                  길찾기
+                </button>
+              )}
               {/* 모바일: 아이콘만 표시 → 탭하면 입력창 확장 */}
               <button
                 type="button"
@@ -676,7 +753,7 @@ function MapView() {
           )}
           <KakaoMap
             markers={mapMarkers}
-            polylineCoordinates={isTimelineMode ? polylineCoords : []}
+            polylineCoordinates={polylineCoords}
             flyTarget={flyTarget}
             onMarkerClick={handleMapMarkerClick}
           />
@@ -795,12 +872,12 @@ function MapView() {
                               </span>
                             ))}
                           </div>
-                          <div className="poi-access-rating">
+                          <div className="poi-access-rating" title={spotAccessibility.get(stepInfo.spot.id)?.label ?? '접근성 계산 중'}>
                             {[...Array(3)].map((_, i) => (
-                              <Footprints 
-                                key={i} 
-                                size={12} 
-                                className={i < (stepInfo.spot.accessibilityRating || 2) ? 'active' : 'inactive'} 
+                              <Footprints
+                                key={i}
+                                size={12}
+                                className={i < (spotAccessibility.get(stepInfo.spot.id)?.rating ?? -1) ? 'active' : 'inactive'}
                               />
                             ))}
                           </div>
@@ -835,30 +912,45 @@ function MapView() {
                         </p>
                         <p className="transit-cost">{stepInfo.transit.cost}</p>
                         
-                        {/* TODO(mock): 아래 택시/버스 비교는 전부 하드코딩된 가짜 숫자다.
-                            어떤 구간에서도 15분/8,000원 vs 30분/1,500원을 그대로 표시한다.
-                            Phase 6에서 src/lib/routing의 실제 비교 결과로 교체할 것. */}
-                        {stepInfo.transit.type === 'bus' && (
-                          <div className="transit-comparison">
-                            <div className="comparison-row">
-                              <span className="comp-label taxi">택시</span>
-                              <div className="comp-bar-container">
-                                <div className="comp-bar taxi" style={{ width: '40%' }}>15분</div>
+                        {/* src/lib/routing 실제 계산 결과. 그래프가 아직 없거나(데모 그래프로 대체됨)
+                            해당 구간에 택시·대중교통 후보가 둘 다 안 나오면 비교 자체를 보여주지 않는다 —
+                            가짜 숫자를 채우느니 안 보여주는 편이 낫다. */}
+                        {stepInfo.transit.type === 'bus' && legComparisons.has(stepInfo.spot.id) && (() => {
+                          const { taxiPlan, transitPlan } = legComparisons.get(stepInfo.spot.id);
+                          const maxSeconds = Math.max(taxiPlan.totalSeconds, transitPlan.totalSeconds, 1);
+                          const taxiPct = Math.max(10, Math.round((taxiPlan.totalSeconds / maxSeconds) * 100));
+                          const transitPct = Math.max(10, Math.round((transitPlan.totalSeconds / maxSeconds) * 100));
+                          const savedMinutes = Math.round((transitPlan.totalSeconds - taxiPlan.totalSeconds) / 60);
+                          const extraKrw = taxiPlan.fareKrw - transitPlan.fareKrw;
+                          return (
+                            <div className="transit-comparison">
+                              <div className="comparison-row">
+                                <span className="comp-label taxi">택시</span>
+                                <div className="comp-bar-container">
+                                  <div className="comp-bar taxi" style={{ width: `${taxiPct}%` }}>{formatDuration(taxiPlan.totalSeconds)}</div>
+                                </div>
+                                <span className="comp-cost">{formatKrw(taxiPlan.fareKrw)}</span>
                               </div>
-                              <span className="comp-cost">8,000원</span>
-                            </div>
-                            <div className="comparison-row">
-                              <span className="comp-label bus">버스</span>
-                              <div className="comp-bar-container">
-                                <div className="comp-bar bus" style={{ width: '70%' }}>30분</div>
+                              <div className="comparison-row">
+                                <span className="comp-label bus">버스</span>
+                                <div className="comp-bar-container">
+                                  <div className="comp-bar bus" style={{ width: `${transitPct}%` }}>{formatDuration(transitPlan.totalSeconds)}</div>
+                                </div>
+                                <span className="comp-cost save">{formatKrw(transitPlan.fareKrw)}</span>
                               </div>
-                              <span className="comp-cost save">1,500원</span>
+                              {savedMinutes > 0 && extraKrw > 0 && (
+                                <div className="comparison-result">
+                                  🎉 {savedMinutes}분 더 걷고 <strong>{extraKrw.toLocaleString('ko-KR')}원 절약!</strong>
+                                </div>
+                              )}
+                              {savedMinutes < 0 && (
+                                <div className="comparison-result">
+                                  💡 택시가 {Math.abs(savedMinutes)}분 더 빨라요 (+{extraKrw < 0 ? Math.abs(extraKrw).toLocaleString('ko-KR') : 0}원)
+                                </div>
+                              )}
                             </div>
-                            <div className="comparison-result">
-                              🎉 15분 더 걷고 <strong>6,500원 절약!</strong>
-                            </div>
-                          </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     </div>
                   )}
