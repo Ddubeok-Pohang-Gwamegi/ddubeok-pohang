@@ -649,11 +649,25 @@
   font-weight: 600;
 }
 
+/* ── 길찾기 진입점 (의도가 가장 강한 곳) ── */
+.poi-route-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  margin-top: 28px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border-radius: var(--radius-lg);
+}
+
 /* ── 하단 버튼 2개 ── */
 .poi-action-buttons {
   display: flex;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 12px;
 }
 
 .back-to-map-btn {

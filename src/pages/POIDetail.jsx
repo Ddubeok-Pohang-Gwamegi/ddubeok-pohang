@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Clock, Footprints, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Footprints, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone, Navigation } from 'lucide-react';
 import { getSpotById } from '../data/spots';
 import { loadTourSpotDetail, loadTourSpots } from '../services/tourSpots';
 import {
@@ -494,6 +494,16 @@ function POIDetail() {
             </div>
           </div>
         )}
+
+        {/* 길찾기 진입점 — 의도가 가장 강한 곳이라 최상단에 둔다 */}
+        <button
+          type="button"
+          className="btn btn-primary poi-route-btn"
+          onClick={() => navigate(`/route?to=${encodeURIComponent(safeSpot.id)}&toName=${encodeURIComponent(safeSpot.name)}`)}
+        >
+          <Navigation size={18} />
+          여기로 길찾기
+        </button>
 
         {/* 하단 버튼 2개 */}
         <div className="poi-action-buttons">
