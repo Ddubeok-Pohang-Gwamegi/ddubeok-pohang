@@ -27,6 +27,7 @@ import { hydrateGraph } from '../src/lib/routing/graph.js';
 import { dedupePlans, planCandidates } from '../src/lib/routing/search.js';
 import { LABELS, rankAndLabel, taxiAdvantage } from '../src/lib/routing/labels.js';
 import { paretoFront } from '../src/lib/routing/pareto.js';
+import { computeAccessibility } from '../src/lib/routing/accessibility.js';
 import { splitPatterns } from './lib/split-patterns.mjs';
 
 let passed = 0;
@@ -921,6 +922,55 @@ test('실시간 조회가 필요한 정류장 수가 예산 안에 있다', () =
     at: NOON,
   });
   assert.ok(realtimeStopIds.length <= 8, `실시간 호출이 ${realtimeStopIds.length}개 필요하다 — 너무 많다`);
+});
+
+// ---------------------------------------------------------------------------
+
+section('accessibility.js — 뚜벅이 접근성 등급 (plan.md Phase 6 표)');
+
+function buildSingleStopGraph(stopLat, stopLng, intervalMinutes) {
+  return hydrateGraph({
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    cityCode: '37010',
+    stats: {},
+    stops: [['S0', '정류장0', '1', stopLat, stopLng]],
+    routes: [{
+      routeId: 'R1',
+      routeNumber: '1',
+      routeType: '일반버스',
+      firstBusTime: '0530',
+      lastBusTime: '2230',
+      intervalMinutes,
+      patterns: [{ direction: 0, stopIdx: [0], cumMeters: [0], confidence: 'high', routable: true }],
+    }],
+    stopRoutes: { 0: [[0, 0, 0]] },
+    spotStops: {},
+  });
+}
+
+const tightStopGraph = buildSingleStopGraph(36.0, 129.3, 15); // 배차 15분 — "추천" 조건 충족
+const looseStopGraph = buildSingleStopGraph(36.1, 129.3, 45); // 배차 45분 — "추천" 조건 미충족
+
+test('정류장 100m · 배차 15분 → 뚜벅이 추천(3)', () => {
+  const result = computeAccessibility(tightStopGraph, { lat: 36.0 + 0.0009, lng: 129.3 });
+  assert.equal(result.rating, 3);
+});
+
+test('1200m 내 정류장 없음 → 비추천(0)', () => {
+  const result = computeAccessibility(tightStopGraph, { lat: 36.0 + 0.0135, lng: 129.3 });
+  assert.equal(result.rating, 0);
+  assert.equal(result.nearestStopMeters, null);
+});
+
+test('정류장 100m · 배차 45분 → 거리로 조건부 추천(2)', () => {
+  const result = computeAccessibility(looseStopGraph, { lat: 36.1 + 0.0009, lng: 129.3 });
+  assert.equal(result.rating, 2);
+});
+
+test('직선 700m(도보 환산 ~950m) · 배차 45분 → 택시 필요(1)', () => {
+  // walkMeters는 DETOUR_FACTOR(1.35)를 곱하므로, 직선 700m가 도보 환산으로 600~1200m 구간에 들어간다.
+  const result = computeAccessibility(looseStopGraph, { lat: 36.1 + 0.0063, lng: 129.3 });
+  assert.equal(result.rating, 1);
 });
 
 // ---------------------------------------------------------------------------

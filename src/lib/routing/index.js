@@ -77,3 +77,5 @@ export {
 export { paretoFront } from './pareto.js';
 
 export { LABELS, rankAndLabel, taxiAdvantage } from './labels.js';
+
+export { ACCESSIBILITY_LABELS, computeAccessibility } from './accessibility.js';
