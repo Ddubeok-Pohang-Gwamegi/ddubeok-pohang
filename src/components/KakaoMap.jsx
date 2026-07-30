@@ -4,6 +4,9 @@ import { loadKakaoMaps } from '../lib/kakaoMaps';
 const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
 const CLUSTER_DISTANCE_PX = 64;
 const CLUSTER_MIN_SIZE = 2;
+// 호출부가 markers/paths를 안 넘기는 경우의 기본값. 매 렌더 새 배열 리터럴이면
+// 이걸 참조하는 useMemo/useEffect가 매번 재실행된다 — 반드시 모듈 스코프 상수로 둔다.
+const EMPTY_ARRAY = [];
 
 function zoomToLevel(zoom = 13) {
   return Math.max(1, Math.min(14, 18 - zoom));
@@ -72,8 +75,10 @@ function canCluster(entry, expandedClusterIds) {
 }
 
 function KakaoMap({
-  markers = [],
-  polylineCoordinates = [],
+  markers = EMPTY_ARRAY,
+  polylineCoordinates = EMPTY_ARRAY,
+  paths = EMPTY_ARRAY,
+  fitBounds = null,
   flyTarget = null,
   onMarkerClick = () => {},
 }) {
@@ -81,7 +86,7 @@ function KakaoMap({
   const mapRef = useRef(null);
   const kakaoRef = useRef(null);
   const overlaysRef = useRef([]);
-  const polylineRef = useRef(null);
+  const polylinesRef = useRef([]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [mapRevision, setMapRevision] = useState(0);
@@ -121,8 +126,8 @@ function KakaoMap({
         overlay.setMap(null);
       });
       overlaysRef.current = [];
-      polylineRef.current?.setMap(null);
-      polylineRef.current = null;
+      polylinesRef.current.forEach((line) => line.setMap(null));
+      polylinesRef.current = [];
       mapRef.current = null;
     };
   }, []);
@@ -285,24 +290,40 @@ function KakaoMap({
     };
   }, [getMarkerGroups, mapRevision, onMarkerClick, status, zoomIntoCluster]);
 
-  useEffect(() => {
-    if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return;
-    polylineRef.current?.setMap(null);
-    polylineRef.current = null;
-
-    if (polylineCoordinates.length < 2) return;
-    const kakao = kakaoRef.current;
-    polylineRef.current = new kakao.maps.Polyline({
-      path: polylineCoordinates.map(
-        ([lat, lng]) => new kakao.maps.LatLng(lat, lng),
-      ),
+  // `paths`가 비어 있으면 기존 `polylineCoordinates`를 지금과 똑같은 스타일로 그린다.
+  // → MapView.jsx는 이 prop을 그대로 계속 쓰고, 새 화면(RoutePlanner)만 `paths`를 쓴다.
+  const resolvedPaths = useMemo(() => {
+    if (paths.length > 0) return paths;
+    if (polylineCoordinates.length < 2) return [];
+    return [{
+      id: 'legacy',
+      coordinates: polylineCoordinates,
       strokeWeight: 4,
       strokeColor: '#0055d4',
       strokeOpacity: 0.75,
       strokeStyle: 'shortdash',
-    });
-    polylineRef.current.setMap(mapRef.current);
-  }, [polylineCoordinates, status]);
+    }];
+  }, [paths, polylineCoordinates]);
+
+  useEffect(() => {
+    if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return;
+    const kakao = kakaoRef.current;
+
+    polylinesRef.current.forEach((line) => line.setMap(null));
+    polylinesRef.current = resolvedPaths
+      .filter((path) => (path.coordinates ?? []).length >= 2)
+      .map((path) => {
+        const line = new kakao.maps.Polyline({
+          path: path.coordinates.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng)),
+          strokeWeight: path.strokeWeight ?? 4,
+          strokeColor: path.strokeColor ?? '#0055d4',
+          strokeOpacity: path.strokeOpacity ?? 0.75,
+          strokeStyle: path.strokeStyle ?? 'shortdash',
+        });
+        line.setMap(mapRef.current);
+        return line;
+      });
+  }, [resolvedPaths, status]);
 
   useEffect(() => {
     if (status !== 'ready' || !flyTarget || !mapRef.current || !kakaoRef.current) return;
@@ -316,6 +337,15 @@ function KakaoMap({
       { animate: true },
     );
   }, [flyTarget, status]);
+
+  // 경로 전체를 화면에 담는다. flyTarget은 중심점만 옮기므로 이걸로는 안 된다.
+  useEffect(() => {
+    if (status !== 'ready' || !fitBounds || fitBounds.length === 0 || !mapRef.current || !kakaoRef.current) return;
+    const kakao = kakaoRef.current;
+    const bounds = new kakao.maps.LatLngBounds();
+    fitBounds.forEach(([lat, lng]) => bounds.extend(new kakao.maps.LatLng(lat, lng)));
+    mapRef.current.setBounds(bounds, 48, 48, 48, 48);
+  }, [fitBounds, status]);
 
   return (
     <>

@@ -1,0 +1,57 @@
+.route-detail-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--background-color);
+  padding-bottom: 24px;
+}
+
+.route-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px 12px;
+}
+.route-detail-header h1 { font-size: 17px; font-weight: 800; color: var(--text-dark); margin: 0; }
+.route-detail-sub { font-size: 12.5px; color: var(--text-light); margin: 2px 0 0; }
+
+.route-detail-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 20px 10px;
+}
+
+.route-detail-map {
+  margin: 0 16px 12px;
+  height: 260px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+}
+.route-detail-map .kakao-map-container { width: 100%; height: 100%; }
+
+.route-detail-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 16px 10px;
+  padding: 14px 16px;
+  background: var(--white);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  font-size: 13.5px;
+  color: var(--text-light);
+}
+.route-detail-duration { font-size: 19px; font-weight: 800; color: var(--text-dark); }
+
+.route-detail-note { margin: 0 16px 10px; }
+
+.route-detail-legs {
+  margin: 0 16px;
+  padding: 4px 16px;
+  background: var(--white);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
