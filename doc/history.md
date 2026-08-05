@@ -5,6 +5,253 @@
 
 ---
 
+## 최신 인수인계 — 2026-08-05 `main` 역병합·API 실검증·포항 실노선망 생성
+
+> 작성 2026-08-05 · 작업자 Codex (GPT-5) · 다른 팀원의 AI가 이 섹션만 읽고 바로 이어갈 수 있도록 당시 명령, 판단 근거, 남은 문제를 함께 기록한다.
+
+### 15.0 현재 상태 요약
+
+- 작업 브랜치는 `yuykim-algorithm`이며, 원격 `main`의 최신 3개 커밋을 이 브랜치로 병합했다. **이 브랜치를 `main`으로 합치지는 않았다.**
+- `.env`의 관광공사·TAGO·카카오 키를 실제 외부 호출로 검사했다. 관광공사, TAGO, 카카오 지도 JavaScript SDK는 정상이다. 카카오 REST는 인증 성공(HTTP 200)이나 장소검색 결과가 0건이라 별도 확인이 필요하다.
+- `public/data/pohang-transit-graph.json`을 실제 TAGO 데이터로 생성했다. 이제 `src/services/transitGraph.js`는 데모 그래프가 아니라 이 실그래프를 자동으로 읽는다.
+- 그래프 생성 결과는 **정류장 2,006개 · 노선 196개 · 패턴 329개**, 방향 신뢰도는 전부 `high`, 보고서의 `complete=true`, `failures=[]`다.
+- `npm run validate:transit-graph` 통과, `npm run check:routing` 76/76 통과, `npm run build` 통과 상태다.
+
+작업 종료 시 Git 상태:
+
+```text
+branch: yuykim-algorithm
+HEAD: d195166 feat: add Pohang transit graph
+origin/yuykim-algorithm: d195166
+origin/main: b7d3960
+working tree: clean (history.md를 추가하기 직전 기준)
+```
+
+관련 커밋:
+
+```text
+ed8f24f Merge remote-tracking branch 'origin/main' into yuykim-algorithm
+d195166 feat: add Pohang transit graph
+```
+
+### 15.1 `main`을 현재 브랜치로 병합한 내용
+
+처음 로컬 `main`만 봤을 때는 현재 브랜치의 조상이어서 병합할 것이 없어 보였다. 그러나 `git fetch origin --prune` 후 원격 `main`에 새 커밋 3개(`e3ed38a`, `5e7ade6`, `b7d3960`)가 확인되어 `git merge origin/main`을 실행했다.
+
+충돌 파일은 4개였고 다음 원칙으로 해결했다.
+
+| 파일 | 병합 결정 |
+|---|---|
+| `package.json` | 현재 브랜치의 라우팅/그래프 스크립트와 `main`의 `deploy:vercel` 스크립트를 모두 유지 |
+| `src/components/KakaoMap.jsx` | `main`의 `forwardRef` + `flyTo()`/`flyToCenter()`를 유지하면서 현재 브랜치의 `paths`, `fitBounds`, 다중 폴리라인, 모듈 스코프 `EMPTY_ARRAY`도 유지 |
+| `src/pages/Home.jsx` | 현재 브랜치의 길찾기 CTA(`Navigation`)와 `main`의 최신 홈 데이터/UI 변경을 모두 유지 |
+| `src/pages/MapView.jsx` | `main`의 ref 기반 지도 이동을 사용하고, 코스/사용자 코스가 있을 때만 폴리라인을 넘기도록 `isTimelineMode ? polylineCoords : []` 적용 |
+
+병합 직후 빌드, 라우팅 테스트, 린트를 실행했다. 빌드와 테스트는 통과했고 린트는 오류 없이 기존 미사용 코드/Fast Refresh 관련 경고만 남았다.
+
+> 다음 작업자는 `KakaoMap`을 다시 한쪽 버전으로 덮어쓰면 안 된다. 현재 파일은 `main`의 명령형 ref API와 길찾기 상세 화면의 다중 경로선 API를 합친 버전이다. 둘 중 하나라도 빠지면 `/map` 또는 `/route/plan/:index`가 깨진다.
+
+### 15.2 `.env` 및 실제 API 검증 결과
+
+`.env`는 `.gitignore`에 의해 추적되지 않는다. 키 문자열은 출력하지 않고 서버 모듈을 직접 호출해 검증했다.
+
+| API | 결과 | 확인 내용 |
+|---|---|---|
+| 한국관광공사 `KTO_TOUR_API_KEY` | 정상 | `getTourSpots()`가 `source: live`, 183건 반환 |
+| TAGO | 정상 | 포항역 좌표 주변 정류장 11건, 첫 `cityCode=37010` 반환. 별도 `TAGO_API_KEY`가 없으면 코드가 KTO 키를 대체 사용 |
+| 카카오 지도 JS `VITE_KAKAO_MAP_APP_KEY` | 정상 | localhost Referer로 SDK 요청 HTTP 200, 스크립트 본문 수신 |
+| 카카오 로컬 REST `KAKAO_REST_API_KEY` | 부분 정상 | 인증/HTTP 200은 성공하지만 `포항역` 검색이 `totalCount=0`, `places=[]` |
+
+카카오 REST는 처음에 테스트 옵션을 `x/y`로 잘못 넘겼으나, 이후 서버 함수가 요구하는 `lat/lng`로 다시 호출해도 0건이었다. 따라서 단순 테스트 코드 문제로 결론내리지 말고 아래를 확인해야 한다.
+
+1. 카카오 개발자 콘솔에서 해당 앱의 로컬 API 사용 가능 상태
+2. `.env`의 REST 키와 JavaScript 키가 같은 올바른 앱에서 발급된 것인지
+3. 실제 개발 서버의 `/api/place-search?query=포항역&lat=36.0179&lng=129.3435&radius=5000` 응답
+4. 카카오 측 검색 정책/앱 권한 문제인지, 서버 요청 파라미터 문제인지 원문 응답의 `meta`까지 임시 로깅해 확인
+
+> Vite는 `.env`를 `vite.config.js`에서 `process.env`로 주입하지만, `npm run build:transit-graph`처럼 Vite를 통하지 않는 Node 스크립트는 `.env`를 자동으로 읽지 않는다. 그래프를 다시 만들 때는 현재 셸에 `TAGO_API_KEY` 또는 `KTO_TOUR_API_KEY`를 먼저 설정하거나 스크립트에 안전한 env 로더를 추가해야 한다. 키를 코드/문서/커밋에 넣지 말 것.
+
+### 15.3 실제 포항 버스 그래프 생성
+
+실행 명령:
+
+```powershell
+# 현재 PowerShell 프로세스에 키가 들어간 상태에서
+npm run build:transit-graph
+npm run validate:transit-graph
+```
+
+첫 완주 결과:
+
+```text
+관광지 시드: 344건
+중복 제거 후 조회 시드: 311개
+주변 정류장 1단계: 797개
+고정점 확장 후 정류장: 2,006개
+노선: 196개
+운행 패턴: 329개
+방향 신뢰도: high 329 / medium 0 / low 0
+첫 완주 API 호출: 1,395회
+첫 완주 캐시 적중: 562회
+```
+
+첫 완주에서는 상류 API의 일시 오류 6건 때문에 보고서가 `complete=false`였다. 같은 명령을 다시 실행하자 캐시 1,907건을 재사용하고 누락 요청 1건만 실제 호출해 `complete=true`, `failures=[]`가 됐다. **상류 오류가 있으면 파일을 버리거나 `--refresh`로 전부 다시 받지 말고 먼저 동일 명령을 재실행할 것.**
+
+최종 산출물:
+
+```text
+public/data/pohang-transit-graph.json
+scripts/out/transit-graph-report.json   # gitignore 대상, 로컬 보고서
+scripts/.cache/transit/                 # gitignore 대상, 재수집 캐시
+```
+
+최종 보고서 주요 값:
+
+```text
+complete: true
+quotaExhausted: false
+failures: 0
+배차 정보: 195/196개 노선
+인근 정류장 연결 관광지: 334/344곳
+```
+
+배차 정보가 없는 유일한 노선은 `PHB350000563` (`임시노선`)이다. 1.2km 이내 정류장이 없어 도보·택시만 안내되는 관광지 10곳은 다음과 같다.
+
+- 포항신항
+- 오션힐스포항CC
+- 울릉크루즈여객터미널
+- 포항CC
+- 영일만항국제여객터미널
+- 보경사12폭포
+- 포항영일만항여객쉼터
+- 하옥계곡
+- 내연산 보경사 시립공원
+- 에코팡팡랜드 오토캠핑장
+
+이 10곳은 오류로 숨기지 말고 UI에서 “인근 버스 정보가 없어 도보·택시로 안내합니다”처럼 명시하는 편이 프로젝트의 정직함 원칙과 맞다.
+
+### 15.4 그래프 검증기에서 바꾼 판단
+
+최초 검증은 실패 27건을 냈다.
+
+- 기존 `POHANG_BBOX` 밖 정류장 23개
+- 연속 정류장 간 5km 이상인 패턴 4개
+
+원데이터를 확인한 결과 경계 밖 정류장은 포항 노선이 경주·영천 인접 지역까지 운행하며 포함한 실제 정류장이었다. 장거리 패턴 4개도 TAGO의 `direction` 값이 전 정류장에 명시된 `confidence: high` 패턴으로, 상·하행 미분리가 아니라 외곽·급행 구간이었다.
+
+그래서 `scripts/validate-transit-graph.mjs`를 다음처럼 보완했다.
+
+- 포항 핵심권 밖이지만 지역 서비스권 안인 정류장: 실패가 아니라 경고
+- 지역 서비스권마저 벗어난 좌표: 계속 실패
+- 5km 이상 장거리 구간이며 `confidence: high`: 외곽·급행 경고
+- 5km 이상이며 방향 신뢰도가 `medium/low`: 상·하행 미분리 의심으로 계속 실패
+
+최종 검증은 **통과하면서 경고 137건**을 남긴다.
+
+- 인접 지역 정류장 23건
+- 방향이 명확한 장거리 구간 4건
+- 기점 이탈 단조성 80% 미만인 왕복/굴곡 노선 경고 110건
+
+경고를 없애기 위해 데이터를 임의 삭제하거나 임계값을 무작정 넓히지 말 것. 특히 장거리 4개는 다음 실제 구간이었다.
+
+```text
+PHB350000454 기계       현내리 → 두마, 약 5.36km
+PHB350000456 기계       현내리 → 두마, 약 5.36km
+PHB350000553 흥해       대련3리마을회관 → 성곡1리, 약 5.50km
+PHB350000617 기계(희망) 기계환승센터 → 기북합동정류소, 약 7.69km
+```
+
+### 15.5 실행 검증 결과
+
+```text
+npm run validate:transit-graph  통과
+npm run check:routing           76 통과 / 0 실패
+npm run build                   통과
+```
+
+`npm run try:route`의 실그래프 대표 결과(10:00, 포항역 → 죽도시장):
+
+```text
+추천 버스: 45분, 1,500원, 도보 602m
+  시청 정류장까지 도보 → 216(기본) → 홈플러스(오거리) → 목적지 도보
+택시: 6분, 5,700원
+  4,200원을 더 내고 39분 절약
+후보 55개 → Pareto 3개 → 카드 2개
+```
+
+이 실행에서 탐색 평가 50,000회를 모두 사용했다는 경고가 나왔다. 결과는 약 66ms에 생성되어 당장 성능 문제는 아니지만, 실제 모바일에서 여러 구간을 연속 계산할 때는 프로파일링할 것. **§4에 기록된 우회 노선 전수 스캔을 성급하게 잘라 해결하면 안 된다.**
+
+검증기의 `REFERENCE_TRIPS` 6건은 아직 전부 비어 있다. 현재 검증 통과는 구조적 무결성 통과이지 실제 지도 대비 시간 정확도 통과가 아니다. 다음 6개는 카카오맵/네이버지도 결과로 노선번호와 시간을 채워야 한다.
+
+1. 포항역 → 죽도시장
+2. 포항역 → 호미곶
+3. 시외버스터미널 → 영일대해수욕장
+4. 구룡포 → 포항역
+5. 포항역 → 내연산
+6. 죽도시장 → 포스코
+
+### 15.6 Windows 빌드 환경 주의
+
+§9의 `D:\PARA` Node 삭제 문제는 여전히 재현된다. 기존 `dist`가 있을 때 Vite가 이를 비우려 하면서 Node가 `-1073740791`로 종료됐다. 소스/번들 오류가 아니었다.
+
+이번에는 기존 `dist`를 PowerShell로 시스템 임시 폴더에 이동한 뒤 다시 빌드했고 정상 통과했다.
+
+```text
+임시 백업 당시 위치:
+C:\Users\yuyou\AppData\Local\Temp\ddubeok-build-backups\dist-e240034d57494770b996796954418a31
+
+최종 번들:
+JS 803.84KB (gzip 203.57KB)
+CSS 128.22KB (gzip 26.04KB)
+```
+
+500KB 초과 청크 경고는 남아 있다. 코드 분할은 제출 전 품질 개선 항목이지만 기능 블로커는 아니다. 새 AI가 빌드 실패를 코드 회귀로 오판하지 않도록 기존 `dist` 유무와 종료 코드를 먼저 볼 것.
+
+### 15.7 다음 작업 우선순위
+
+#### P0 — 실제 서비스 동작 확인
+
+1. `npm run dev` 후 `/route`와 `/map`이 `isDemo=false`로 실그래프를 쓰는지 브라우저에서 확인
+2. `/api/place-search`의 카카오 REST 0건 문제 해결
+3. 실제 휴대폰 HTTPS 환경에서 카카오 지도, 위치 권한, 길찾기 전체 흐름 확인
+4. 위 `REFERENCE_TRIPS` 6건을 실지도와 대조
+5. `src/lib/routing/config.js`의 `// VERIFY` 값(버스요금·환승·택시요율·속도) 실측
+
+#### P1 — 사용자 설정 통합
+
+- `Conditions.jsx`의 답변을 이동 전에 저장하고 한국어 라벨을 enum으로 변환
+- `TravelStyle.jsx` 저장 버튼 no-op 해소
+- 두 화면의 설정을 `PreferencesProvider`와 연결해 `/courses`와 `/route`가 같은 선호도를 사용하도록 정리
+
+#### P2 — 실시간 버스
+
+- `src/lib/routing/realtimeClient.js` 작성
+- 필요한 정류장만 검색당 8회 이하로 조회
+- 기존 `refineWithRealtime` 호출부 연결
+- RouteDetail에 30초 갱신과 “N초 전 기준” 표시
+- 실패 시 현재 배차간격 기반 결과로 조용히 폴백
+
+#### P3 — 제출 품질
+
+- 한국관광공사 OpenAPI, TAGO, 카카오 출처와 갱신 시각 표시
+- 직선 노선 형상·배차간격 추정·택시 고정속도·저상버스 미제공 한계 고지
+- iOS Safari/Android Chrome 스모크 테스트
+- JS 코드 분할과 기존 린트 경고 정리
+
+### 15.8 다음 AI가 시작할 때 실행할 명령
+
+```powershell
+git status --short --branch
+git log --oneline --decorate -5
+npm run validate:transit-graph
+npm run check:routing
+npm run try:route
+```
+
+브라우저 테스트 전에는 `.env`의 값을 출력하지 말고 변수 이름 존재 여부만 확인한다. 그래프를 다시 생성해야 하는 명확한 이유가 없다면 `--refresh`를 쓰지 말 것. 현재 캐시와 완전한 그래프가 있으므로, 다음 작업은 재크롤링보다 **카카오 검색 문제·실지도 대조·설정 통합·실시간 배선**이 우선이다.
+
+---
+
 ## 0. 세 줄 요약
 
 - **한 일**: 포항형 길찾기 엔진의 **순수 로직 계층**을 전부 만들고 테스트 72개로 검증했다. 화면(UI)은 아직 없다.
@@ -470,5 +717,15 @@ Playwright로 `/map`에서 코스를 선택했더니 콘솔에 "Maximum update d
 - **Phase 4(실시간)**: `src/lib/routing/realtimeClient.js`를 새로 만들고 `RouteDetail.jsx`에서 호출해 `search.js`의 `refineWithRealtime`에 넘기면 된다. 그 다음에야 "새로고침" 버튼을 정당하게 추가할 수 있다(§14.3 참고).
 - **Conditions/TravelStyle과 `/route`의 선호도가 아직 분리돼 있다.** `/route`는 이번에 만든 `PreferencesProvider`를 쓰고, 코스 마법사(`Conditions.jsx`)는 여전히 답변을 저장하지 않는 상태(원본 §6 Phase 6 항목, 아직 미착수)다. 나중에 둘을 하나의 선호도로 합칠지, 용도가 다르니 분리 유지할지는 기획 판단이 필요하다.
 - 전체 남은 작업 목록은 `TODO.md`에 최신 상태로 정리해 뒀다 — 특히 상단 "⛔ 지금 API 키가 없어서 보류된 것" 섹션에 이번에 조사한 API 후보 4종(무장애여행/오디오가이드/집중률예측/반려동물)의 보류 사유를 정리해 뒀다.
+
+---
+
+## 15. 2026-08-05 추가 작업 — 실노선망 전환 완료
+
+- 원격 `main` 최신 변경을 `yuykim-algorithm`에 병합했으며, 반대 방향의 `main` 반영은 아직 하지 않았다.
+- `.env`의 관광공사·TAGO·카카오 키를 실제 호출로 검증했다. 카카오 REST 장소검색만 HTTP 200에서 0건을 반환해 추가 확인이 필요하다.
+- TAGO 실데이터로 정류장 2,006개·노선 196개·패턴 329개의 `public/data/pohang-transit-graph.json`을 생성했다.
+- 그래프 보고서는 `complete=true`, `failures=[]`이며 그래프 검증, 라우팅 테스트 76개, 프로덕션 빌드가 통과했다.
+- 병합 판단, API별 결과, 그래프 경고 해석, 실행 명령과 다음 우선순위는 문서 맨 위의 **최신 인수인계**에 상세히 기록했다. 다음 AI는 그 섹션부터 읽고 P0 작업을 이어갈 것.
 
 ---
