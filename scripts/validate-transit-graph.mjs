@@ -35,7 +35,10 @@ export const REFERENCE_TRIPS = [
   { from: '죽도시장', to: '포스코', expectedRouteNumbers: [], expectedMinutes: null },
 ];
 
-const POHANG_BBOX = { minLat: 35.85, maxLat: 36.45, minLng: 129.05, maxLng: 129.7 };
+// 포항 시내 노선 중 일부는 경주·영천 경계 지역까지 운행한다. 핵심권을 벗어난
+// 정류장은 검토할 수 있게 경고하되, 실제 서비스권마저 벗어난 좌표만 실패시킨다.
+const POHANG_CORE_BBOX = { minLat: 35.85, maxLat: 36.45, minLng: 129.05, maxLng: 129.7 };
+const REGIONAL_SERVICE_BBOX = { minLat: 35.75, maxLat: 36.5, minLng: 128.95, maxLng: 129.75 };
 
 // 연속 정류장 사이 거리가 이보다 크면 상·하행 미분리를 의심한다.
 const MAX_CONSECUTIVE_GAP_METERS = 5000;
@@ -86,11 +89,21 @@ stops.forEach((tuple, index) => {
     fail(`stops[${index}] ${stopId}: 좌표가 유효하지 않습니다.`);
     return;
   }
-  if (
-    lat < POHANG_BBOX.minLat || lat > POHANG_BBOX.maxLat
-    || lng < POHANG_BBOX.minLng || lng > POHANG_BBOX.maxLng
-  ) {
-    fail(`stops[${index}] ${stopId}: 좌표가 포항 범위 밖입니다. (${lat}, ${lng})`);
+  const outsideRegionalService = (
+    lat < REGIONAL_SERVICE_BBOX.minLat || lat > REGIONAL_SERVICE_BBOX.maxLat
+    || lng < REGIONAL_SERVICE_BBOX.minLng || lng > REGIONAL_SERVICE_BBOX.maxLng
+  );
+  if (outsideRegionalService) {
+    fail(`stops[${index}] ${stopId}: 좌표가 지역 서비스 범위 밖입니다. (${lat}, ${lng})`);
+    return;
+  }
+
+  const outsidePohangCore = (
+    lat < POHANG_CORE_BBOX.minLat || lat > POHANG_CORE_BBOX.maxLat
+    || lng < POHANG_CORE_BBOX.minLng || lng > POHANG_CORE_BBOX.maxLng
+  );
+  if (outsidePohangCore) {
+    warn(`stops[${index}] ${stopId}: 포항 핵심권 밖 인접 지역 정류장입니다. (${lat}, ${lng})`);
   }
 });
 
@@ -139,8 +152,12 @@ routes.forEach((route, routeIndex) => {
       maxGap = Math.max(maxGap, gap);
     }
     if (maxGap > MAX_CONSECUTIVE_GAP_METERS) {
-      suspectedUnsplit += 1;
-      fail(`${label}: 연속 정류장 간 ${Math.round(maxGap)}m 점프. 상·하행 미분리 의심.`);
+      if (pattern.confidence === 'high') {
+        warn(`${label}: 연속 정류장 간 ${Math.round(maxGap)}m 장거리 구간. TAGO 방향값은 명확하므로 외곽·급행 구간으로 유지합니다.`);
+      } else {
+        suspectedUnsplit += 1;
+        fail(`${label}: 연속 정류장 간 ${Math.round(maxGap)}m 점프. 상·하행 미분리 의심.`);
+      }
     }
 
     // 검사 2: 첫 정류장으로부터의 거리가 대체로 멀어져야 한다.
