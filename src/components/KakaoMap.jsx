@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { loadKakaoMaps } from '../lib/kakaoMaps';
 
 const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
@@ -70,18 +70,21 @@ function createClusterElement({ count, title, onClick }) {
   return { marker: cluster, cleanup: () => cluster.removeEventListener('click', onClick) };
 }
 
-function canCluster(entry, expandedClusterIds) {
-  return !entry.active && entry.variant !== 'course' && !expandedClusterIds.has(entry.spot.id);
+function canCluster(entry) {
+  return !entry.active && entry.variant !== 'course';
 }
 
-function KakaoMap({
-  markers = EMPTY_ARRAY,
-  polylineCoordinates = EMPTY_ARRAY,
-  paths = EMPTY_ARRAY,
-  fitBounds = null,
-  flyTarget = null,
-  onMarkerClick = () => {},
-}) {
+// ─── forwardRef로 감싸서 ref.flyTo() 노출 ───
+const KakaoMap = forwardRef(function KakaoMap(
+  {
+    markers = EMPTY_ARRAY,
+    polylineCoordinates = EMPTY_ARRAY,
+    paths = EMPTY_ARRAY,
+    fitBounds = null,
+    onMarkerClick = () => {},
+  },
+  ref,
+) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const kakaoRef = useRef(null);
@@ -90,13 +93,34 @@ function KakaoMap({
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [mapRevision, setMapRevision] = useState(0);
-  const [expandedClusterIds, setExpandedClusterIds] = useState(() => new Set());
+  const lastZoomRef = useRef(null);
+
+  // ─── 외부에서 호출 가능한 명령형 API ───
+  useImperativeHandle(ref, () => ({
+    /** 스팟 위치로 즉시 이동 + 줌인 */
+    flyTo(lat, lng, level = zoomToLevel(15)) {
+      if (!mapRef.current || !kakaoRef.current) return;
+      const kakao = kakaoRef.current;
+      const center = new kakao.maps.LatLng(lat, lng);
+      mapRef.current.setCenter(center);
+      mapRef.current.setLevel(level, { animate: true });
+    },
+    /** 코스 중심 좌표 + 줌 레벨로 이동 */
+    flyToCenter(centerArr, zoom = 13) {
+      if (!mapRef.current || !kakaoRef.current) return;
+      const kakao = kakaoRef.current;
+      const center = new kakao.maps.LatLng(centerArr[0], centerArr[1]);
+      mapRef.current.setCenter(center);
+      mapRef.current.setLevel(zoomToLevel(zoom), { animate: true });
+    },
+  }), []);
 
   const validMarkers = useMemo(
     () => markers.filter(({ spot }) => Number.isFinite(spot.lat) && Number.isFinite(spot.lng)),
     [markers],
   );
 
+  // ─── 지도 초기화 ───
   useEffect(() => {
     let cancelled = false;
 
@@ -132,23 +156,30 @@ function KakaoMap({
     };
   }, []);
 
+  // ─── idle 이벤트: 마커 재렌더 + 줌아웃 시 클러스터 복구 ───
   useEffect(() => {
     if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return undefined;
 
     const kakao = kakaoRef.current;
     const map = mapRef.current;
-    const rerenderMarkers = () => setMapRevision((value) => value + 1);
-    kakao.maps.event.addListener(map, 'idle', rerenderMarkers);
+
+    if (lastZoomRef.current === null) {
+      lastZoomRef.current = map.getLevel();
+    }
+
+    const handleIdle = () => {
+      lastZoomRef.current = map.getLevel();
+      setMapRevision((value) => value + 1);
+    };
+
+    kakao.maps.event.addListener(map, 'idle', handleIdle);
 
     return () => {
-      kakao.maps.event.removeListener(map, 'idle', rerenderMarkers);
+      kakao.maps.event.removeListener(map, 'idle', handleIdle);
     };
   }, [status]);
 
-  useEffect(() => {
-    setExpandedClusterIds(new Set());
-  }, [validMarkers]);
-
+  // ─── 클러스터링 계산 ───
   const getMarkerGroups = useCallback(() => {
     if (!mapRef.current || !kakaoRef.current) {
       return validMarkers.map((entry) => ({ type: 'marker', entries: [entry] }));
@@ -160,7 +191,7 @@ function KakaoMap({
     const clusterGroups = [];
 
     validMarkers.forEach((entry) => {
-      if (!canCluster(entry, expandedClusterIds)) {
+      if (!canCluster(entry)) {
         groups.push({ type: 'marker', entries: [entry] });
         return;
       }
@@ -204,33 +235,27 @@ function KakaoMap({
     });
 
     return groups;
-  }, [expandedClusterIds, validMarkers]);
+  }, [validMarkers]);
 
+  // ─── 클러스터 클릭 → 즉시 분해 + 줌인 ───
   const zoomIntoCluster = useCallback((entries, event) => {
     event?.preventDefault();
     event?.stopPropagation();
     if (!mapRef.current || !kakaoRef.current || entries.length === 0) return;
 
     const kakao = kakaoRef.current;
-    
-    // 1. 중심 좌표 계산
+
     const centerLat = entries.reduce((sum, item) => sum + parseFloat(item.spot.lat), 0) / entries.length;
     const centerLng = entries.reduce((sum, item) => sum + parseFloat(item.spot.lng), 0) / entries.length;
     const centerLatLng = new kakao.maps.LatLng(centerLat, centerLng);
     const currentLevel = mapRef.current.getLevel();
-    
-    // 2. 중심점으로 부드럽게 이동 (panTo)
-    mapRef.current.panTo(centerLatLng);
-    
-    // 3. 이동이 끝날 즈음(300ms) 클러스터를 풀고 확대 (setLevel) 시작
-    setTimeout(() => {
-      if (mapRef.current) {
-        mapRef.current.setLevel(Math.max(1, currentLevel - 2), { animate: true });
-        setExpandedClusterIds(new Set(entries.map((entry) => entry.spot.id)));
-      }
-    }, 300);
+
+    // 줌인하면 idle 이벤트가 발생하고, 그 때 픽셀 거리 기반으로 자동 재클러스터링됨
+    mapRef.current.setCenter(centerLatLng);
+    mapRef.current.setLevel(Math.max(1, currentLevel - 2), { animate: true });
   }, []);
 
+  // ─── 마커/클러스터 오버레이 렌더링 ───
   useEffect(() => {
     if (status !== 'ready' || !mapRef.current || !kakaoRef.current) return undefined;
     const kakao = kakaoRef.current;
@@ -274,7 +299,7 @@ function KakaoMap({
         position,
         content: marker,
         xAnchor: 0.5,
-        yAnchor: 0.935, /* tip 하단(58px) / 전체 높이(62px) */
+        yAnchor: 0.935,
         zIndex: isCluster ? 3 : entry.active ? 5 : 2,
       });
       overlay.setMap(mapRef.current);
@@ -325,20 +350,7 @@ function KakaoMap({
       });
   }, [resolvedPaths, status]);
 
-  useEffect(() => {
-    if (status !== 'ready' || !flyTarget || !mapRef.current || !kakaoRef.current) return;
-    const kakao = kakaoRef.current;
-    const center = flyTarget.center
-      ? new kakao.maps.LatLng(flyTarget.center[0], flyTarget.center[1])
-      : new kakao.maps.LatLng(flyTarget.lat, flyTarget.lng);
-    mapRef.current.panTo(center);
-    mapRef.current.setLevel(
-      flyTarget.center ? zoomToLevel(flyTarget.zoom ?? 13) : zoomToLevel(15),
-      { animate: true },
-    );
-  }, [flyTarget, status]);
-
-  // 경로 전체를 화면에 담는다. flyTarget은 중심점만 옮기므로 이걸로는 안 된다.
+  // 경로 전체를 화면에 담는다.
   useEffect(() => {
     if (status !== 'ready' || !fitBounds || fitBounds.length === 0 || !mapRef.current || !kakaoRef.current) return;
     const kakao = kakaoRef.current;
@@ -346,7 +358,6 @@ function KakaoMap({
     fitBounds.forEach(([lat, lng]) => bounds.extend(new kakao.maps.LatLng(lat, lng)));
     mapRef.current.setBounds(bounds, 48, 48, 48, 48);
   }, [fitBounds, status]);
-
   return (
     <>
       <div ref={containerRef} className="kakao-map-container" aria-label="포항 관광 지도" />
@@ -357,6 +368,6 @@ function KakaoMap({
       )}
     </>
   );
-}
+});
 
 export default KakaoMap;

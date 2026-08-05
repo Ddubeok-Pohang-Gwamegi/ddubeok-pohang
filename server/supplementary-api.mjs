@@ -9,6 +9,16 @@ const KAKAO_LOCAL_BASE = 'https://dapi.kakao.com/v2/local/search/keyword.json';
 const POHANG_CITY_CODE = '37010';
 const POHANG_DISTRICT_CODES = ['47111', '47113'];
 const HAEPAARANG_ROUTE_ID = 'T_THEME_MNG0000011235';
+const VERIFIED_PHOTO_SEARCH_ALIASES = new Map([
+  ['죽도시장', ['포항 죽도시장']],
+  ['영일대해수욕장', ['영일대', '영일정', '포항 영일대해수욕장']],
+  ['환호공원스페이스워크', ['환호공원', '스페이스워크', '포항 스페이스워크']],
+  ['환호공원', ['스페이스워크', '포항 환호공원']],
+  ['해상스카이워크', ['포항 해상스카이워크', '여남 스카이워크', '여남동 해상스카이워크']],
+  ['화진해수욕장', ['포항 화진해수욕장', '화진']],
+  ['이가리닻전망대', ['포항 이가리닻전망대', '이가리 닻 전망대']],
+  ['오도1리해수욕장', ['오도리해수욕장', '오도해수욕장']],
+]);
 
 export class SupplementaryApiError extends Error {
   constructor(message, { code = 'UPSTREAM_ERROR', status = 502 } = {}) {
@@ -88,6 +98,63 @@ function getKakaoRestKey() {
 function normalizeHttps(url) {
   if (!url) return '';
   return String(url).replace(/^http:\/\//i, 'https://');
+}
+
+function normalizeSearchName(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .toLocaleLowerCase('ko-KR')
+    .replace(/[^0-9a-z가-힣]/g, '');
+}
+
+function buildPhotoSearchTerms(keyword) {
+  const withoutParentheses = keyword.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').trim();
+  const splitTerms = withoutParentheses
+    .split(/[/·,&+]/)
+    .map((term) => term.trim())
+    .filter((term) => term.length >= 2);
+  const aliases = VERIFIED_PHOTO_SEARCH_ALIASES.get(normalizeSearchName(keyword)) ?? [];
+  const baseTerms = [keyword, withoutParentheses, ...splitTerms, ...aliases].filter(Boolean);
+  const pohangTerms = baseTerms
+    .filter((term) => !/^포항(?:시|\s)/.test(term))
+    .map((term) => `포항 ${term}`);
+
+  return [...baseTerms, ...pohangTerms]
+    .map((term) => term.replace(/\s+/g, ' ').trim())
+    .filter((term, index, all) => term.length >= 2 && all.indexOf(term) === index)
+    .slice(0, 10);
+}
+
+function getPhotoRelevanceScore(keyword, searchTerms, candidate) {
+  const target = normalizeSearchName(keyword);
+  const title = normalizeSearchName(candidate.title);
+  const combined = normalizeSearchName(
+    `${candidate.title} ${candidate.location} ${candidate.searchKeywords}`,
+  );
+  const aliases = searchTerms
+    .map(normalizeSearchName)
+    .map((term) => term.replace(/^포항시?/, ''))
+    .filter((term, index, all) => (
+      term.length >= 2
+      && term !== '포항'
+      && all.indexOf(term) === index
+    ));
+
+  if (title === target) return 100;
+  if (title.includes(target) || (target.includes(title) && title.length >= 4)) return 90;
+  if (combined.includes(target)) return 80;
+
+  const titleAliasMatches = aliases.filter((alias) => (
+    title === alias || title.includes(alias) || (alias.includes(title) && title.length >= 4)
+  )).length;
+  const combinedAliasMatches = aliases.filter((alias) => combined.includes(alias)).length;
+
+  if (titleAliasMatches >= 2) return 70 + Math.min(titleAliasMatches, 9);
+  if (titleAliasMatches === 1 && combinedAliasMatches >= 2) return 65;
+  if (combinedAliasMatches >= 2) return 60 + Math.min(combinedAliasMatches, 9);
+  if (titleAliasMatches === 1) return 55;
+  if (combinedAliasMatches === 1 && aliases.length === 1) return 50;
+  return 0;
 }
 
 function stripHtml(value) {
@@ -176,37 +243,71 @@ function previousYearMonth(date = new Date()) {
 
 export async function getPhotoCandidates(keywordValue) {
   const keyword = requireText(keywordValue, '검색어');
-  const payload = await requestKto(PHOTO_GALLERY_BASE, 'gallerySearchList1', {
-    keyword,
-    arrange: 'A',
-    numOfRows: '50',
-  });
-
-  const candidates = getItems(payload).map((item) => {
-    const title = item.galTitle ?? '';
-    const location = item.galPhotographyLocation ?? '';
-    const searchKeywords = item.galSearchKeyword ?? '';
+  const searchTerms = buildPhotoSearchTerms(keyword);
+  const searchResults = await Promise.allSettled(searchTerms.map(async (searchTerm) => {
+    const payload = await requestKto(PHOTO_GALLERY_BASE, 'gallerySearchList1', {
+      keyword: searchTerm,
+      arrange: 'A',
+      numOfRows: '1000',
+    });
     return {
-      photoId: String(item.galContentId ?? ''),
-      title,
-      imageUrl: normalizeHttps(item.galWebImageUrl),
-      photographyMonth: String(item.galPhotographyMonth ?? ''),
-      location,
-      photographer: item.galPhotographer ?? '',
-      searchKeywords,
-      isPohang: /포항/.test(`${title} ${location} ${searchKeywords}`),
-      modifiedAt: String(item.galModifiedtime ?? ''),
+      searchTerm,
+      upstreamTotalCount: getTotalCount(payload),
+      items: getItems(payload),
     };
-  });
+  }));
+  const successfulResults = searchResults
+    .filter((result) => result.status === 'fulfilled')
+    .map((result) => result.value);
+
+  if (successfulResults.length === 0) {
+    throw searchResults[0]?.reason ?? new SupplementaryApiError('사진 API 검색에 실패했습니다.');
+  }
+
+  const candidates = successfulResults
+    .flatMap(({ searchTerm, items }) => items.map((item) => {
+      const title = item.galTitle ?? '';
+      const location = item.galPhotographyLocation ?? '';
+      const searchKeywords = item.galSearchKeyword ?? '';
+      const candidate = {
+        photoId: String(item.galContentId ?? ''),
+        title,
+        imageUrl: normalizeHttps(item.galWebImageUrl),
+        photographyMonth: String(item.galPhotographyMonth ?? ''),
+        location,
+        photographer: item.galPhotographer ?? '',
+        searchKeywords,
+        matchedKeyword: searchTerm,
+        isPohang: /포항/.test(`${title} ${location} ${searchKeywords}`),
+        modifiedAt: String(item.galModifiedtime ?? ''),
+      };
+      return {
+        ...candidate,
+        relevanceScore: getPhotoRelevanceScore(keyword, searchTerms, candidate),
+      };
+    }))
+    .filter((candidate) => (
+      candidate.isPohang
+      && candidate.imageUrl
+      && candidate.relevanceScore > 0
+    ))
+    .filter((candidate, index, all) => (
+      all.findIndex((item) => item.imageUrl === candidate.imageUrl) === index
+    ))
+    .sort((a, b) => b.relevanceScore - a.relevanceScore);
 
   return {
     source: 'live',
     provider: '한국관광공사 PhotoGalleryService1',
     fetchedAt: new Date().toISOString(),
     keyword,
-    upstreamTotalCount: getTotalCount(payload),
-    totalCount: candidates.filter((candidate) => candidate.isPohang).length,
-    photos: candidates.filter((candidate) => candidate.isPohang),
+    searchTerms,
+    upstreamTotalCount: successfulResults.reduce(
+      (total, result) => total + result.upstreamTotalCount,
+      0,
+    ),
+    totalCount: candidates.length,
+    photos: candidates,
   };
 }
 

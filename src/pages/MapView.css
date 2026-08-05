@@ -805,7 +805,9 @@
   transition: none;
 }
 
-
+.timeline-container.collapsed .timeline-content-scroll {
+  display: none;
+}
 
 .bottom-sheet-handle-area {
   display: flex;

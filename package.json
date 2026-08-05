@@ -11,7 +11,8 @@
     "build:transit-graph": "node scripts/build-transit-graph.mjs",
     "validate:transit-graph": "node scripts/validate-transit-graph.mjs",
     "check:routing": "node scripts/check-routing.mjs",
-    "try:route": "node scripts/try-route.mjs"
+    "try:route": "node scripts/try-route.mjs",
+    "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

@@ -4,10 +4,10 @@
 
 /* 배경 오버레이 (PC & 모바일 동일) */
 .sheet-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.4);
-  z-index: 1800;
+  z-index: 9999;
   backdrop-filter: blur(2px);
   animation: fadeIn 0.2s ease;
   display: flex; /* Add flex to center the modal */

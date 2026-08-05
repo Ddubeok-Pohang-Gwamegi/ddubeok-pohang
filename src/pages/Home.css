@@ -449,7 +449,23 @@
   padding: 12px;
 }
 
+.spot-card-img.no-image {
+  background: linear-gradient(145deg, #eef2f7, #d8dee8);
+}
+
+.spot-image-pending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .spot-rank {
+  position: relative;
+  z-index: 1;
   font-size: 2.2rem;
   font-weight: 900;
   color: rgba(255, 255, 255, 0.95);

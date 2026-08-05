@@ -102,7 +102,7 @@ function MapView() {
   const activeCourse = courseIdParam ? getCourseById(courseIdParam) : null;
 
   const [activeSpot, setActiveSpot] = useState(null);
-  const [flyTarget, setFlyTarget] = useState(null);
+  const kakaoMapRef = useRef(null);
   const [showCourseDropdown, setShowCourseDropdown] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [tourSpots, setTourSpots] = useState([]);
@@ -165,10 +165,10 @@ function MapView() {
   // 코스 선택 시 해당 코스 중심으로 지도 이동
   useEffect(() => {
     if (activeCourse) {
-      setFlyTarget({ center: activeCourse.mapCenter, zoom: activeCourse.mapZoom });
+      kakaoMapRef.current?.flyToCenter(activeCourse.mapCenter, activeCourse.mapZoom);
       setActiveSpot(null);
     } else {
-      setFlyTarget({ center: [36.0350, 129.3600], zoom: 13 });
+      kakaoMapRef.current?.flyToCenter([36.0350, 129.3600], 13);
     }
   }, [courseIdParam]);
 
@@ -252,8 +252,8 @@ function MapView() {
 
   const handleSpotClick = (spot, stepInfo = null, moveMap = true) => {
     setActiveSpot({ ...spot, ...(stepInfo ?? {}) });
-    if (moveMap) {
-      setFlyTarget({ lat: spot.lat, lng: spot.lng });
+    if (moveMap && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+      kakaoMapRef.current?.flyTo(spot.lat, spot.lng);
     }
     setShowCourseDropdown(false);
     // 주소·이미지가 빈 장소를 카카오 장소검색으로 보완하던 블록이 있었으나
@@ -348,7 +348,9 @@ function MapView() {
   const handleTimelineClick = (stepInfo) => {
     const spot = stepInfo.spot;
     setActiveSpot({ ...spot, order: stepInfo.order, duration: stepInfo.duration, transit: stepInfo.transit });
-    setFlyTarget({ lat: spot.lat, lng: spot.lng });
+    if (Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+      kakaoMapRef.current?.flyTo(spot.lat, spot.lng);
+    }
   };
 
   // ── 바텀 시트 드래그 로직 (자유 이동 + 양끝 스냅) ──
@@ -472,7 +474,7 @@ function MapView() {
     [activeSpot?.id, courseSteps, customCourse, isCourseMode, visibleTourSpots],
   );
   const handleMapMarkerClick = useCallback(
-    (entry) => handleSpotClick(entry.spot, entry.stepInfo, false),
+    (entry) => handleSpotClick(entry.spot, entry.stepInfo),
     [handleSpotClick],
   );
   const localSearchResults = useMemo(() => {
@@ -752,9 +754,9 @@ function MapView() {
             </div>
           )}
           <KakaoMap
+            ref={kakaoMapRef}
             markers={mapMarkers}
-            polylineCoordinates={polylineCoords}
-            flyTarget={flyTarget}
+            polylineCoordinates={isTimelineMode ? polylineCoords : []}
             onMarkerClick={handleMapMarkerClick}
           />
 
