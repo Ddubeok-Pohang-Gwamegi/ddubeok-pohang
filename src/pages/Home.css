@@ -113,6 +113,19 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
 }
 
+.home-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-route-link:hover { color: #fff; }
+
 /* Mascot Layout & Animation */
 .mascot-btn {
   display: inline-flex;

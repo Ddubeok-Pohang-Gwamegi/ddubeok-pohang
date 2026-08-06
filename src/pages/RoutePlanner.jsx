@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowUpDown, ChevronDown, Clock, Info } from 'lucide-react';
+
+import KakaoMap from '../components/KakaoMap';
+import RouteOptionCard from '../components/route/RouteOptionCard';
+import PlaceSearchField from '../components/route/PlaceSearchField';
+import WalkSpeedSetting from '../components/route/WalkSpeedSetting';
+import { usePreferences, PREFERENCE_OPTIONS } from '../state/PreferencesProvider';
+import { useGeolocation } from '../hooks/useGeolocation';
+import { loadTransitGraph } from '../services/transitGraph';
+import { loadTourSpots } from '../services/tourSpots';
+import {
+  WALK_PROFILES,
+  buildWeights,
+  dedupePlans,
+  paretoFront,
+  planCandidates,
+  rankAndLabel,
+} from '../lib/routing/index.js';
+import { timeStringToSeconds } from '../lib/routeFormat';
+import './RoutePlanner.css';
+
+const WALKING_LABEL = { high: '많이 걷기', moderate: '적당히 걷기', low: '최소 걷기' };
+const BUDGET_LABEL = { free: '최대한 절약', low: '합리적으로', any: '시간이 더 중요' };
+
+function nowAsHHMM() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function encodePlace(place) {
+  if (!place) return '';
+  return place.spotId ? String(place.spotId) : `${place.lat},${place.lng}`;
+}
+
+function decodePlace(raw, nameRaw, tourSpots) {
+  if (!raw) return null;
+  if (raw.includes(',')) {
+    const [lat, lng] = raw.split(',').map(Number);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng, name: nameRaw || '선택한 위치' };
+  }
+  const spot = tourSpots.find((entry) => String(entry.id) === raw || String(entry.contentId) === raw);
+  return spot ? { lat: spot.lat, lng: spot.lng, name: spot.name, spotId: spot.id } : null;
+}
+
+function RoutePlanner() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { preferences, updatePreferences } = usePreferences();
+  const geolocation = useGeolocation();
+
+  const [tourSpots, setTourSpots] = useState([]);
+  const [origin, setOrigin] = useState(null);
+  const [destination, setDestination] = useState(null);
+  const [departTime, setDepartTime] = useState(() => searchParams.get('at') || nowAsHHMM());
+  const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
+  const [planState, setPlanState] = useState({ status: 'idle', cards: [] });
+  const [showPrefsPanel, setShowPrefsPanel] = useState(false);
+  const [initializedFromUrl, setInitializedFromUrl] = useState(false);
+
+  // ── 초기 로드: 관광지 목록(스팟ID 복원용) + 노선망 그래프 ──
+  useEffect(() => {
+    let cancelled = false;
+    loadTourSpots().then((payload) => { if (!cancelled) setTourSpots(payload.spots ?? []); }).catch(() => {});
+    loadTransitGraph()
+      .then(({ graph, isDemo }) => { if (!cancelled) setGraphState({ status: 'ready', graph, isDemo }); })
+      .catch(() => { if (!cancelled) setGraphState({ status: 'error', graph: null, isDemo: false }); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // ── URL(from/to/at)에서 최초 1회 상태 복원 ──
+  useEffect(() => {
+    if (initializedFromUrl || tourSpots.length === 0) return;
+    const fromParam = searchParams.get('from');
+    const toParam = searchParams.get('to');
+    if (fromParam) setOrigin(decodePlace(fromParam, searchParams.get('fromName'), tourSpots));
+    if (toParam) setDestination(decodePlace(toParam, searchParams.get('toName'), tourSpots));
+    setInitializedFromUrl(true);
+  }, [initializedFromUrl, searchParams, tourSpots]);
+
+  // ── 상태가 바뀌면 URL도 갱신한다 (새로고침·공유 가능하게) ──
+  const syncUrl = useCallback((nextOrigin, nextDestination, nextDepartTime) => {
+    const next = new URLSearchParams();
+    if (nextOrigin) {
+      next.set('from', encodePlace(nextOrigin));
+      if (!nextOrigin.spotId) next.set('fromName', nextOrigin.name ?? '');
+    }
+    if (nextDestination) {
+      next.set('to', encodePlace(nextDestination));
+      if (!nextDestination.spotId) next.set('toName', nextDestination.name ?? '');
+    }
+    if (nextDepartTime) next.set('at', nextDepartTime);
+    setSearchParams(next, { replace: true });
+  }, [setSearchParams]);
+
+  const handleOriginSelect = (place) => { setOrigin(place); syncUrl(place, destination, departTime); };
+  const handleDestinationSelect = (place) => { setDestination(place); syncUrl(origin, place, departTime); };
+  const handleDepartTimeChange = (value) => { setDepartTime(value); syncUrl(origin, destination, value); };
+  const handleSwap = () => {
+    setOrigin(destination);
+    setDestination(origin);
+    syncUrl(destination, origin, departTime);
+  };
+  const handleUseCurrentLocation = () => {
+    geolocation.request();
+  };
+
+  useEffect(() => {
+    if (geolocation.status === 'ready' && geolocation.position) {
+      handleOriginSelect(geolocation.position);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geolocation.status]);
+
+  // ── 경로 계산 ──
+  useEffect(() => {
+    if (!origin || !destination || graphState.status !== 'ready') {
+      setPlanState({ status: 'idle', cards: [] });
+      return;
+    }
+    const weights = buildWeights(preferences);
+    const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
+    const departAtSeconds = timeStringToSeconds(departTime);
+
+    const { plans } = planCandidates({
+      origin,
+      destination,
+      departAtSeconds,
+      graph: graphState.graph,
+      weights,
+      walkSpeed,
+    });
+    const baseline = plans.filter((plan) => plan.kind === 'walk' || plan.kind === 'taxi');
+    const front = paretoFront(dedupePlans(plans), { alwaysKeep: baseline });
+    const { cards } = rankAndLabel(front, weights);
+    setPlanState({ status: cards.length > 0 ? 'ready' : 'empty', cards });
+  }, [origin, destination, departTime, preferences, graphState]);
+
+  const mapMarkers = useMemo(() => {
+    const markers = [];
+    if (origin) {
+      markers.push({
+        spot: { id: '__origin', lat: origin.lat, lng: origin.lng, name: origin.name, type: 'origin' },
+        stepInfo: null, label: '출', variant: 'route-origin', active: true, dimmed: false,
+      });
+    }
+    if (destination) {
+      markers.push({
+        spot: { id: '__destination', lat: destination.lat, lng: destination.lng, name: destination.name, type: 'destination' },
+        stepInfo: null, label: '도', variant: 'route-destination', active: true, dimmed: false,
+      });
+    }
+    return markers;
+  }, [origin, destination]);
+
+  const fitBounds = useMemo(() => {
+    if (!origin || !destination) return null;
+    return [[origin.lat, origin.lng], [destination.lat, destination.lng]];
+  }, [origin, destination]);
+
+  return (
+    <div className="route-planner-page">
+      <header className="route-planner-header">
+        <button type="button" className="route-back-btn" onClick={() => navigate(-1)} aria-label="뒤로가기">
+          <ArrowLeft size={20} />
+        </button>
+        <h1>길찾기</h1>
+      </header>
+
+      <div className="route-planner-form">
+        <div className="route-planner-fields">
+          <PlaceSearchField
+            label="출발"
+            placeholder="출발지를 검색하세요"
+            value={origin?.name ?? ''}
+            onSelect={handleOriginSelect}
+            allowCurrentLocation
+            currentLocationStatus={geolocation.status}
+            onRequestCurrentLocation={handleUseCurrentLocation}
+          />
+          <button type="button" className="route-swap-btn" onClick={handleSwap} aria-label="출발지·도착지 바꾸기">
+            <ArrowUpDown size={16} />
+          </button>
+          <PlaceSearchField
+            label="도착"
+            placeholder="도착지를 검색하세요"
+            value={destination?.name ?? ''}
+            onSelect={handleDestinationSelect}
+          />
+        </div>
+
+        {geolocation.errorMessage && (
+          <p className="route-geo-notice"><Info size={13} /> {geolocation.errorMessage}</p>
+        )}
+
+        <div className="route-planner-controls">
+          <label className="route-time-field">
+            <Clock size={15} />
+            <input
+              type="time"
+              value={departTime}
+              onChange={(event) => handleDepartTimeChange(event.target.value)}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="route-prefs-toggle"
+            onClick={() => setShowPrefsPanel((value) => !value)}
+          >
+            {WALKING_LABEL[preferences.walkingPreference]} · {BUDGET_LABEL[preferences.budget]} ·
+            {' '}택시 {preferences.taxiAllowed ? '허용' : '억제'}
+            <ChevronDown size={14} className={showPrefsPanel ? 'rotated' : ''} />
+          </button>
+        </div>
+
+        {showPrefsPanel && (
+          <div className="route-prefs-panel">
+            <div className="route-prefs-row">
+              <span className="route-prefs-row-label">걷기 선호</span>
+              <div className="route-prefs-chip-group">
+                {PREFERENCE_OPTIONS.WALKING_PREFERENCES.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`route-prefs-chip ${preferences.walkingPreference === key ? 'active' : ''}`}
+                    onClick={() => updatePreferences({ walkingPreference: key })}
+                  >
+                    {WALKING_LABEL[key]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="route-prefs-row">
+              <span className="route-prefs-row-label">예산</span>
+              <div className="route-prefs-chip-group">
+                {PREFERENCE_OPTIONS.BUDGETS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`route-prefs-chip ${preferences.budget === key ? 'active' : ''}`}
+                    onClick={() => updatePreferences({ budget: key })}
+                  >
+                    {BUDGET_LABEL[key]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="route-prefs-row">
+              <span className="route-prefs-row-label">택시</span>
+              <div className="route-prefs-chip-group">
+                <button
+                  type="button"
+                  className={`route-prefs-chip ${!preferences.taxiAllowed ? 'active' : ''}`}
+                  onClick={() => updatePreferences({ taxiAllowed: false })}
+                >
+                  억제
+                </button>
+                <button
+                  type="button"
+                  className={`route-prefs-chip ${preferences.taxiAllowed ? 'active' : ''}`}
+                  onClick={() => updatePreferences({ taxiAllowed: true })}
+                >
+                  허용
+                </button>
+              </div>
+            </div>
+            <div className="route-prefs-row">
+              <span className="route-prefs-row-label">걸음 속도</span>
+              <WalkSpeedSetting
+                value={preferences.walkSpeed}
+                onChange={(walkSpeed) => updatePreferences({ walkSpeed })}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {origin && destination && (
+        <div className="route-planner-map">
+          <KakaoMap markers={mapMarkers} fitBounds={fitBounds} />
+        </div>
+      )}
+
+      <div className="route-planner-results">
+        {graphState.isDemo && origin && destination && (
+          <p className="route-demo-banner">
+            ⚠️ 실제 노선망이 아직 없어 데모 노선망으로 안내하고 있어요 (노선망 크롤링 대기 중).
+          </p>
+        )}
+
+        {!origin || !destination ? (
+          <p className="route-planner-empty">출발지와 도착지를 입력하면 경로를 찾아드려요.</p>
+        ) : planState.status === 'empty' ? (
+          <p className="route-planner-empty">이 조건으로는 경로를 찾지 못했어요. 걷기 선호나 택시 허용을 바꿔보세요.</p>
+        ) : (
+          planState.cards.map((card, index) => (
+            <RouteOptionCard
+              key={index}
+              card={card}
+              onClick={() => navigate(`/route/plan/${index}?${searchParams.toString()}`)}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default RoutePlanner;
