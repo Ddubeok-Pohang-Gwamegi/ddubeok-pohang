@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Clock, Footprints, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone } from 'lucide-react';
 import { getSpotById } from '../data/spots';
-import { loadTourSpotDetail, loadTourSpots } from '../services/tourSpots';
+import { applyVerifiedOpenLicenseImages, enrichTourSpotImages, loadTourSpotDetail, loadTourSpots, requiresOriginalImageAspect } from '../services/tourSpots';
 import {
   loadBusArrivals,
   loadBusRoute,
   loadNearbyBusStops,
-  loadPhotoCandidates,
   loadStopRoutes,
   searchAdditionalPlaces,
 } from '../services/supplementaryApis';
@@ -31,37 +30,30 @@ const VERIFIED_DETAIL_CONTENT_IDS = {
 };
 
 async function enrichGenericSpot(spot) {
-  const [placeResult, photoResult] = await Promise.allSettled([
-    searchAdditionalPlaces(spot.name, {
+  let placePayload = null;
+
+  try {
+    placePayload = await searchAdditionalPlaces(spot.name, {
       lat: spot.lat,
       lng: spot.lng,
       radius: 5000,
       size: 5,
-    }),
-    loadPhotoCandidates(spot.name),
-  ]);
+    });
+  } catch {
+    // Place details are optional.
+  }
   const targetName = normalizePlaceName(spot.name);
-  const places = placeResult.status === 'fulfilled' ? placeResult.value?.places ?? [] : [];
+  const places = placePayload?.places ?? [];
   const matchedPlace = places.find((place) => {
     const placeName = normalizePlaceName(place.name);
     return placeName === targetName || placeName.includes(targetName) || targetName.includes(placeName);
   });
-  const photos = photoResult.status === 'fulfilled'
-    ? (photoResult.value?.photos ?? []).filter((photo) => photo.imageUrl)
-    : [];
-  const gallery = [spot.image, ...photos.map((photo) => photo.imageUrl)]
-    .filter(Boolean)
-    .filter((url, index, all) => all.indexOf(url) === index)
-    .slice(0, 12);
-
-  return {
+  return applyVerifiedOpenLicenseImages({
     ...spot,
     address: spot.address || matchedPlace?.address || '',
-    image: spot.image || gallery[0] || '',
-    gallery,
     telephone: spot.telephone || spot.phone || matchedPlace?.phone || '',
     placeUrl: spot.placeUrl || matchedPlace?.placeUrl || '',
-  };
+  });
 }
 
 function POIDetail() {
@@ -99,23 +91,43 @@ function POIDetail() {
 
       if (detailContentId) {
         try {
-          const payload = await loadTourSpotDetail(detailContentId);
-          return { ...baseSpot, ...payload.spot, id: baseSpot.id };
+          const payload = await loadTourSpotDetail(detailContentId, { enrichImages: false });
+          const loadedSpot = applyVerifiedOpenLicenseImages({ ...baseSpot, ...payload.spot, id: baseSpot.id });
+          return {
+            loadedSpot,
+            enrichImages: () => enrichTourSpotImages(loadedSpot),
+          };
         } catch {
-          return enrichGenericSpot(baseSpot);
+          return {
+            loadedSpot: baseSpot,
+            enrichImages: () => enrichGenericSpot(baseSpot),
+          };
         }
       }
-      if (baseSpot) return enrichGenericSpot(baseSpot);
+      if (baseSpot) {
+        return {
+          loadedSpot: baseSpot,
+          enrichImages: () => enrichGenericSpot(baseSpot),
+        };
+      }
 
-      const payload = await loadTourSpotDetail(id);
-      return payload.spot;
+      const payload = await loadTourSpotDetail(id, { enrichImages: false });
+      return {
+        loadedSpot: payload.spot,
+        enrichImages: () => enrichTourSpotImages(payload.spot),
+      };
     };
 
     loadDetail()
-      .then((loadedSpot) => {
+      .then(({ loadedSpot, enrichImages }) => {
         if (cancelled) return;
-        setRemoteSpot(loadedSpot);
+        setRemoteSpot(applyVerifiedOpenLicenseImages(loadedSpot));
         setDetailStatus('ready');
+        enrichImages()
+          .then((enrichedSpot) => {
+            if (!cancelled) setRemoteSpot(enrichedSpot);
+          })
+          .catch(() => {});
       })
       .catch(() => {
         if (!cancelled) setDetailStatus('error');
@@ -258,6 +270,8 @@ function POIDetail() {
     type: spot.type || 'api_spot',
     tags: Array.isArray(spot.tags) ? spot.tags : [],
     gallery: Array.isArray(spot.gallery) ? spot.gallery.filter(Boolean) : [],
+    images: Array.isArray(spot.images) ? spot.images : [],
+    photoCredits: Array.isArray(spot.photoCredits) ? spot.photoCredits : [],
     address: cleanDetailText(spot.address),
     description: cleanDetailText(spot.description),
     telephone: cleanDetailText(spot.telephone),
@@ -291,11 +305,29 @@ function POIDetail() {
       : prototypeGallery;
   const infoUrl = /^https?:\/\//i.test(safeSpot.homepage ?? '') ? safeSpot.homepage : safeSpot.placeUrl;
   const hasOperationInfo = Object.values(safeSpot.operation).some(Boolean);
+  const preserveImageAspect = requiresOriginalImageAspect(safeSpot);
+  const apiCopyrightTypes = [...new Set([
+    safeSpot.copyrightType,
+    ...safeSpot.images.map((image) => image?.copyrightType),
+  ].filter(Boolean))];
+  const photoCredits = safeSpot.photoCredits.length > 0
+    ? safeSpot.photoCredits
+    : (safeSpot.sourceApi === 'KorService2' || safeSpot.images.length > 0) && galleryImages.length > 0
+      ? [{
+        provider: '한국관광공사',
+        sourceUrl: 'https://www.data.go.kr/data/15101578/openapi.do',
+        license: apiCopyrightTypes.length > 0
+          ? apiCopyrightTypes
+            .map((type) => `공공누리 ${String(type).replace(/^Type/i, '제')}유형`)
+            .join(', ')
+          : 'KorService2 이용조건',
+      }]
+      : [];
   return (
     <div className="poi-detail-page">
       {/* 히어로 이미지 */}
       <div
-        className={`poi-hero ${safeSpot.image ? '' : 'no-image'}`}
+        className={`poi-hero ${safeSpot.image ? '' : 'no-image'} ${preserveImageAspect ? 'preserve-image' : ''}`}
         style={safeSpot.image ? { backgroundImage: `url(${safeSpot.image})` } : undefined}
       >
         {!safeSpot.image && (
@@ -337,7 +369,7 @@ function POIDetail() {
           {galleryImages.length > 0 ? (
             <div className="poi-gallery-grid">
               {galleryImages.slice(0, 4).map((imgUrl, index) => (
-                <button key={imgUrl} type="button" className="grid-gallery-item" onClick={() => setShowGalleryModal(true)}>
+                <button key={imgUrl} type="button" className={`grid-gallery-item ${preserveImageAspect ? 'preserve-image' : ''}`} onClick={() => setShowGalleryModal(true)}>
                   <img src={imgUrl} alt={`${safeSpot.name} 사진 ${index + 1}`} loading="lazy" decoding="async" />
                 </button>
               ))}
@@ -346,6 +378,22 @@ function POIDetail() {
             <div className="poi-photo-pending">
               <ImageOff size={22} aria-hidden="true" />
               <span>등록된 사진이 없어 준비 중입니다.</span>
+            </div>
+          )}
+          {photoCredits.length > 0 && (
+            <div className="poi-photo-credits">
+              <span>사진 출처</span>
+              {photoCredits.map((credit, index) => (
+                <a
+                  key={`${credit.sourceUrl ?? credit.provider}-${index}`}
+                  href={credit.sourceUrl || credit.licenseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {[credit.provider, credit.photographer, credit.license].filter(Boolean).join(' · ')}
+                  <ExternalLink size={11} aria-hidden="true" />
+                </a>
+              ))}
             </div>
           )}
         </div>
@@ -552,7 +600,7 @@ function POIDetail() {
             </div>
             <div className="gallery-modal-content">
               {galleryImages.map((imgUrl, index) => (
-                <div key={index} className="modal-gallery-item">
+                <div key={index} className={`modal-gallery-item ${preserveImageAspect ? 'preserve-image' : ''}`}>
                   <img src={imgUrl} alt={`${safeSpot.name} 상세 사진 ${index + 1}`} loading="lazy" decoding="async" />
                 </div>
               ))}

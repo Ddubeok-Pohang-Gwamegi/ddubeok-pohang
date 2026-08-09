@@ -1,3 +1,5 @@
+import { getVerifiedOpenLicenseImageMatch } from '../data/verifiedOpenLicenseImages';
+
 async function fetchJson(path) {
   const response = await fetch(path, { headers: { Accept: 'application/json' } });
   const payload = await response.json();
@@ -26,6 +28,18 @@ function withParams(path, params) {
 
 export function loadPhotoCandidates(keyword) {
   return fetchStableJson(withParams('/api/tour-photo-candidates', { keyword }));
+}
+
+export function loadTourSpotImageMatch(spot) {
+  const verifiedMatch = getVerifiedOpenLicenseImageMatch(spot.name);
+  if (verifiedMatch) return Promise.resolve(verifiedMatch);
+
+  return fetchStableJson(withParams('/api/tour-spot-image', {
+    name: spot.name,
+    district: spot.district,
+    lat: spot.lat,
+    lng: spot.lng,
+  }));
 }
 
 export function loadWalkingCourses() {

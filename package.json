@@ -8,6 +8,9 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "research:kto-images": "node scripts/collect-open-license-spot-images.mjs",
+    "research:commons": "node scripts/fetch-wikimedia-commons-images.mjs",
+    "cache:spot-images": "node scripts/cache-verified-spot-images.mjs",
     "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1"
   },
   "dependencies": {

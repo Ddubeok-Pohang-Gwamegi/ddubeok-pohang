@@ -1,4 +1,4 @@
-import { loadPhotoCandidates } from './supplementaryApis';
+import { getVerifiedOpenLicenseImage } from '../data/verifiedOpenLicenseImages';
 
 let listRequest;
 let fallbackDetailsRequest;
@@ -27,8 +27,60 @@ function validateList(payload) {
   }
   return {
     ...payload,
-    spots: payload.spots.filter(isValidSpot),
+    spots: payload.spots.filter(isValidSpot).map(applyVerifiedOpenLicenseImages),
   };
+}
+
+export function applyVerifiedOpenLicenseImages(spot) {
+  if (!spot) return spot;
+  const verified = getVerifiedOpenLicenseImage(spot.name);
+  if (!verified) return spot;
+
+  const existingGallery = [
+    spot.image,
+    spot.thumbnail,
+    ...(Array.isArray(spot.gallery) ? spot.gallery : []),
+  ].filter(Boolean);
+  if (existingGallery.length > 0) return spot;
+
+  const gallery = [...new Set(verified.images)];
+  const primaryImage = verified.imageUrl || '';
+  const verifiedCredits = verified.images.map((imageUrl) => ({
+    imageUrl,
+    title: verified.title,
+    photographer: verified.author,
+    provider: verified.provider ?? 'Wikimedia Commons',
+    sourceUrl: verified.sourceUrl,
+    license: verified.license,
+    licenseUrl: verified.licenseUrl,
+  }));
+
+  return {
+    ...spot,
+    image: primaryImage,
+    thumbnail: primaryImage,
+    gallery,
+    photoCredits: verifiedCredits,
+  };
+}
+
+export function requiresOriginalImageAspect(spot) {
+  if (!spot) return false;
+
+  const conditions = [
+    spot.copyrightType,
+    ...(Array.isArray(spot.images) ? spot.images.map((image) => image?.copyrightType) : []),
+    ...(Array.isArray(spot.photoCredits) ? spot.photoCredits.map((credit) => credit?.license) : []),
+  ]
+    .filter(Boolean)
+    .map((value) => String(value).replace(/\s+/g, '').toLowerCase());
+
+  return conditions.some((value) => (
+    value === 'type3'
+    || value === 'type4'
+    || value.includes('제3유형')
+    || value.includes('제4유형')
+  ));
 }
 
 async function requestTourSpots() {
@@ -75,7 +127,11 @@ async function loadFallbackDetails() {
   return fallbackDetailsRequest;
 }
 
-export async function loadTourSpotDetail(contentId) {
+export async function enrichTourSpotImages(spot) {
+  return applyVerifiedOpenLicenseImages(spot);
+}
+
+export async function loadTourSpotDetail(contentId, options = {}) {
   let detailPayload;
   try {
     const payload = await fetchJson(`/api/tour-spot-detail?id=${encodeURIComponent(contentId)}`);
@@ -93,32 +149,11 @@ export async function loadTourSpotDetail(contentId) {
     };
   }
 
-  const currentGallery = Array.isArray(detailPayload.spot.gallery)
-    ? detailPayload.spot.gallery.filter(Boolean)
-    : [detailPayload.spot.image].filter(Boolean);
-  if (currentGallery.length >= 4 || !detailPayload.spot.name) return detailPayload;
+  const spot = applyVerifiedOpenLicenseImages(detailPayload.spot);
+  if (options.enrichImages === false) return { ...detailPayload, spot };
 
-  try {
-    const photoPayload = await loadPhotoCandidates(detailPayload.spot.name);
-    const photoCandidates = (photoPayload.photos ?? []).filter((photo) => photo.imageUrl);
-    const gallery = [...currentGallery, ...photoCandidates.map((photo) => photo.imageUrl)]
-      .filter((url, index, all) => all.indexOf(url) === index)
-      .slice(0, 12);
-    return {
-      ...detailPayload,
-      spot: {
-        ...detailPayload.spot,
-        image: detailPayload.spot.image || gallery[0] || '',
-        gallery,
-        photoCredits: photoCandidates.map((photo) => ({
-          imageUrl: photo.imageUrl,
-          title: photo.title,
-          photographer: photo.photographer,
-          location: photo.location,
-        })),
-      },
-    };
-  } catch {
-    return detailPayload;
-  }
+  return {
+    ...detailPayload,
+    spot: await enrichTourSpotImages(spot),
+  };
 }

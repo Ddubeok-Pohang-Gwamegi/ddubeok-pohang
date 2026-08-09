@@ -132,9 +132,9 @@ function normalizeName(value) {
     .replace(/[^0-9a-z가-힣]/g, '');
 }
 
-function getPreviousYearMonth(date = new Date()) {
-  const previousMonth = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1));
-  return `${previousMonth.getUTCFullYear()}${String(previousMonth.getUTCMonth() + 1).padStart(2, '0')}`;
+function getYearMonthMonthsAgo(monthsAgo, date = new Date()) {
+  const targetMonth = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - monthsAgo, 1));
+  return `${targetMonth.getUTCFullYear()}${String(targetMonth.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 function getTodayDate(date = new Date()) {
@@ -301,24 +301,38 @@ function mergeTourSpots(hubSpots, korSpots) {
   return [...hubSpots, ...additionalSpots];
 }
 
+async function getLatestHubPayloads(date = new Date()) {
+  for (let monthsAgo = 1; monthsAgo <= 6; monthsAgo += 1) {
+    const baseYearMonth = getYearMonthMonthsAgo(monthsAgo, date);
+    const payloads = await Promise.all(POHANG_DISTRICTS.map((district) => (
+      requestLocgoService('areaBasedList1', {
+        numOfRows: '100',
+        baseYm: baseYearMonth,
+        areaCd: '47',
+        signguCd: district.code,
+      })
+    )));
+
+    if (payloads.every((payload) => getItems(payload).length > 0)) {
+      return { baseYearMonth, payloads };
+    }
+  }
+
+  throw new TourApiError('최근 중심 스팟 데이터를 찾을 수 없습니다.');
+}
+
 export async function getTourSpots() {
-  const baseYearMonth = getPreviousYearMonth();
-  const [korPayload, ...hubPayloads] = await Promise.all([
+  const [korPayload, hubResult] = await Promise.all([
     requestKorService('areaBasedList2', {
       areaCode: '35',
       sigunguCode: '23',
       numOfRows: '500',
       arrange: 'O',
     }),
-    ...POHANG_DISTRICTS.map((district) => requestLocgoService('areaBasedList1', {
-      numOfRows: '100',
-      baseYm: baseYearMonth,
-      areaCd: '47',
-      signguCd: district.code,
-    })),
+    getLatestHubPayloads(),
   ]);
 
-  const hubSpots = cleanHubSpots(hubPayloads.flatMap(getItems));
+  const hubSpots = cleanHubSpots(hubResult.payloads.flatMap(getItems));
   const korCandidates = getItems(korPayload)
     .map(normalizeListItem)
     .filter((spot) => (
@@ -339,7 +353,7 @@ export async function getTourSpots() {
     source: 'live',
     provider: '한국관광공사 LocgoHubTarService1 + KorService2',
     fetchedAt: new Date().toISOString(),
-    baseYearMonth,
+    baseYearMonth: hubResult.baseYearMonth,
     totalCount: spots.length,
     countsBySpotRole,
     spots,

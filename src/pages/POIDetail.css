@@ -67,6 +67,12 @@
   background: linear-gradient(135deg, #eef4ff 0%, #e2e8f0 100%);
 }
 
+.poi-hero.preserve-image {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: #e9edf5;
+}
+
 .poi-hero-placeholder {
   position: absolute;
   inset: 0;
@@ -275,6 +281,31 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.grid-gallery-item.preserve-image img,
+.modal-gallery-item.preserve-image img {
+  object-fit: contain;
+  background: #e9edf5;
+}
+
+.poi-photo-credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-top: 8px;
+  color: #7b8497;
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.poi-photo-credits a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #6477c8;
+  text-decoration: none;
 }
 
 .grid-gallery-item.empty {

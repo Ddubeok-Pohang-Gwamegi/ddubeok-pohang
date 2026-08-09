@@ -67,6 +67,12 @@
   border-radius: 24px 24px 0 0;
 }
 
+.sheet-image.preserve-image {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: #e9edf5;
+}
+
 .sheet-image.no-image {
   background: linear-gradient(135deg, #eef4ff 0%, #e2e8f0 100%);
 }
