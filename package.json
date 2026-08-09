@@ -11,6 +11,10 @@
     "research:kto-images": "node scripts/collect-open-license-spot-images.mjs",
     "research:commons": "node scripts/fetch-wikimedia-commons-images.mjs",
     "cache:spot-images": "node scripts/cache-verified-spot-images.mjs",
+    "build:transit-graph": "node scripts/build-transit-graph.mjs",
+    "validate:transit-graph": "node scripts/validate-transit-graph.mjs",
+    "check:routing": "node scripts/check-routing.mjs",
+    "try:route": "node scripts/try-route.mjs",
     "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1"
   },
   "dependencies": {

@@ -7,6 +7,8 @@ import Courses from './pages/Courses';
 import CourseDetail from './pages/CourseDetail';
 import MapView from './pages/MapView';
 import POIDetail from './pages/POIDetail';
+import RoutePlanner from './pages/RoutePlanner';
+import RouteDetail from './pages/RouteDetail';
 import Profile from './pages/Profile';
 import ProfileEdit from './pages/ProfileEdit';
 import MyCourses from './pages/MyCourses';
@@ -17,6 +19,7 @@ import Terms from './pages/Terms';
 import Help from './pages/Help';
 import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
+import { PreferencesProvider } from './state/PreferencesProvider';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -59,6 +62,8 @@ function AppShell() {
             <Route path="/course/:id" element={<CourseDetail />} />
             <Route path="/map" element={<MapView />} />
             <Route path="/poi/:id" element={<POIDetail />} />
+            <Route path="/route" element={<RoutePlanner />} />
+            <Route path="/route/plan/:index" element={<RouteDetail />} />
 
             {/* 마이페이지 & 설정 */}
             <Route path="/profile" element={<Profile />} />
@@ -80,7 +85,9 @@ function AppShell() {
 function App() {
   return (
     <Router>
-      <AppShell />
+      <PreferencesProvider>
+        <AppShell />
+      </PreferencesProvider>
     </Router>
   );
 }

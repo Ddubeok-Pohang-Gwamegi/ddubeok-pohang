@@ -239,9 +239,32 @@
 .map-scope-toggle,
 .map-category-filters > button,
 .map-search-icon-btn,
+.map-route-btn,
 .map-search-input-wrap,
 .map-search-results {
   pointer-events: auto;
+}
+
+.map-route-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: var(--primary-color);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 85, 212, 0.28);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+.map-route-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 85, 212, 0.35);
 }
 
 .map-top-row {

@@ -856,6 +856,9 @@ export async function getBusRouteStops(routeIdValue) {
   const stops = getItems(payload).map((item) => ({
     ...normalizeBusStop(item),
     order: toNumber(item.nodeord),
+    // updowncd: 0=상행(기점→종점), 1=하행. 없으면 null.
+    // 이 값이 없으면 상·하행이 order 순서로 섞여 반환되므로 노선 그래프를 만들 수 없다.
+    direction: toNumber(item.updowncd),
   }));
 
   return {

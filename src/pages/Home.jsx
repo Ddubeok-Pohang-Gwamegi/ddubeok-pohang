@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Navigation } from 'lucide-react';
+import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES } from '../data/courses';
 import { loadTourSpots, requiresOriginalImageAspect } from '../services/tourSpots';
 import './Home.css';
@@ -125,6 +126,10 @@ function Home() {
           <Link to="/conditions" className="btn start-btn mascot-btn">
             <img src="/6_포항시_캐릭터_기본형.png" alt="포항시 캐릭터" className="mascot-inline-img" />
             <span>나만의 코스 추천받기</span>
+          </Link>
+          <Link to="/route" className="home-route-link">
+            <Navigation size={15} />
+            <span>목적지 하나만 정했다면, 바로 길찾기</span>
           </Link>
         </div>
       </header>

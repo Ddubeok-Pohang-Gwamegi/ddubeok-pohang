@@ -29,4 +29,8 @@ dist-ssr
 
 .vercel
 .env*
+
+# 크롤링 스크립트의 API 응답 캐시와 리포트.
+# 캐시는 할당량이 소진돼도 다음 날 이어서 크롤링할 수 있게 해준다.
 scripts/.cache/
+scripts/out/
