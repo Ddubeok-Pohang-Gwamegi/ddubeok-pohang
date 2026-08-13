@@ -16,7 +16,9 @@ import {
   BUS_CRUISE_KMH,
   BUS_DWELL_SECONDS,
   BUS_RURAL_KMH,
+  BUS_SPEED_KMH_BY_ROUTE_TYPE,
   DEFAULT_HEADWAY_MINUTES,
+  MAX_EXPECTED_WAIT_MINUTES,
   RURAL_SPACING_THRESHOLD_METERS,
 } from './config.js';
 
@@ -64,7 +66,10 @@ export function estimateRideSeconds({
     speedKmh = calibrated.speedKmh;
     source = 'calibrated';
   } else {
-    speedKmh = meanSpacingMeters > RURAL_SPACING_THRESHOLD_METERS ? BUS_RURAL_KMH : BUS_CRUISE_KMH;
+    const typeSpeed = BUS_SPEED_KMH_BY_ROUTE_TYPE[routeType] ?? BUS_CRUISE_KMH;
+    speedKmh = meanSpacingMeters >= RURAL_SPACING_THRESHOLD_METERS
+      ? Math.max(typeSpeed, BUS_RURAL_KMH)
+      : typeSpeed;
     source = 'default';
   }
 
@@ -130,6 +135,7 @@ export function foldCalibration(previous, sample, { alpha = 0.25 } = {}) {
  * @param {number} [route.intervalMinutes] 배차간격
  * @param {string} [route.firstBusTime] "0530"
  * @param {string} [route.lastBusTime]  "2230"
+ * @param {number} [route.realtimeBaseSeconds] 도착 API를 조회한 시각. 승차 정류장 도착시각과 다르다.
  * @param {number} [count] 예측할 개수
  */
 export function nextDepartures(nowSeconds, route, count = 3) {
@@ -138,6 +144,7 @@ export function nextDepartures(nowSeconds, route, count = 3) {
     intervalMinutes = null,
     firstBusTime = '',
     lastBusTime = '',
+    realtimeBaseSeconds = nowSeconds,
   } = route ?? {};
 
   const headwaySeconds = (Number.isFinite(intervalMinutes) && intervalMinutes > 0
@@ -169,7 +176,7 @@ export function nextDepartures(nowSeconds, route, count = 3) {
   realtime.forEach((offset) => {
     if (departures.length < count) {
       departures.push({
-        etaSeconds: nowSeconds + offset,
+        etaSeconds: realtimeBaseSeconds + offset,
         source: 'realtime',
         confidence: 'high',
       });
@@ -178,9 +185,10 @@ export function nextDepartures(nowSeconds, route, count = 3) {
 
   // 2) 부족한 만큼은 배차간격으로 이어서 투영한다.
   //    마지막으로 아는 차 이후로 headway마다 온다고 가정한다.
+  const expectedWaitSeconds = Math.min(headwaySeconds / 2, MAX_EXPECTED_WAIT_MINUTES * 60);
   let cursor = departures.length > 0
     ? departures[departures.length - 1].etaSeconds
-    : nowSeconds;
+    : nowSeconds - headwaySeconds + expectedWaitSeconds;
   const projectedSource = departures.length > 0 ? 'headway-after-realtime' : 'headway';
   // 배차간격조차 모르면 신뢰도를 최하로 떨어뜨린다.
   const projectedConfidence = headwayKnown ? 'medium' : 'low';

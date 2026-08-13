@@ -18,10 +18,71 @@ export const LABELS = {
   TAXI_WIN: '택시가 이득',
   NO_TRANSFER: '환승 없이',
   RELIABLE: '확실한 길',
+  ALTERNATIVE_BUS: '다른 버스',
 };
 
 /** '예쁜 길 산책' 라벨을 붙일 최소 경관 점수. */
 const SCENIC_THRESHOLD = 0.55;
+const ALTERNATIVE_BUS_MAX_DELAY_SECONDS = 15 * 60;
+const ALTERNATIVE_BUS_MAX_EXTRA_WALK_METERS = {
+  high: 1200,
+  moderate: 700,
+  low: 250,
+};
+const ALTERNATIVE_BUS_MAX_ROUTES = 3;
+
+function busRouteKey(plan) {
+  return plan.legs
+    .filter((leg) => leg.mode === 'bus')
+    .map((leg) => String(leg.routeNumber || leg.routeId || '')
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .trim())
+    .join('>');
+}
+
+function displayOptionKey(plan) {
+  const routeKey = busRouteKey(plan);
+  return routeKey ? `${plan.kind}:${routeKey}` : `kind:${plan.kind}`;
+}
+
+/**
+ * 가장 빠른 버스와 시간 차이가 작고 걷기가 과도하게 늘지 않는 서로 다른 노선을 남긴다.
+ * 같은 노선의 하차 지점만 다른 후보는 하나로 묶는다.
+ */
+export function selectNearbyTransitAlternatives(plans, {
+  maxDelaySeconds = ALTERNATIVE_BUS_MAX_DELAY_SECONDS,
+  maxExtraWalkMeters,
+  maxRoutes = ALTERNATIVE_BUS_MAX_ROUTES,
+  weights = null,
+} = {}) {
+  const walkingPreference = weights?.walkingPreference ?? 'moderate';
+  const allowedExtraWalk = Number.isFinite(maxExtraWalkMeters)
+    ? maxExtraWalkMeters
+    : ALTERNATIVE_BUS_MAX_EXTRA_WALK_METERS[walkingPreference]
+      ?? ALTERNATIVE_BUS_MAX_EXTRA_WALK_METERS.moderate;
+  const transit = plans
+    .filter((plan) => plan.legs.some((leg) => leg.mode === 'bus'))
+    .filter((plan) => !plan.legs.some((leg) => leg.mode === 'taxi'))
+    .sort((left, right) => left.arriveAt - right.arriveAt || left.walkMeters - right.walkMeters);
+  const compliant = weights ? transit.filter((plan) => !violatesWalkLimits(plan, weights)) : transit;
+  const eligible = compliant.length > 0 ? compliant : transit;
+  const fastest = eligible[0];
+  if (!fastest) return [];
+
+  const selected = [];
+  const routeKeys = new Set();
+  for (const plan of eligible) {
+    if (plan.arriveAt > fastest.arriveAt + maxDelaySeconds) continue;
+    if (plan.walkMeters > fastest.walkMeters + allowedExtraWalk) continue;
+    if (plan.transfers > fastest.transfers + 1) continue;
+    const key = busRouteKey(plan);
+    if (!key || routeKeys.has(key)) continue;
+    routeKeys.add(key);
+    selected.push(plan);
+    if (selected.length >= maxRoutes) break;
+  }
+  return selected;
+}
 
 /**
  * 택시 지배 규칙.
@@ -77,14 +138,26 @@ export function rankAndLabel(plans, weights) {
     labels: [],
   }));
 
-  const transitPlans = scored.filter((plan) => plan.legs.some((leg) => leg.mode === 'bus'));
+  const hasTaxi = (plan) => plan.legs.some((leg) => leg.mode === 'taxi');
+  const transitPlans = scored.filter((plan) => (
+    plan.legs.some((leg) => leg.mode === 'bus') && !hasTaxi(plan)
+  ));
   const taxiOnly = scored.find((plan) => plan.kind === 'taxi');
 
   // 걷기 상한을 넘는 경로는 추천 후보에서 빼되 목록에서 지우지는 않는다.
   // "최소 걷기"를 고른 사람에게 30분 도보를 1번 카드로 주면 안 되지만,
   // 그런 선택지가 있다는 사실 자체는 알려줄 수 있다.
   const primary = scored.filter((plan) => !plan.exceedsWalkLimit);
-  const pool = primary.length > 0 ? primary : scored;
+  const taxiMode = weights.taxiMode ?? (weights.taxiAllowed ? 'allowed' : 'discouraged');
+  const nonTaxi = scored.filter((plan) => !hasTaxi(plan));
+  const compliantNonTaxi = nonTaxi.filter((plan) => !plan.exceedsWalkLimit);
+  const pool = taxiMode === 'allowed'
+    ? (primary.length > 0 ? primary : scored)
+    : compliantNonTaxi.length > 0
+      ? compliantNonTaxi
+      : nonTaxi.length > 0
+        ? nonTaxi
+        : (primary.length > 0 ? primary : scored);
 
   // 라벨 하나는 경로 하나만 차지한다. 한 경로가 여러 라벨을 받는 건 허용한다
   // (가장 빠르면서 가장 저렴할 수도 있다).
@@ -95,9 +168,25 @@ export function rankAndLabel(plans, weights) {
     assigned.set(plan, [...(assigned.get(plan) ?? []), label]);
   };
 
-  // 1. 추천 — 일반화 비용 최저. 항상 첫 카드.
-  const recommended = minBy(pool, (plan) => plan.cost);
+  // 1. 추천 — 일반화 비용 최저. 단, "최소 걷기"는 허용된 교통수단 중
+  // 실제 도보 시간이 가장 짧은 경로를 우선한다.
+  // 장소나 노선이 아니라 사용자가 선택한 이동 선호를 추천 결과에 반영하는 규칙이다.
+  const lowWalkPool = weights.walkingPreference === 'low'
+    ? (taxiMode === 'allowed' ? scored : nonTaxi)
+    : [];
+  const recommended = lowWalkPool.length > 0
+    ? [...lowWalkPool].sort((left, right) => (
+      left.walkSeconds - right.walkSeconds
+      || left.cost - right.cost
+      || left.arriveAt - right.arriveAt
+    ))[0]
+    : minBy(pool, (plan) => plan.cost);
   claimUnique(recommended, LABELS.RECOMMENDED);
+
+  // 비슷한 시간에 도착하는 서로 다른 버스는 한 경로가 모든 라벨을 독점해도 함께 보여준다.
+  selectNearbyTransitAlternatives(transitPlans, { weights }).slice(1).forEach((plan) => {
+    assigned.set(plan, [...(assigned.get(plan) ?? []), LABELS.ALTERNATIVE_BUS]);
+  });
 
   // 2~5. 각 축의 최선.
   claimUnique(minBy(pool, (plan) => plan.arriveAt), LABELS.FASTEST);
@@ -117,7 +206,7 @@ export function rankAndLabel(plans, weights) {
   // 7. 택시가 이득 — 순위와 무관한 지배 규칙.
   const bestTransit = minBy(transitPlans, (plan) => plan.totalSeconds);
   const advantage = taxiAdvantage(taxiOnly, bestTransit);
-  if (advantage) {
+  if (advantage && taxiMode !== 'blocked') {
     claimUnique(taxiOnly, LABELS.TAXI_WIN);
     taxiOnly.taxiAdvantage = advantage;
   }
@@ -147,11 +236,18 @@ export function rankAndLabel(plans, weights) {
   });
 
   // 카드 정렬: 추천이 항상 1번, 나머지는 비용 순.
+  const displayedOptions = new Set();
   const cards = [...assigned.keys()]
     .sort((a, b) => {
       if (a.labels.includes(LABELS.RECOMMENDED)) return -1;
       if (b.labels.includes(LABELS.RECOMMENDED)) return 1;
       return a.cost - b.cost;
+    })
+    .filter((plan) => {
+      const key = displayOptionKey(plan);
+      if (displayedOptions.has(key)) return false;
+      displayedOptions.add(key);
+      return true;
     })
     .slice(0, SEARCH_LIMITS.maxCards);
 

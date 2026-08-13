@@ -5,11 +5,12 @@ const STORAGE_KEY = 'ddubeok.preferences.v1';
 const WALKING_PREFERENCES = ['high', 'moderate', 'low'];
 const BUDGETS = ['free', 'low', 'any'];
 const WALK_SPEEDS = ['slow', 'normal', 'fast'];
+const TAXI_MODES = ['blocked', 'discouraged', 'allowed'];
 
 const DEFAULT_PREFERENCES = {
   walkingPreference: 'moderate',
   budget: 'low',
-  taxiAllowed: false,
+  taxiMode: 'discouraged',
   walkSpeed: 'normal',
 };
 
@@ -24,7 +25,11 @@ export function normalizePreferences(raw) {
       ? raw.walkingPreference
       : DEFAULT_PREFERENCES.walkingPreference,
     budget: BUDGETS.includes(raw.budget) ? raw.budget : DEFAULT_PREFERENCES.budget,
-    taxiAllowed: typeof raw.taxiAllowed === 'boolean' ? raw.taxiAllowed : DEFAULT_PREFERENCES.taxiAllowed,
+    taxiMode: TAXI_MODES.includes(raw.taxiMode)
+      ? raw.taxiMode
+      : raw.taxiAllowed === true
+        ? 'allowed'
+        : 'discouraged',
     walkSpeed: WALK_SPEEDS.includes(raw.walkSpeed) ? raw.walkSpeed : DEFAULT_PREFERENCES.walkSpeed,
   };
 }
@@ -87,4 +92,5 @@ export const PREFERENCE_OPTIONS = {
   WALKING_PREFERENCES,
   BUDGETS,
   WALK_SPEEDS,
+  TAXI_MODES,
 };

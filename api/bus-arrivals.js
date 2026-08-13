@@ -5,7 +5,7 @@ export async function GET(request) {
     const params = new URL(request.url).searchParams;
     const result = await getBusArrivals(params.get('stopId'), params.get('routeId'));
     return Response.json(result, {
-      headers: { 'Cache-Control': 's-maxage=15, stale-while-revalidate=15' },
+      headers: { 'Cache-Control': 's-maxage=60, stale-while-revalidate=30' },
     });
   } catch (error) {
     const { status, body } = toSupplementaryErrorResponse(error);

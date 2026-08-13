@@ -54,14 +54,26 @@ export const TAXI_FARE = {
  *
  * 도심 22km/h는 정차·신호를 포함한 표정속도 기준이다.
  */
-export const BUS_CRUISE_KMH = 22;
+export const BUS_CRUISE_KMH = 28;
+
+/** 노선 유형별 기본 주행 속도. 특정 노선 번호가 아니라 TAGO의 공통 유형을 사용한다. */
+export const BUS_SPEED_KMH_BY_ROUTE_TYPE = {
+  급행버스: 36,
+  간선버스: 30,
+  순환버스: 28,
+  지선버스: 28,
+  마을버스: 26,
+};
 
 /** 정류장 간격이 넓으면 시외 구간으로 보고 더 빠른 속도를 적용한다. */
 export const BUS_RURAL_KMH = 38;
-export const RURAL_SPACING_THRESHOLD_METERS = 900;
+export const RURAL_SPACING_THRESHOLD_METERS = 600;
 
 /** 정류장당 정차 시간(초). 승하차 + 재출발. */
-export const BUS_DWELL_SECONDS = 20;
+export const BUS_DWELL_SECONDS = 12;
+
+/** 실시간·정류장별 시간표가 없을 때 기대 대기시간의 상한. */
+export const MAX_EXPECTED_WAIT_MINUTES = 20;
 
 /** 배차간격을 모르는 노선의 가정값(분). 이 경우 confidence는 low로 표시한다. */
 export const DEFAULT_HEADWAY_MINUTES = 30;

@@ -76,6 +76,10 @@ export {
 
 export { paretoFront } from './pareto.js';
 
-export { LABELS, rankAndLabel, taxiAdvantage } from './labels.js';
+export { LABELS, rankAndLabel, selectNearbyTransitAlternatives, taxiAdvantage } from './labels.js';
 
 export { ACCESSIBILITY_LABELS, computeAccessibility } from './accessibility.js';
+
+export { filterApproachingVehicles } from './vehicleDirection.js';
+
+export { firstBoardingTiming } from './boardingDisplay.js';

@@ -41,6 +41,36 @@ function splitByDirectionField(stops) {
   // 일부만 있으면 신뢰할 수 없다.
   if (stops.some((stop) => stop.direction === null || stop.direction === undefined)) return null;
 
+  const ordered = sortByOrder(stops);
+  const hasUniqueOrders = new Set(ordered.map((stop) => stop.order)).size === ordered.length;
+
+  // TAGO가 전체 운행 순서를 1..N으로 주고 방향 전환 지점만 표시하는 노선은
+  // 다음 방향의 첫 정류장이 이전 방향의 실제 종점이다. 두 패턴이 그 경계 정류장을
+  // 공유해야 방향 전환 직전 승객이 종점까지 갈 수 있다.
+  if (hasUniqueOrders) {
+    const runs = [];
+    ordered.forEach((stop) => {
+      const current = runs[runs.length - 1];
+      if (!current || current.direction !== stop.direction) {
+        runs.push({ direction: stop.direction, stops: [stop] });
+      } else {
+        current.stops.push(stop);
+      }
+    });
+
+    if (runs.length === directions.size && runs.every((run) => run.stops.length >= 2)) {
+      return runs.map((run, index) => {
+        const nextBoundary = runs[index + 1]?.stops[0];
+        return {
+          direction: run.direction,
+          stops: nextBoundary ? [...run.stops, nextBoundary] : run.stops,
+          confidence: 'high',
+          routable: true,
+        };
+      });
+    }
+  }
+
   const groups = [...directions].sort().map((direction) => ({
     direction,
     stops: sortByOrder(stops.filter((stop) => stop.direction === direction)),
@@ -173,7 +203,7 @@ export function splitPatterns(stops, { splitAtOrder = null } = {}) {
     const tail = ordered.filter((stop) => stop.order >= splitAtOrder);
     if (head.length >= 2 && tail.length >= 2) {
       return [
-        { direction: 0, stops: head, confidence: 'high', routable: true },
+        { direction: 0, stops: [...head, tail[0]], confidence: 'high', routable: true },
         { direction: 1, stops: tail, confidence: 'high', routable: true },
       ];
     }

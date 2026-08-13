@@ -1,9 +1,13 @@
+import { getVerifiedOpenLicenseImage } from '../src/data/verifiedOpenLicenseImages.js';
+
 const PHOTO_GALLERY_BASE = 'https://apis.data.go.kr/B551011/PhotoGalleryService1';
+const KOR_SERVICE_BASE = 'https://apis.data.go.kr/B551011/KorService2';
 const DURUNUBI_BASE = 'https://apis.data.go.kr/B551011/Durunubi';
 const RELATED_TOUR_BASE = 'https://apis.data.go.kr/B551011/TarRlteTarService1';
 const BUS_STATION_BASE = 'https://apis.data.go.kr/1613000/BusSttnInfoInqireService';
 const BUS_ROUTE_BASE = 'https://apis.data.go.kr/1613000/BusRouteInfoInqireService';
 const BUS_ARRIVAL_BASE = 'https://apis.data.go.kr/1613000/ArvlInfoInqireService';
+const BUS_LOCATION_BASE = 'https://apis.data.go.kr/1613000/BusLcInfoInqireService';
 const KAKAO_LOCAL_BASE = 'https://dapi.kakao.com/v2/local/search/keyword.json';
 
 const POHANG_CITY_CODE = '37010';
@@ -18,7 +22,186 @@ const VERIFIED_PHOTO_SEARCH_ALIASES = new Map([
   ['화진해수욕장', ['포항 화진해수욕장', '화진']],
   ['이가리닻전망대', ['포항 이가리닻전망대', '이가리 닻 전망대']],
   ['오도1리해수욕장', ['오도리해수욕장', '오도해수욕장']],
+  ['구룡포일본인가옥거리', ['구룡포 일본인 가옥거리', '구룡포 근대문화역사거리']],
 ]);
+const VERIFIED_KOR_IMAGE_SEARCH_ALIASES = new Map([
+  ['죽도시장', ['포항 죽도시장']],
+  ['영일대해수욕장', ['포항 영일대해수욕장']],
+  ['환호공원스페이스워크', ['환호공원', '포항 스페이스워크']],
+  ['해상스카이워크', ['포항 해상스카이워크']],
+  ['구룡포일본인가옥거리', ['구룡포 일본인 가옥거리']],
+  ['구룡포시장', ['구룡포장 (3, 8일)', '구룡포장 (3,8일)']],
+].map(([spotName, aliases]) => [normalizeSearchName(spotName), aliases]));
+const VERIFIED_OPEN_LICENSE_IMAGES = new Map([
+  ['송도해수욕장', {
+    title: 'POSCO viewed at Songdo beach',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/POSCO.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:POSCO.jpg',
+    author: 'Narnars0',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['영일민속박물관', {
+    title: '영일민속박물관',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%EC%98%81%EC%9D%BC%EB%AF%BC%EC%86%8D%EB%B0%95%EB%AC%BC%EA%B4%80.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:%EC%98%81%EC%9D%BC%EB%AF%BC%EC%86%8D%EB%B0%95%EB%AC%BC%EA%B4%80.jpg',
+    author: '문화포털',
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  }],
+  ['영일대공원', {
+    title: 'Yeongildae Pavilion on September 19th, 2016',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Yeongildae_Pavilion_on_September_19th%2C_2016.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Yeongildae_Pavilion_on_September_19th,_2016.jpg',
+    author: 'Choi2451',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['환호공원스페이스워크', {
+    title: 'SpaceWalk (walkable sculpture, Pohang 2021) Mutter Genth 01',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/SpaceWalk_%28walkable_sculpture%2C_Pohang_2021%29_Mutter_Genth_01.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:SpaceWalk_(walkable_sculpture,_Pohang_2021)_Mutter_Genth_01.jpg',
+    author: 'Fixateur',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }],
+  ['상생의손', {
+    title: 'Pohang Homigot2',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Homigot2.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Homigot2.jpg',
+    author: 'Lswhandsome',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['오어사', {
+    title: '오어사 전경',
+    imageUrl: 'https://www.pohang.go.kr/phtour/data/board/7/904/202210261047_BI5ya10.JPG',
+    sourceUrl: 'https://www.pohang.go.kr/phtour/board/view.do?menu_idx=106&board_idx=904&manage_idx=7',
+    author: '경상북도 포항시',
+    license: '공공누리 출처표시',
+    licenseUrl: 'https://www.kogl.or.kr/info/licenseType1.do',
+  }],
+  ['포항시외버스터미널', {
+    title: 'Pohang Bus Terminal',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Bus_Terminal.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Bus_Terminal.jpg',
+    author: 'SuperSean219',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }],
+  ['포항고속버스터미널', {
+    title: 'Pohang express bus terminal 20170429',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_express_bus_terminal_20170429.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_express_bus_terminal_20170429.jpg',
+    author: '커뷰',
+    license: 'CC BY 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+  }],
+  ['영일만항', {
+    title: 'Pohang Yeongil New Port View1',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Yeongil_New_Port_View1.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Yeongil_New_Port_View1.jpg',
+    author: 'Wtbnt',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }],
+  ['포항영일신항만', {
+    title: 'Pohang Yeongil New Port Gate',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Yeongil_New_Port_Gate.png?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Yeongil_New_Port_Gate.png',
+    author: 'Wtbnt',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }],
+  ['영일대전망대', {
+    title: 'Yeongildae Pavilion on September 19th, 2016',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Yeongildae_Pavilion_on_September_19th%2C_2016.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Yeongildae_Pavilion_on_September_19th,_2016.jpg',
+    author: 'Choi2451',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['국립등대박물관', {
+    title: 'Marine Museum Homigot',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Marine_Museum_Homigot.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Marine_Museum_Homigot.jpg',
+    author: 'Paul Bailey',
+    license: 'CC BY-SA 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/',
+  }],
+  ['보경사12폭포', {
+    title: 'Waterfalls in South Korea',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Waterfalls_in_South_Korea.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Waterfalls_in_South_Korea.jpg',
+    author: 'Heather Carreiro',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }],
+  ['포항역', {
+    title: 'Pohang Station 20150505 121051',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Station_20150505_121051.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Station_20150505_121051.jpg',
+    author: '안우석',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['포항경주공항', {
+    title: 'Pohang Airport 20090502',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Airport_20090502.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Airport_20090502.jpg',
+    author: 'nsq',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['포항운하', {
+    title: 'Pohang canal',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_canal.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_canal.jpg',
+    author: 'Dlcl5213',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  }],
+  ['화진해수욕장', {
+    title: 'Hwajin Beach, Pohang',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Hwajin_Beach%2C_Pohang.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Hwajin_Beach,_Pohang.jpg',
+    author: 'Choi2451',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['죽천해수욕장', {
+    title: 'Pohang Jukcheon Beach',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Pohang_Jukcheon_Beach.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pohang_Jukcheon_Beach.jpg',
+    author: 'Roadgo',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['죽도어시장', {
+    title: '죽도어시장내부181115',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%EC%A3%BD%EB%8F%84%EC%96%B4%EC%8B%9C%EC%9E%A5%EB%82%B4%EB%B6%80181115.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:%EC%A3%BD%EB%8F%84%EC%96%B4%EC%8B%9C%EC%9E%A5%EB%82%B4%EB%B6%80181115.jpg',
+    author: 'Cramk777',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  }],
+  ['포항흥해향교이팝나무군락', {
+    title: '포항 흥해향교 이팝나무 군락',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/%ED%8F%AC%ED%95%AD_%ED%9D%A5%ED%95%B4%ED%96%A5%EA%B5%90_%EC%9D%B4%ED%8C%9D%EB%82%98%EB%AC%B4_%EA%B5%B0%EB%9D%BD.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:%ED%8F%AC%ED%95%AD_%ED%9D%A5%ED%95%B4%ED%96%A5%EA%B5%90_%EC%9D%B4%ED%8C%9D%EB%82%98%EB%AC%B4_%EA%B5%B0%EB%9D%BD.jpg',
+    author: '국가유산청(구 문화재청)',
+    license: '공공누리 제1유형',
+    licenseUrl: 'https://www.kogl.or.kr/info/licenseType1.do',
+  }],
+  ['구룡포일본인가옥거리', {
+    title: 'Guryongpo Japanese House Street 20240113 001',
+    imageUrl: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Guryongpo_Japanese_House_Street_20240113_001.jpg?width=1280',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Guryongpo_Japanese_House_Street_20240113_001.jpg',
+    author: 'Mobius6',
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  }],
+].map(([spotName, image]) => [normalizeSearchName(spotName), image]));
 
 export class SupplementaryApiError extends Error {
   constructor(message, { code = 'UPSTREAM_ERROR', status = 502 } = {}) {
@@ -176,6 +359,19 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+function distanceInMeters(from, to) {
+  const toRadians = (degrees) => degrees * (Math.PI / 180);
+  const latitudeDelta = toRadians(to.lat - from.lat);
+  const longitudeDelta = toRadians(to.lng - from.lng);
+  const fromLatitude = toRadians(from.lat);
+  const toLatitude = toRadians(to.lat);
+  const haversine = (
+    Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(fromLatitude) * Math.cos(toLatitude) * Math.sin(longitudeDelta / 2) ** 2
+  );
+  return 6371000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
 function getItems(payload) {
   const item = payload?.response?.body?.items?.item;
   if (!item) return [];
@@ -244,24 +440,27 @@ function previousYearMonth(date = new Date()) {
 export async function getPhotoCandidates(keywordValue) {
   const keyword = requireText(keywordValue, '검색어');
   const searchTerms = buildPhotoSearchTerms(keyword);
-  const searchResults = await Promise.allSettled(searchTerms.map(async (searchTerm) => {
-    const payload = await requestKto(PHOTO_GALLERY_BASE, 'gallerySearchList1', {
-      keyword: searchTerm,
-      arrange: 'A',
-      numOfRows: '1000',
-    });
-    return {
-      searchTerm,
-      upstreamTotalCount: getTotalCount(payload),
-      items: getItems(payload),
-    };
-  }));
-  const successfulResults = searchResults
-    .filter((result) => result.status === 'fulfilled')
-    .map((result) => result.value);
+  const successfulResults = [];
+  let firstSearchError;
+  for (const searchTerm of searchTerms) {
+    try {
+      const payload = await requestKto(PHOTO_GALLERY_BASE, 'gallerySearchList1', {
+        keyword: searchTerm,
+        arrange: 'A',
+        numOfRows: '200',
+      });
+      successfulResults.push({
+        searchTerm,
+        upstreamTotalCount: getTotalCount(payload),
+        items: getItems(payload),
+      });
+    } catch (error) {
+      firstSearchError ??= error;
+    }
+  }
 
   if (successfulResults.length === 0) {
-    throw searchResults[0]?.reason ?? new SupplementaryApiError('사진 API 검색에 실패했습니다.');
+    throw firstSearchError ?? new SupplementaryApiError('사진 API 검색에 실패했습니다.');
   }
 
   const candidates = successfulResults
@@ -308,6 +507,132 @@ export async function getPhotoCandidates(keywordValue) {
     ),
     totalCount: candidates.length,
     photos: candidates,
+  };
+}
+
+export async function getTourSpotImageMatch(options = {}) {
+  const name = requireText(options.name, '장소명');
+  const district = requireText(options.district, '행정구역', 30);
+  const lat = requireCoordinate(options.lat, '위도', -90, 90);
+  const lng = requireCoordinate(options.lng, '경도', -180, 180);
+  const districtKeyword = /남구/.test(district) ? '남구' : (/북구/.test(district) ? '북구' : '');
+  if (!districtKeyword) {
+    throw new SupplementaryApiError('행정구역이 올바르지 않습니다.', {
+      code: 'INVALID_PARAMETER',
+      status: 400,
+    });
+  }
+
+  const verifiedOpenImage = getVerifiedOpenLicenseImage(name)
+    ?? VERIFIED_OPEN_LICENSE_IMAGES.get(normalizeSearchName(name));
+  if (verifiedOpenImage) {
+    return {
+      source: 'verified-open-license',
+      provider: verifiedOpenImage.provider ?? 'Wikimedia Commons',
+      fetchedAt: new Date().toISOString(),
+      match: {
+        name,
+        distanceMeters: 0,
+      },
+      images: verifiedOpenImage.images ?? [verifiedOpenImage.imageUrl],
+      credits: {
+        title: verifiedOpenImage.title,
+        sourceUrl: verifiedOpenImage.sourceUrl,
+        author: verifiedOpenImage.author,
+        license: verifiedOpenImage.license,
+        licenseUrl: verifiedOpenImage.licenseUrl,
+      },
+    };
+  }
+
+  const aliases = VERIFIED_KOR_IMAGE_SEARCH_ALIASES.get(normalizeSearchName(name)) ?? [];
+  const searchTerms = [name, ...aliases]
+    .filter((term, index, all) => term && all.indexOf(term) === index);
+  const acceptedNames = new Set(searchTerms.map(normalizeSearchName));
+  const successfulResults = [];
+  let firstSearchError;
+  for (const keyword of searchTerms) {
+    try {
+      const payload = await requestKto(KOR_SERVICE_BASE, 'searchKeyword2', {
+        keyword,
+        areaCode: '35',
+        sigunguCode: '23',
+        arrange: 'O',
+        numOfRows: '100',
+      });
+      successfulResults.push(getItems(payload));
+    } catch (error) {
+      firstSearchError ??= error;
+    }
+  }
+
+  if (successfulResults.length === 0) {
+    throw firstSearchError ?? new SupplementaryApiError('장소 사진 검색에 실패했습니다.');
+  }
+
+  const match = successfulResults
+    .flat()
+    .filter((item) => (
+      acceptedNames.has(normalizeSearchName(item.title))
+      && String(item.addr1 ?? '').includes(`포항시 ${districtKeyword}`)
+    ))
+    .map((item) => ({
+      item,
+      lat: toNumber(item.mapy),
+      lng: toNumber(item.mapx),
+    }))
+    .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng))
+    .map((candidate) => ({
+      ...candidate,
+      distance: distanceInMeters({ lat, lng }, candidate),
+    }))
+    .filter((candidate) => candidate.distance <= 3000)
+    .sort((a, b) => (
+      Number(Boolean(b.item.firstimage)) - Number(Boolean(a.item.firstimage))
+      || a.distance - b.distance
+    ))[0];
+
+  if (!match) {
+    return {
+      source: 'live',
+      provider: '한국관광공사 KorService2',
+      fetchedAt: new Date().toISOString(),
+      match: null,
+      images: [],
+    };
+  }
+
+  let detailImages = [];
+  try {
+    const detailPayload = await requestKto(KOR_SERVICE_BASE, 'detailImage2', {
+      contentId: match.item.contentid,
+      imageYN: 'Y',
+      numOfRows: '100',
+    });
+    detailImages = getItems(detailPayload)
+      .flatMap((item) => [item.originimgurl, item.smallimageurl])
+      .map(normalizeHttps)
+      .filter(Boolean);
+  } catch {
+    // The verified first image can still be used when the gallery lookup fails.
+  }
+
+  const images = [match.item.firstimage, match.item.firstimage2, ...detailImages]
+    .map(normalizeHttps)
+    .filter(Boolean)
+    .filter((url, index, all) => all.indexOf(url) === index);
+
+  return {
+    source: 'live',
+    provider: '한국관광공사 KorService2',
+    fetchedAt: new Date().toISOString(),
+    match: {
+      contentId: String(match.item.contentid ?? ''),
+      name: match.item.title ?? '',
+      address: [match.item.addr1, match.item.addr2].filter(Boolean).join(' ').trim(),
+      distanceMeters: Math.round(match.distance),
+    },
+    images,
   };
 }
 
@@ -583,6 +908,38 @@ export async function getBusArrivals(stopIdValue, routeIdValue) {
     routeId: routeId || null,
     totalCount: arrivals.length,
     arrivals,
+  };
+}
+
+export async function getBusLocations(routeIdValue) {
+  const routeId = requireIdentifier(routeIdValue, '노선 ID');
+  const payload = await requestTago(BUS_LOCATION_BASE, 'getRouteAcctoBusLcList', {
+    cityCode: POHANG_CITY_CODE,
+    routeId,
+    numOfRows: '100',
+  });
+  const vehicles = getItems(payload)
+    .map((item) => ({
+      routeId,
+      routeNumber: String(item.routenm ?? ''),
+      routeType: item.routetp ?? '',
+      vehicleNumber: String(item.vehicleno ?? ''),
+      lat: toNumber(item.gpslati),
+      lng: toNumber(item.gpslong),
+      stopId: String(item.nodeid ?? ''),
+      stopName: item.nodenm ?? '',
+      stopOrder: toNumber(item.nodeord),
+    }))
+    .filter((vehicle) => Number.isFinite(vehicle.lat) && Number.isFinite(vehicle.lng));
+
+  return {
+    source: 'live',
+    provider: '국토교통부 TAGO 버스위치정보',
+    fetchedAt: new Date().toISOString(),
+    realtime: true,
+    routeId,
+    totalCount: vehicles.length,
+    vehicles,
   };
 }
 

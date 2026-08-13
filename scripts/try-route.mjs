@@ -6,7 +6,7 @@
  *   npm run try:route -- --walk=slow        걷는 속도 바꾸기 (slow|normal|fast)
  *   npm run try:route -- --budget=free      예산 성향 (free|low|any)
  *   npm run try:route -- --walk-pref=low    걷기 선호 (low|moderate|high)
- *   npm run try:route -- --taxi             택시 허용
+ *   npm run try:route -- --taxi-mode=blocked 택시 비허용 (blocked|discouraged|allowed)
  *   npm run try:route -- --at=14:30         출발 시각
  *
  * public/data/pohang-transit-graph.json이 있으면 실제 노선망을 쓰고,
@@ -37,7 +37,7 @@ const flag = (name, fallback) => {
 const walkProfileKey = flag('walk', 'normal');
 const budget = flag('budget', 'low');
 const walkingPreference = flag('walk-pref', 'moderate');
-const taxiAllowed = args.includes('--taxi');
+const taxiMode = flag('taxi-mode', args.includes('--taxi') ? 'allowed' : 'discouraged');
 const departTime = flag('at', '10:00');
 const showDebug = args.includes('--debug');
 
@@ -106,12 +106,13 @@ try {
   destination = demo.destination;
 }
 
-const weights = buildWeights({ walkingPreference, budget, taxiAllowed });
+const weights = buildWeights({ walkingPreference, budget, taxiMode });
 const walkSpeed = WALK_PROFILES[walkProfileKey] ?? WALK_PROFILES.normal;
 
 console.log('='.repeat(68));
 console.log(`  ${origin.name} → ${destination.name}`);
-console.log(`  ${departTime} 출발 · 걷기 ${walkingPreference} · 예산 ${budget} · 택시 ${taxiAllowed ? '허용' : '억제'} · 걸음 ${walkProfileKey}`);
+const taxiModeLabel = { blocked: '비허용', discouraged: '억제', allowed: '허용' };
+console.log(`  ${departTime} 출발 · 걷기 ${walkingPreference} · 예산 ${budget} · 택시 ${taxiModeLabel[weights.taxiMode]} · 걸음 ${walkProfileKey}`);
 if (!usingRealGraph) {
   console.log('  ⚠️  실제 노선망이 없어 데모 데이터를 씁니다 (npm run build:transit-graph)');
 }

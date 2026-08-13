@@ -11,7 +11,7 @@
  */
 
 import { SEARCH_LIMITS, TAXI_BRIDGE_WAIT_THRESHOLD_SECONDS } from './config.js';
-import { generalizedCost, violatesWalkLimits } from './cost.js';
+import { generalizedCost } from './cost.js';
 import { haversineMeters, walkMeters } from './geo.js';
 import { findStopsNear, patternsThroughStop, stopsForSpot } from './graph.js';
 import { materializePlan, planSignature } from './plan.js';
@@ -116,12 +116,14 @@ export function planCandidates({
     plans,
   );
 
-  // --- 2. 택시 전용. 항상 계산한다. ★ 실패사례 2의 후보가 여기서 나온다 ------
-  tryStructure(
-    { kind: 'taxi', steps: [{ type: 'taxi', from: origin, to: destination, label: '택시로 이동' }] },
-    ctx,
-    plans,
-  );
+  // --- 2. 택시 전용. 비허용이면 후보 자체를 만들지 않는다. ------------------
+  if (weights.taxiMode !== 'blocked') {
+    tryStructure(
+      { kind: 'taxi', steps: [{ type: 'taxi', from: origin, to: destination, label: '택시로 이동' }] },
+      ctx,
+      plans,
+    );
+  }
 
   // --- 3. 접근/이탈 정류장 --------------------------------------------------
   const originStops = accessStops(graph, origin, {
@@ -189,14 +191,16 @@ export function planCandidates({
     .reduce((best, plan) => (best === null || plan.arriveAt < best.arriveAt ? plan : best), null);
 
   collectTransferPlans({
-    graph, origin, destination, originStops, ctx, weights, budget, plans, diagnostics, bestDirect,
+    graph, origin, destination, originStops, ctx, budget, plans, diagnostics, bestDirect,
   });
 
   // --- 6. 택시 브리지 ------------------------------------------------------
   // 접근/이탈 도보가 과하거나 대기가 긴 경우에만 검토한다.
-  collectTaxiBridgePlans({
-    graph, origin, destination, originStops, ctx, weights, plans, walkSpeed,
-  });
+  if (weights.taxiMode !== 'blocked') {
+    collectTaxiBridgePlans({
+      graph, origin, destination, originStops, ctx, weights, plans, walkSpeed,
+    });
+  }
 
   diagnostics.budgetExhausted = budget.spent >= budget.limit;
   diagnostics.evaluated = budget.spent;
@@ -213,7 +217,7 @@ export function planCandidates({
 
 /** 1회 환승 경로. 직통이 없거나 나쁠 때 특히 중요하다. */
 function collectTransferPlans({
-  graph, origin, destination, originStops, ctx, weights, budget, plans, diagnostics, bestDirect,
+  graph, origin, destination, originStops, ctx, budget, plans, diagnostics, bestDirect,
 }) {
   const maxFirstRideSeconds = SEARCH_LIMITS.maxTransferInVehicleMinutes * 60;
   const intermediates = [];
@@ -266,7 +270,8 @@ function collectTransferPlans({
           const pattern2 = graph.routes[second.routeIndex]?.patterns?.[second.patternIndex];
           if (!pattern2) continue;
 
-          const alights = collectAlightCandidates(graph, pattern2, second.seq, destination, budget);
+          const alights = collectAlightCandidates(graph, pattern2, second.seq, destination, budget)
+            .sort((left, right) => left.egressMeters - right.egressMeters);
           diagnostics.transferCandidates += alights.length;
 
           for (const alight of alights.slice(0, 2)) {
@@ -297,7 +302,9 @@ function collectTransferPlans({
             if (!plan) continue;
             // 직통보다 나쁜 환승은 볼 이유가 없다.
             if (bestDirect && plan.arriveAt >= bestDirect.arriveAt) continue;
-            if (violatesWalkLimits(plan, weights)) continue;
+            // 걷기 선호 상한은 후보를 없애는 조건이 아니라 최종 추천 조건이다.
+            // 여기서 삭제하면 "최소 걷기"일수록 이용 가능한 환승 버스가 사라져
+            // 오히려 전 구간 도보만 남을 수 있다.
             plans.push(plan);
           }
         }

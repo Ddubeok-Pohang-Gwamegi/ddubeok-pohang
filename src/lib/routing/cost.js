@@ -56,8 +56,9 @@ const SCENIC_RELIEF = 0.6;
 /** 도보 저항의 하한. 경관이 아무리 좋아도 걷기는 공짜가 아니다. */
 const MIN_WALK_AVERSION = 0.4;
 
-/** 택시를 허용하지 않았을 때의 비용 배수. 금지가 아니라 억제다 — 카드는 나온다. */
+/** 택시를 억제했을 때의 비용 배수. 비허용은 후보 생성 단계에서 제외한다. */
 const TAXI_DISCOURAGED_MULTIPLIER = 3.0;
+const TAXI_MODES = ['blocked', 'discouraged', 'allowed'];
 
 /**
  * 사용자 선호도를 숫자 가중치로 변환한다.
@@ -65,23 +66,32 @@ const TAXI_DISCOURAGED_MULTIPLIER = 3.0;
  * @param {object} preferences
  * @param {string} [preferences.walkingPreference] 'high' | 'moderate' | 'low'
  * @param {string} [preferences.budget] 'free' | 'low' | 'any'
- * @param {boolean} [preferences.taxiAllowed]
+ * @param {'blocked'|'discouraged'|'allowed'} [preferences.taxiMode]
+ * @param {boolean} [preferences.taxiAllowed] 이전 저장값·호출부 호환용
  */
 export function buildWeights({
   walkingPreference = 'moderate',
   budget = 'low',
-  taxiAllowed = false,
+  taxiMode,
+  taxiAllowed,
 } = {}) {
   const walk = WALKING_PREFERENCES[walkingPreference] ?? WALKING_PREFERENCES.moderate;
   const money = BUDGET_PREFERENCES[budget] ?? BUDGET_PREFERENCES.low;
+
+  const normalizedTaxiMode = TAXI_MODES.includes(taxiMode)
+    ? taxiMode
+    : taxiAllowed === true
+      ? 'allowed'
+      : 'discouraged';
 
   return {
     ...walk,
     ...money,
     waitPenalty: WAIT_PENALTY,
     scenicRelief: SCENIC_RELIEF,
-    taxiAllowance: taxiAllowed ? 1.0 : TAXI_DISCOURAGED_MULTIPLIER,
-    taxiAllowed,
+    taxiAllowance: normalizedTaxiMode === 'allowed' ? 1.0 : TAXI_DISCOURAGED_MULTIPLIER,
+    taxiMode: normalizedTaxiMode,
+    taxiAllowed: normalizedTaxiMode === 'allowed',
     walkingPreference,
     budget,
   };
@@ -165,4 +175,5 @@ export const COST_CONSTANTS = {
   SCENIC_RELIEF,
   MIN_WALK_AVERSION,
   TAXI_DISCOURAGED_MULTIPLIER,
+  TAXI_MODES,
 };

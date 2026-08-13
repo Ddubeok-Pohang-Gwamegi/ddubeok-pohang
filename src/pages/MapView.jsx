@@ -51,8 +51,6 @@ function getMarkerPresentation(spot) {
   if (spot.spotRole === 'general_spot') return { variant: 'general', symbol: '📍' };
   return { variant: 'support', symbol: 'ℹ️' };
 }
-const spotEnrichmentCache = new Map();
-
 // ─── 커스텀 마커 아이콘 ───
 function createMarkerIcon(label, type, isActive, isCourseMode) {
   const activeClass = isActive ? 'active' : '';
@@ -102,6 +100,7 @@ function MapView() {
   const activeCourse = courseIdParam ? getCourseById(courseIdParam) : null;
 
   const [activeSpot, setActiveSpot] = useState(null);
+  const spotSelectionRequestRef = useRef(0);
   const kakaoMapRef = useRef(null);
   const [showCourseDropdown, setShowCourseDropdown] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -251,14 +250,24 @@ function MapView() {
   };
 
   const handleSpotClick = (spot, stepInfo = null, moveMap = true) => {
-    setActiveSpot({ ...spot, ...(stepInfo ?? {}) });
+    const selectionRequest = spotSelectionRequestRef.current + 1;
+    spotSelectionRequestRef.current = selectionRequest;
     if (moveMap && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
       kakaoMapRef.current?.flyTo(spot.lat, spot.lng);
     }
     setShowCourseDropdown(false);
-    // 주소·이미지가 빈 장소를 카카오 장소검색으로 보완하던 블록이 있었으나
-    // loadSpotEnrichment 구현이 존재하지 않아 마커 클릭마다 ReferenceError가 발생했다.
-    // POIDetail.jsx의 enrichGenericSpot이 상세 화면에서 같은 보완을 이미 수행한다.
+    const openSpot = (enrichment = {}) => {
+      if (!isMountedRef.current || spotSelectionRequestRef.current !== selectionRequest) return;
+      const enrichedSpot = { ...spot, ...enrichment };
+      if (enrichment.image) {
+        setTourSpots((current) => current.map((item) => (
+          item.id === spot.id ? { ...item, ...enrichment } : item
+        )));
+      }
+      setActiveSpot({ ...enrichedSpot, ...(stepInfo ?? {}) });
+    };
+
+    openSpot();
   };
 
   const handleCourseSelect = (courseId) => {
@@ -325,6 +334,9 @@ function MapView() {
           address: step.spot.address,
           image: step.spot.image,
           thumbnail: step.spot.thumbnail,
+          copyrightType: step.spot.copyrightType,
+          images: step.spot.images,
+          photoCredits: step.spot.photoCredits,
           usage: step.spot.usage,
           spotRole: step.spot.spotRole,
           categoryLabel: step.spot.categoryLabel,
@@ -346,11 +358,11 @@ function MapView() {
   };
 
   const handleTimelineClick = (stepInfo) => {
-    const spot = stepInfo.spot;
-    setActiveSpot({ ...spot, order: stepInfo.order, duration: stepInfo.duration, transit: stepInfo.transit });
-    if (Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
-      kakaoMapRef.current?.flyTo(spot.lat, spot.lng);
-    }
+    handleSpotClick(stepInfo.spot, {
+      order: stepInfo.order,
+      duration: stepInfo.duration,
+      transit: stepInfo.transit,
+    });
   };
 
   // ── 바텀 시트 드래그 로직 (자유 이동 + 양끝 스냅) ──
@@ -764,7 +776,10 @@ function MapView() {
           {activeSpot && (
             <SpotBottomSheet
               spot={activeSpot}
-              onClose={() => setActiveSpot(null)}
+              onClose={() => {
+                spotSelectionRequestRef.current += 1;
+                setActiveSpot(null);
+              }}
               onAddToCourse={!isCourseMode ? handleAddToCustomCourse : undefined}
             />
           )}

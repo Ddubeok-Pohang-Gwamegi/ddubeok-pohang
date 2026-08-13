@@ -449,6 +449,10 @@
   padding: 12px;
 }
 
+.spot-card-img.preserve-image {
+  background-color: #e9edf5;
+}
+
 .spot-card-img.no-image {
   background: linear-gradient(145deg, #eef2f7, #d8dee8);
 }

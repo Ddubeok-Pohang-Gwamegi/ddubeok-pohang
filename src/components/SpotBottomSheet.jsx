@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus } from 'lucide-react';
+import { requiresOriginalImageAspect } from '../services/tourSpots';
 import './SpotBottomSheet.css';
 
 function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
@@ -29,7 +30,7 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
 
         {/* 스팟 이미지 */}
         <div
-          className="sheet-image"
+          className={`sheet-image ${requiresOriginalImageAspect(spot) ? 'preserve-image' : ''}`}
           style={{ backgroundImage: `url(${spot.image})` }}
         >
         <div className="sheet-image-overlay">

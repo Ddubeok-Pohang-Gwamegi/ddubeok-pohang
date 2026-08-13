@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Navigation } from 'lucide-react';
 import { ALL_SPOTS, getSpotById } from '../data/spots';
 import { ALL_COURSES } from '../data/courses';
-import { loadTourSpotDetail, loadTourSpots } from '../services/tourSpots';
-import { loadPhotoCandidates } from '../services/supplementaryApis';
+import { loadTourSpots, requiresOriginalImageAspect } from '../services/tourSpots';
 import './Home.css';
 
 const NORTH_DISTRICT = '\uBD81\uAD6C';
@@ -12,71 +11,6 @@ const SOUTH_DISTRICT = '\uB0A8\uAD6C';
 
 function getSpotImage(spot) {
   return spot.image || spot.thumbnail || '';
-}
-
-function checkImageUrl(url, timeoutMs = 5000) {
-  return new Promise((resolve) => {
-    if (!url) {
-      resolve(false);
-      return;
-    }
-
-    const image = new Image();
-    const timeoutId = window.setTimeout(() => {
-      image.onload = null;
-      image.onerror = null;
-      resolve(false);
-    }, timeoutMs);
-
-    image.onload = () => {
-      window.clearTimeout(timeoutId);
-      resolve(true);
-    };
-    image.onerror = () => {
-      window.clearTimeout(timeoutId);
-      resolve(false);
-    };
-    image.src = url;
-  });
-}
-
-async function findFirstWorkingImage(urls) {
-  const candidates = urls
-    .filter(Boolean)
-    .filter((url, index, all) => all.indexOf(url) === index)
-    .slice(0, 30);
-  const results = await Promise.all(candidates.map(async (url) => ({
-    url,
-    works: await checkImageUrl(url),
-  })));
-  return results.find((result) => result.works)?.url ?? '';
-}
-
-async function resolveMissingSpotImage(spot) {
-  const detailCandidates = [];
-
-  if (/^\d+$/.test(String(spot.contentId ?? ''))) {
-    try {
-      const detailPayload = await loadTourSpotDetail(spot.contentId);
-      detailCandidates.push(
-        detailPayload.spot?.image,
-        ...(detailPayload.spot?.gallery ?? []),
-      );
-    } catch {
-      // PhotoGallery aliases below remain available when detail lookup fails.
-    }
-  }
-
-  try {
-    const photoPayload = await loadPhotoCandidates(spot.name);
-    detailCandidates.push(
-      ...(photoPayload.photos ?? []).map((photo) => photo.imageUrl),
-    );
-  } catch {
-    // The common fallback image remains available when every API lookup fails.
-  }
-
-  return findFirstWorkingImage(detailCandidates);
 }
 
 function getDistrictTopSpots(spots, districtKeyword) {
@@ -110,9 +44,12 @@ function PopularSpotsSection({ title, spots, status }) {
               className="spot-card-mini"
             >
               <div
-                className={`spot-card-img ${imageUrl ? '' : 'no-image'}`}
+                className={`spot-card-img ${imageUrl ? '' : 'no-image'} ${requiresOriginalImageAspect(spot) ? 'preserve-image' : ''}`}
                 style={imageUrl ? {
-                  background: `linear-gradient(to top, rgba(0,0,0,0.4), transparent), url('${imageUrl}') center/cover`,
+                  backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.4), transparent), url('${imageUrl}')`,
+                  backgroundPosition: 'center',
+                  backgroundSize: requiresOriginalImageAspect(spot) ? 'cover, contain' : 'cover',
+                  backgroundRepeat: 'no-repeat',
                 } : undefined}
               >
                 {!imageUrl && <span className="spot-image-pending">사진 준비 중</span>}
@@ -157,19 +94,6 @@ function Home() {
         setTourSpots(rankedSpots);
         setTourSpotsStatus('ready');
 
-        rankedSpots
-          .filter((spot) => !spot.image && !spot.thumbnail)
-          .forEach((spot) => {
-            resolveMissingSpotImage(spot)
-              .then((imageUrl) => {
-                if (cancelled) return;
-                if (!imageUrl) return;
-                setTourSpots((current) => current.map((item) => (
-                  item.id === spot.id ? { ...item, image: imageUrl, thumbnail: imageUrl } : item
-                )));
-              })
-              .catch(() => {});
-          });
       })
       .catch(() => {
         if (!cancelled) {
