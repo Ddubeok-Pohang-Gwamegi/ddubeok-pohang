@@ -1,6 +1,12 @@
 import { Footprints, Bus, Car, Clock } from 'lucide-react';
 import { formatDuration, formatKrw } from '../../lib/routeFormat';
+import { firstBoardingTiming } from '../../lib/routing/boardingDisplay';
 import './route.css';
+
+function formatRemaining(seconds) {
+  if (seconds <= 30) return '곧 도착';
+  return `${Math.max(1, Math.ceil(seconds / 60))}분`;
+}
 
 /**
  * 경로 구간 세로 타임라인.
@@ -8,10 +14,15 @@ import './route.css';
  * MapView의 `.timeline` CSS는 재사용하지 않는다 — 편집모드(드래그 정렬, 삭제)와
  * 엉켜 있어서 여기서 필요 없는 상태·핸들러까지 끌려온다 (plan.md 참고).
  */
-function RouteLegList({ legs }) {
+function RouteLegList({ legs, realtimeElapsedSeconds = 0 }) {
+  const firstTiming = firstBoardingTiming(legs, realtimeElapsedSeconds);
+  const firstWaitIndex = legs.findIndex((leg) => leg.mode === 'wait');
+
   return (
     <ol className="route-leg-list">
-      {legs.map((leg, index) => (
+      {legs.map((leg, index) => {
+        const isFirstWait = index === firstWaitIndex;
+        return (
         <li key={index} className={`route-leg route-leg-${leg.mode}`}>
           {leg.mode === 'walk' && (
             <>
@@ -30,11 +41,19 @@ function RouteLegList({ legs }) {
               <span className="route-leg-icon"><Clock size={18} /></span>
               <div className="route-leg-body">
                 <p>
-                  {leg.stop?.name}에서 {formatDuration(leg.seconds)} 대기
+                  {isFirstWait && firstTiming?.source === 'realtime'
+                    ? `버스 도착까지 ${formatRemaining(firstTiming.busArrivalSeconds)}`
+                    : `${leg.stop?.name}에서 ${formatDuration(leg.seconds)} 대기`}
                   <span className="route-leg-sub-inline">
                     {' '}({leg.source === 'realtime' ? '실시간' : '배차 기준'})
                   </span>
                 </p>
+                {isFirstWait && firstTiming?.source === 'realtime' && (
+                  <span className="route-leg-sub route-leg-wait-breakdown">
+                    도보 {formatRemaining(firstTiming.accessWalkSeconds)} · 정류장 도착 후{' '}
+                    {formatRemaining(firstTiming.stationWaitSeconds)} 대기
+                  </span>
+                )}
                 {leg.missedCount > 0 && (
                   <span className="route-leg-warning">
                     ⚠️ {leg.missedCount}대는 걸어서 도착하면 이미 떠난 뒤예요 — 다음 차를 기준으로 안내해요
@@ -69,7 +88,8 @@ function RouteLegList({ legs }) {
             </>
           )}
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }

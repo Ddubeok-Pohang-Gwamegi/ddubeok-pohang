@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 
 import KakaoMap from '../components/KakaoMap';
 import RouteLegList from '../components/route/RouteLegList';
@@ -15,9 +15,17 @@ import {
   dedupePlans,
   paretoFront,
   planCandidates,
+  planSignature,
   rankAndLabel,
+  refineWithRealtime,
+  selectNearbyTransitAlternatives,
 } from '../lib/routing/index.js';
 import { formatClock, formatDuration, timeStringToSeconds } from '../lib/routeFormat';
+import {
+  loadLocationsForPlan,
+  loadRealtimeArrivalsForPlans,
+  shouldUseRealtime,
+} from '../services/transitRealtime';
 import './RouteDetail.css';
 
 const MODE_COLOR = {
@@ -25,6 +33,15 @@ const MODE_COLOR = {
   taxi: '#e14a26',
   bus: '#0055d4',
 };
+const REALTIME_REFRESH_COOLDOWN_MS = 60_000;
+
+function formatUpdateAge(observedAtMs, nowMs) {
+  if (!Number.isFinite(observedAtMs)) return '';
+  const seconds = Math.max(0, Math.floor((nowMs - observedAtMs) / 1000));
+  if (seconds < 30) return '방금 갱신';
+  if (seconds < 90) return '1분 전';
+  return `${Math.floor(seconds / 60)}분 전`;
+}
 
 function decodePlace(raw, nameRaw, tourSpots) {
   if (!raw) return null;
@@ -41,7 +58,7 @@ function decodePlace(raw, nameRaw, tourSpots) {
  * 경로 상세.
  *
  * URL(from/to/at)로부터 RoutePlanner와 똑같은 계산을 다시 돌려 카드 목록을 재현하고,
- * :index번째 카드를 보여준다. 카드를 별도로 들고 다니지 않는 이유는 URL 하나가 질의를
+ * 경로 서명이 있으면 같은 경로를, 이전 URL이면 :index번째 카드를 보여준다. 카드를 별도로 들고 다니지 않는 이유는 URL 하나가 질의를
  * 완전히 기술해야 새로고침·공유가 안전하기 때문이다(계산은 수 ms라 재계산 비용은 무시할 만하다).
  */
 function RouteDetail() {
@@ -52,6 +69,9 @@ function RouteDetail() {
 
   const [tourSpots, setTourSpots] = useState([]);
   const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
+  const [realtimeState, setRealtimeState] = useState(null);
+  const [vehicleState, setVehicleState] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -72,8 +92,8 @@ function RouteDetail() {
   );
   const departTime = searchParams.get('at');
 
-  const cards = useMemo(() => {
-    if (!origin || !destination || graphState.status !== 'ready') return [];
+  const calculation = useMemo(() => {
+    if (!origin || !destination || graphState.status !== 'ready') return null;
     const weights = buildWeights(preferences);
     const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
     const departAtSeconds = timeStringToSeconds(departTime);
@@ -85,12 +105,174 @@ function RouteDetail() {
       weights,
       walkSpeed,
     });
-    const baseline = plans.filter((plan) => plan.kind === 'walk' || plan.kind === 'taxi');
-    const front = paretoFront(dedupePlans(plans), { alwaysKeep: baseline });
-    return rankAndLabel(front, weights).cards;
+    return {
+      plans,
+      weights,
+      realtimeEligible: shouldUseRealtime(departAtSeconds),
+      routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed },
+    };
   }, [origin, destination, departTime, preferences, graphState]);
 
-  const card = cards[Number(index)];
+  useEffect(() => {
+    if (!calculation?.realtimeEligible || calculation.plans.length === 0) {
+      setRealtimeState(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const requestedAtMs = Date.now();
+    setRealtimeState({ calculation, plans: null, status: 'loading', requestedAtMs });
+
+    loadRealtimeArrivalsForPlans(calculation.plans)
+      .then(({ arrivalsByStopId, arrivalCount, observedAtMs, realtimeBaseSeconds }) => {
+        if (cancelled) return;
+        if (arrivalCount === 0) {
+          setRealtimeState({ calculation, plans: null, status: 'unavailable', requestedAtMs });
+          return;
+        }
+        setRealtimeState({
+          calculation,
+          plans: refineWithRealtime(
+            calculation.plans,
+            arrivalsByStopId,
+            { ...calculation.routingContext, realtimeBaseSeconds },
+          ),
+          status: 'live',
+          observedAtMs,
+          requestedAtMs,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setRealtimeState({ calculation, plans: null, status: 'unavailable', requestedAtMs });
+      });
+
+    return () => { cancelled = true; };
+  }, [calculation]);
+
+  const initialCards = useMemo(() => {
+    if (!calculation) return [];
+    const deduped = dedupePlans(calculation.plans);
+    const baseline = deduped.filter((plan) => plan.kind === 'walk' || plan.kind === 'taxi');
+    const alternatives = selectNearbyTransitAlternatives(deduped, { weights: calculation.weights });
+    const front = paretoFront(deduped, { alwaysKeep: [...baseline, ...alternatives] });
+    return rankAndLabel(front, calculation.weights).cards;
+  }, [calculation]);
+
+  const cards = useMemo(() => {
+    if (!calculation) return [];
+    if (realtimeState?.calculation !== calculation || !realtimeState.plans) return initialCards;
+    const deduped = dedupePlans(realtimeState.plans);
+    const baseline = deduped.filter((plan) => plan.kind === 'walk' || plan.kind === 'taxi');
+    const alternatives = selectNearbyTransitAlternatives(deduped, { weights: calculation.weights });
+    const front = paretoFront(deduped, { alwaysKeep: [...baseline, ...alternatives] });
+    return rankAndLabel(front, calculation.weights).cards;
+  }, [calculation, initialCards, realtimeState]);
+
+  const selectedSignature = searchParams.get('plan');
+  const fallbackIndex = Number(index);
+  const card = (selectedSignature
+    ? cards.find((candidate) => planSignature(candidate) === selectedSignature)
+      ?? initialCards.find((candidate) => planSignature(candidate) === selectedSignature)
+    : null)
+    ?? cards[Number.isInteger(fallbackIndex) ? fallbackIndex : 0]
+    ?? initialCards[Number.isInteger(fallbackIndex) ? fallbackIndex : 0];
+  const cardHasBus = card?.legs.some((leg) => leg.mode === 'bus') ?? false;
+  const cardSignature = card ? planSignature(card) : '';
+
+  useEffect(() => {
+    if (!card || !calculation?.realtimeEligible || !card.legs.some((leg) => leg.mode === 'bus')) {
+      setVehicleState(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setVehicleState({ cardSignature, vehicles: [], status: 'loading' });
+    loadLocationsForPlan(card, graphState.graph)
+      .then((result) => {
+        if (!cancelled) setVehicleState({ cardSignature, ...result, status: 'live' });
+      })
+      .catch(() => {
+        if (!cancelled) setVehicleState({ cardSignature, vehicles: [], status: 'unavailable' });
+      });
+    return () => { cancelled = true; };
+    // 같은 승하차 경로는 실시간 재계산으로 객체가 바뀌어도 위치 API를 다시 자동 호출하지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardSignature, calculation?.realtimeEligible, graphState.graph]);
+
+  useEffect(() => {
+    if (!Number.isFinite(realtimeState?.observedAtMs) && !Number.isFinite(realtimeState?.requestedAtMs)) {
+      return undefined;
+    }
+    setNowMs(Date.now());
+    const timerId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timerId);
+  }, [realtimeState?.observedAtMs, realtimeState?.requestedAtMs]);
+
+  const busMarkers = useMemo(() => {
+    if (vehicleState?.cardSignature !== cardSignature) return [];
+    return (vehicleState?.vehicles ?? []).map((vehicle, vehicleIndex) => {
+      const routeNumber = String(vehicle?.routeNumber ?? '').replace(/\(.*\)$/, '') || '버스';
+      return {
+        spot: {
+          id: `__bus-${vehicle?.routeId ?? 'unknown'}-${vehicle?.vehicleNumber || vehicleIndex}`,
+          lat: vehicle?.lat,
+          lng: vehicle?.lng,
+          name: `${routeNumber}${routeNumber === '버스' ? '' : '번'} · ${vehicle?.stopName || '운행 중'}`,
+          type: 'bus',
+        },
+        label: routeNumber,
+        variant: 'live-bus',
+        active: true,
+        dimmed: false,
+      };
+    }).filter((marker) => Number.isFinite(Number(marker.spot.lat)) && Number.isFinite(Number(marker.spot.lng)));
+  }, [cardSignature, vehicleState]);
+
+  const refreshCooldownSeconds = Math.max(
+    0,
+    Math.ceil(((realtimeState?.requestedAtMs ?? 0) + REALTIME_REFRESH_COOLDOWN_MS - nowMs) / 1000),
+  );
+  const realtimeElapsedSeconds = realtimeState?.status === 'live'
+    && Number.isFinite(realtimeState.observedAtMs)
+    ? Math.max(0, (nowMs - realtimeState.observedAtMs) / 1000)
+    : 0;
+
+  const handleRealtimeRefresh = async () => {
+    if (!cardHasBus || refreshCooldownSeconds > 0 || realtimeState?.status === 'refreshing') return;
+    const requestedAtMs = Date.now();
+    setNowMs(requestedAtMs);
+    setRealtimeState((current) => ({
+      ...(current ?? { calculation, plans: null }),
+      status: 'refreshing',
+      requestedAtMs,
+    }));
+
+    const locationRequest = loadLocationsForPlan(card, graphState.graph, { force: true })
+      .then((result) => setVehicleState({ cardSignature, ...result, status: 'live' }))
+      .catch(() => setVehicleState({ cardSignature, vehicles: [], status: 'unavailable' }));
+
+    try {
+      const result = await loadRealtimeArrivalsForPlans([card], { maxRequests: 1, force: true });
+      if (result.arrivalCount === 0) {
+        setRealtimeState({ calculation, plans: null, status: 'unavailable', requestedAtMs });
+      } else {
+        setRealtimeState({
+          calculation,
+          plans: refineWithRealtime(
+            calculation.plans,
+            result.arrivalsByStopId,
+            { ...calculation.routingContext, realtimeBaseSeconds: result.realtimeBaseSeconds },
+          ),
+          status: 'live',
+          observedAtMs: result.observedAtMs,
+          requestedAtMs,
+        });
+      }
+    } catch {
+      setRealtimeState({ calculation, plans: null, status: 'unavailable', requestedAtMs });
+    }
+    await locationRequest;
+  };
 
   const mapPaths = useMemo(() => {
     if (!card) return [];
@@ -110,7 +292,11 @@ function RouteDetail() {
     [mapPaths],
   );
 
-  const backToPlanner = () => navigate(`/route?${searchParams.toString()}`);
+  const backToPlanner = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('plan');
+    navigate(`/route?${nextParams.toString()}`);
+  };
 
   if (!origin || !destination) {
     return (
@@ -160,21 +346,50 @@ function RouteDetail() {
         </div>
       </header>
 
-      {card.labels.length > 0 && (
+      {(card.labels ?? []).length > 0 && (
         <div className="route-detail-labels">
-          {card.labels.map((label) => <span key={label} className="route-card-label">{label}</span>)}
+          {(card.labels ?? []).map((label) => <span key={label} className="route-card-label">{label}</span>)}
         </div>
       )}
 
       <div className="route-detail-map">
-        <KakaoMap paths={mapPaths} fitBounds={fitBounds.length > 0 ? fitBounds : null} />
+        <KakaoMap
+          markers={busMarkers}
+          paths={mapPaths}
+          fitBounds={fitBounds.length > 0 ? fitBounds : null}
+        />
       </div>
+
+      {calculation?.realtimeEligible && cardHasBus && (
+        <div className={`route-realtime-status route-realtime-toolbar ${realtimeState?.status === 'live' ? 'is-live' : ''}`}>
+          <span>
+            {realtimeState?.status === 'live'
+              ? `● 실시간 · ${formatUpdateAge(realtimeState.observedAtMs, nowMs)} · 운행 차량 ${busMarkers.length}대`
+              : realtimeState?.status === 'loading' || realtimeState?.status === 'refreshing'
+                ? '실시간 버스 정보 반영 중…'
+                : '실시간 정보가 없어 배차 기준으로 안내합니다.'}
+          </span>
+          <button
+            type="button"
+            className="route-realtime-refresh"
+            onClick={handleRealtimeRefresh}
+            disabled={refreshCooldownSeconds > 0 || realtimeState?.status === 'loading' || realtimeState?.status === 'refreshing'}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            {realtimeState?.status === 'refreshing'
+              ? '갱신 중'
+              : refreshCooldownSeconds > 0
+                ? `${refreshCooldownSeconds}초 후 갱신`
+                : '새로고침'}
+          </button>
+        </div>
+      )}
 
       <div className="route-detail-summary">
         <span className="route-detail-duration">{formatDuration(card.totalSeconds)}</span>
         <FarePill krw={card.fareKrw} />
         <span>도보 {Math.round(card.walkMeters)}m</span>
-        <ConfidenceBadge confidence={card.confidence} />
+        <ConfidenceBadge legs={card.legs} />
       </div>
 
       {graphState.isDemo && (
@@ -189,7 +404,7 @@ function RouteDetail() {
       )}
 
       <div className="route-detail-legs">
-        <RouteLegList legs={card.legs} />
+        <RouteLegList legs={card.legs} realtimeElapsedSeconds={realtimeElapsedSeconds} />
       </div>
     </div>
   );

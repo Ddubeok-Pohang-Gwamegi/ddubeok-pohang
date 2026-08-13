@@ -48,15 +48,21 @@ finally {
 
   if ($isSafeTempPath -and (Test-Path -LiteralPath $resolvedDeployRoot)) {
     $removed = $false
-    for ($attempt = 1; $attempt -le 3 -and -not $removed; $attempt++) {
+    # Vercel/보안 프로그램이 종료 직후 파일 핸들을 잠시 잡고 있을 수 있다.
+    # 짧은 고정 재시도 대신 최대 약 15초 동안 점진적으로 기다린다.
+    $maxCleanupAttempts = 12
+    for ($attempt = 1; $attempt -le $maxCleanupAttempts -and -not $removed; $attempt++) {
       try {
         Remove-Item -LiteralPath $resolvedDeployRoot -Recurse -Force -ErrorAction Stop
-        $removed = $true
+        $removed = -not (Test-Path -LiteralPath $resolvedDeployRoot)
       }
       catch {
-        if ($attempt -lt 3) {
-          Start-Sleep -Seconds 1
-        }
+        $removed = $false
+      }
+
+      if (-not $removed -and $attempt -lt $maxCleanupAttempts) {
+        $delayMilliseconds = [Math]::Min(2000, 200 + ($attempt * 200))
+        Start-Sleep -Milliseconds $delayMilliseconds
       }
     }
 

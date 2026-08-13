@@ -10,6 +10,7 @@ async function fetchJson(path) {
 }
 
 const inFlightRequests = new Map();
+const liveResponseCache = new Map();
 
 function fetchStableJson(path) {
   if (!inFlightRequests.has(path)) {
@@ -17,6 +18,19 @@ function fetchStableJson(path) {
     inFlightRequests.set(path, request);
   }
   return inFlightRequests.get(path);
+}
+
+function fetchLiveJson(path, ttlMs = 20_000, force = false) {
+  if (force) liveResponseCache.delete(path);
+  const cached = liveResponseCache.get(path);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+
+  const promise = fetchJson(path).catch((error) => {
+    if (liveResponseCache.get(path)?.promise === promise) liveResponseCache.delete(path);
+    throw error;
+  });
+  liveResponseCache.set(path, { promise, expiresAt: Date.now() + ttlMs });
+  return promise;
 }
 
 function withParams(path, params) {
@@ -76,6 +90,14 @@ export function loadBusRouteStops(routeId) {
 
 export function loadBusArrivals(stopId, routeId) {
   return fetchJson(withParams('/api/bus-arrivals', { stopId, routeId }));
+}
+
+export function loadRealtimeBusArrivals(stopId, routeId, { force = false } = {}) {
+  return fetchLiveJson(withParams('/api/bus-arrivals', { stopId, routeId }), 60_000, force);
+}
+
+export function loadBusLocations(routeId, { force = false } = {}) {
+  return fetchLiveJson(withParams('/api/bus-locations', { routeId }), 60_000, force);
 }
 
 export function searchAdditionalPlaces(query, options = {}) {

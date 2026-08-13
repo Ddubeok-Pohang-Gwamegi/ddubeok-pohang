@@ -1,17 +1,18 @@
 # 뚜벅포항 길찾기 — 구현 TODO
 
 > 기준 문서: `history.md`, `plan.md`, 아키텍처 아티팩트 https://claude.ai/code/artifact/7b431db2-d666-4b04-af8f-a7fd6e5a6c76
-> 현재 상태(2026-07-30 갱신): 라우팅 코어 + **Phase 3 화면(UI) 완료**(데모 노선망 기준, 76개 테스트 통과). 노선망 실크롤링은 API 키가 없어 보류 중.
+> 현재 상태(2026-08-13 갱신): 실노선 그래프 + Phase 3 UI + Phase 4 실시간 도착·차량 위치 연동 완료, 91개 테스트 통과. 세부 구현은 [realtime-bus.md](./realtime-bus.md) 참고.
 
 ---
 
-## ⛔ 지금 API 키가 없어서 보류된 것 (먼저 확인)
+## 외부 API·운영 확인
 
-아래는 전부 **코드/설계가 막힌 게 아니라 외부 키가 없어서** 못 하는 작업이다. 키가 생기면 바로 이어서 하면 된다.
+TAGO 버스 API와 노선 그래프 생성에 필요한 공공데이터포털 키는 현재 사용 가능하다. 아래에는 운영 전 추가 확인이 필요한 항목만 남긴다.
 
-- [ ] **TAGO API 키 발급 및 `.env`에 `TAGO_API_KEY` 설정** — 이게 없으면 Phase 1(노선망 크롤링) 자체를 실행할 수 없다. 지금은 `src/lib/routing/demoGraph.js`의 데모 노선망(정류장 14개, 노선 2개)으로 전체 UI를 만들고 검증했다.
+- [x] **TAGO 버스 API 호출 확인** — 별도 `TAGO_API_KEY`가 없을 때 `KTO_TOUR_API_KEY`를 사용하는 폴백으로 포항 도착·위치 API 정상 응답 확인
 - [ ] **운영계정 상향 신청** — 개발계정 1,000회/일로는 전체 크롤(1,000~1,500회)에 1~2일 걸림. 승인 대기가 있으니 키 발급과 동시에 신청.
-- [ ] `KTO_TOUR_API_KEY` / `KAKAO_REST_API_KEY`를 로컬 `.env`에 설정 — 지금 로컬 개발 환경엔 이 키들도 없어서(운영 Vercel 환경엔 있는 것으로 보임, history.md §연결 기록 참고) `npm run dev`로 로컬에서 볼 때 카카오맵이 "JavaScript 키가 설정되지 않았습니다"로 뜨고, `/api/place-search`·`/api/tour-photo-candidates` 등이 500/404로 실패한다(정적 JSON 폴백은 정상 동작).
+- [x] 로컬 `.env.local`의 `KTO_TOUR_API_KEY`, `VITE_KAKAO_MAP_APP_KEY` 존재 확인
+- [ ] 카카오 서버 장소검색이 필요하면 로컬·Vercel에 `KAKAO_REST_API_KEY` 등록 확인
 - [ ] (이전 세션에서 조사한) 새 API 후보 4종 — 전부 **라이브 호출로 포항 데이터 존재 여부를 먼저 확인해야** 착수 가능. 위 키가 있어야 테스트 가능:
   - `KorWithService2`(무장애여행) — 교통약자 코스 확장용 실 필드 확인됨(`detailWithTour2`), 포항 콘텐츠 존재 여부 미확인
   - `Odii`(오디오가이드) — `audioUrl` mp3 링크 존재, 전국 표본에 포항 언급 없어 실제 커버리지 미확인
@@ -21,17 +22,25 @@
 
 ---
 
-## Phase 1 — 노선망 크롤링 (코드 완료, **API 키 대기로 미실행**)
+## Phase 1 — 노선망 크롤링 ✅ 완료
 
-- [ ] `npm run build:transit-graph` 실행
-- [ ] `npm run validate:transit-graph` — 5km 초과 점프 등 하드 게이트 통과 확인
-- [ ] `low` confidence 패턴 개수 확인 → 많으면 `src/data/transitPatternOverrides.json`으로 수동 보정
+- [x] `npm run build:transit-graph` 실행
+- [x] `npm run validate:transit-graph` — 정류장 2,006개, 노선 196개, 패턴 329개 통과
+- [x] 방향 confidence 확인 — high 329 / medium 0 / low 0
 - [ ] `scripts/validate-transit-graph.mjs`의 `REFERENCE_TRIPS` 6개 구간을 카카오맵 실측으로 채우기
-- [ ] 결과물 `public/data/pohang-transit-graph.json` 생성 확인 → `src/services/transitGraph.js`가 데모 대신 실그래프를 자동으로 쓰는지 확인(이미 폴백 로직 구현되어 있어 파일만 생기면 그대로 전환됨)
+- [x] `public/data/pohang-transit-graph.json` 생성 및 실그래프 로딩 확인
 
 ## Phase 2 — 라우팅 코어 ✅ 완료
 
-- [x] `src/lib/routing/` 11개 모듈 + `accessibility.js`, 76개 테스트 통과
+- [x] `src/lib/routing/` 라우팅 모듈 및 실시간 방향 필터, 91개 테스트 통과
+- [x] 방향 전환 종점 공유 — 공공 API의 연속 order에서 방향값이 바뀌는 첫 정류장을 이전 방향의 종점에도 포함. 기존 정적 그래프 122개 경계 보정
+- [x] 택시 선호를 `비허용 / 억제 / 허용`으로 분리. 비허용은 택시 후보 제외, 억제는 대중교통 우선
+- [x] 걷기 상한을 만족하는 버스가 없을 때 최선의 버스를 경고와 함께 보존
+- [x] 걷기 상한은 후보 삭제가 아닌 추천 단계에서 적용하고, `최소 걷기`는 허용된 교통수단 중 실제 도보가 가장 짧은 경로를 추천
+- [x] 가장 빠른 버스와 15분 이내인 서로 다른 노선 조합을 최대 3개 보존하고 `다른 버스`·노선 번호 표시. 장소·노선 하드코딩 없이 10개 지점의 왕복 90조합 검사(위반 0건)
+- [x] 동일 버스 번호 조합의 승하차 변형은 카드 하나로 통합
+- [x] 노선 유형별 차내속도·정차시간과 정적 첫 승차 기대 대기 보정
+- [x] 포항 전역 40개 장소·4개 시간대·6,240조합 검사 — 최소 걷기 역전, 동일 노선 중복, 택시 비허용 위반, 추천 누락, 시간값 오류 각 0건
 - [ ] (선택) `config.js`의 `// VERIFY` 값 실측 확인 — 버스요금/무료환승/택시요율/순항속도. **데모 전 필수.**
 
 ## Phase 3 — UI ✅ 완료 (2026-07-30, 데모 노선망 기준)
@@ -52,13 +61,20 @@
 
 - [x] **무한 렌더 루프**: `KakaoMap`의 `paths`/`markers`/`polylineCoordinates` 기본값이 매 렌더 새 배열 리터럴이라, Kakao 지도의 `idle` 이벤트 → `setMapRevision` 재렌더와 맞물려 무한 루프가 됐다. 모듈 스코프 `EMPTY_ARRAY` 상수로 고정하고, `MapView.jsx`의 `polylineCoords`도 `useMemo`로 감쌌다. **새 페이지에서 `KakaoMap`에 배열 prop을 넘길 때 항상 안정된 참조(useMemo 또는 모듈 상수)를 쓸 것.**
 
-## Phase 4 — 실시간 (미착수)
+## Phase 4 — 실시간 (기본 연동 완료)
 
-- [ ] `src/lib/routing/realtimeClient.js` 신규 작성 — 라우팅 코어 중 `fetch`를 쓰는 유일한 파일. 검색당 8회 이하로 제한
-- [ ] `search.js`의 `refineWithRealtime(plans, arrivalsByStopId, ctx)` 배선 (이미 존재, 호출부만 연결)
+- [x] `src/services/transitRealtime.js` 작성 — 검색당 도착정보 최대 2개, 선택 경로 첫 버스 위치정보 1개, 동시성 2로 제한
+- [x] `search.js`의 `refineWithRealtime(plans, arrivalsByStopId, ctx)` 배선
+- [x] `BusLcInfoInqireService` 위치 API 연결 및 경로 상세 차량 마커 표시
+- [x] 선택 패턴의 승차 정류장으로 접근 중인 차량만 남기는 상·하행 방향 필터
+- [x] 실시간 API 실패·0건 시 기존 배차 기준 경로 유지
+- [x] 도착 API의 `arrivalSeconds`를 정류장 도착시각이 아닌 API 조회시각에 더하도록 기준점 수정
 - [ ] `busTiming.js`의 `calibrationSampleFromArrival` EWMA 자가보정 배선
-- [ ] `RouteDetail.jsx`에 "N초 전 기준" 자동 갱신(30초, visible일 때만) — 지금은 실시간 미반영이라 새로고침 버튼도 일부러 안 넣었음(정직함 원칙 — 안 하는 걸 하는 것처럼 보이면 안 됨)
-- [ ] `supplementaryApis.js`의 `loadBusArrivals` 캐시 없는 구조는 **건드리지 말 것**
+- [x] `RouteDetail.jsx` 자동 API 반복 호출 제거, 선택 경로 수동 새로고침과 60초 쿨다운 적용
+- [x] 실시간 조회 사이에는 API 없이 버스 남은시간을 로컬 카운트다운하고 마지막 갱신 시각 표시
+- [x] 첫 버스 남은시간과 접근 도보·정류장 도착 후 대기를 구분해 표시하고 내부 확신도 문구를 실시간/배차 기준으로 교체
+- [x] 실시간 재정렬 뒤 상세 카드가 바뀌지 않도록 경로 서명을 URL에 저장
+- [x] `supplementaryApis.js`의 기존 `loadBusArrivals`는 캐시 없이 유지하고 길찾기 전용 캐시 로더를 분리
 
 ## Phase 5 — 경관·슬랙·택시브리지 (미착수)
 

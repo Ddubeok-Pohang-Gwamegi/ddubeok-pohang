@@ -56,6 +56,7 @@ export function materializePlan(structure, ctx) {
     calibration = null,
     scenicScoreFor = () => 0,
     at = new Date(),
+    realtimeBaseSeconds = departAtSeconds,
   } = ctx;
 
   const legs = [];
@@ -126,6 +127,9 @@ export function materializePlan(structure, ctx) {
       intervalMinutes: route.intervalMinutes,
       firstBusTime: route.firstBusTime,
       lastBusTime: route.lastBusTime,
+      // arrivalSeconds는 검색 시점부터 남은 시간이다. 정류장까지 걸은 뒤 시각에 더하면
+      // 실제보다 도착이 늦어져 이미 지나간 버스를 탈 수 있다고 오판한다.
+      realtimeBaseSeconds,
     });
 
     if (closed) return null; // 운행 시간대 밖. 이 경로는 성립하지 않는다.

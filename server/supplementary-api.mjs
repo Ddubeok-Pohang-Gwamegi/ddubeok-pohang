@@ -7,6 +7,7 @@ const RELATED_TOUR_BASE = 'https://apis.data.go.kr/B551011/TarRlteTarService1';
 const BUS_STATION_BASE = 'https://apis.data.go.kr/1613000/BusSttnInfoInqireService';
 const BUS_ROUTE_BASE = 'https://apis.data.go.kr/1613000/BusRouteInfoInqireService';
 const BUS_ARRIVAL_BASE = 'https://apis.data.go.kr/1613000/ArvlInfoInqireService';
+const BUS_LOCATION_BASE = 'https://apis.data.go.kr/1613000/BusLcInfoInqireService';
 const KAKAO_LOCAL_BASE = 'https://dapi.kakao.com/v2/local/search/keyword.json';
 
 const POHANG_CITY_CODE = '37010';
@@ -907,6 +908,38 @@ export async function getBusArrivals(stopIdValue, routeIdValue) {
     routeId: routeId || null,
     totalCount: arrivals.length,
     arrivals,
+  };
+}
+
+export async function getBusLocations(routeIdValue) {
+  const routeId = requireIdentifier(routeIdValue, '노선 ID');
+  const payload = await requestTago(BUS_LOCATION_BASE, 'getRouteAcctoBusLcList', {
+    cityCode: POHANG_CITY_CODE,
+    routeId,
+    numOfRows: '100',
+  });
+  const vehicles = getItems(payload)
+    .map((item) => ({
+      routeId,
+      routeNumber: String(item.routenm ?? ''),
+      routeType: item.routetp ?? '',
+      vehicleNumber: String(item.vehicleno ?? ''),
+      lat: toNumber(item.gpslati),
+      lng: toNumber(item.gpslong),
+      stopId: String(item.nodeid ?? ''),
+      stopName: item.nodenm ?? '',
+      stopOrder: toNumber(item.nodeord),
+    }))
+    .filter((vehicle) => Number.isFinite(vehicle.lat) && Number.isFinite(vehicle.lng));
+
+  return {
+    source: 'live',
+    provider: '국토교통부 TAGO 버스위치정보',
+    fetchedAt: new Date().toISOString(),
+    realtime: true,
+    routeId,
+    totalCount: vehicles.length,
+    vehicles,
   };
 }
 

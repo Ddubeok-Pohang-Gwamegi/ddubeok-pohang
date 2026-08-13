@@ -16,13 +16,18 @@ import {
   dedupePlans,
   paretoFront,
   planCandidates,
+  planSignature,
   rankAndLabel,
+  refineWithRealtime,
+  selectNearbyTransitAlternatives,
 } from '../lib/routing/index.js';
 import { timeStringToSeconds } from '../lib/routeFormat';
+import { loadRealtimeArrivalsForPlans, shouldUseRealtime } from '../services/transitRealtime';
 import './RoutePlanner.css';
 
 const WALKING_LABEL = { high: '많이 걷기', moderate: '적당히 걷기', low: '최소 걷기' };
 const BUDGET_LABEL = { free: '최대한 절약', low: '합리적으로', any: '시간이 더 중요' };
+const TAXI_LABEL = { blocked: '비허용', discouraged: '억제', allowed: '허용' };
 
 function nowAsHHMM() {
   const now = new Date();
@@ -118,24 +123,68 @@ function RoutePlanner() {
   useEffect(() => {
     if (!origin || !destination || graphState.status !== 'ready') {
       setPlanState({ status: 'idle', cards: [] });
-      return;
+      return undefined;
     }
+    let cancelled = false;
     const weights = buildWeights(preferences);
     const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
     const departAtSeconds = timeStringToSeconds(departTime);
-
+    const routingContext = {
+      graph: graphState.graph,
+      departAtSeconds,
+      weights,
+      walkSpeed,
+    };
     const { plans } = planCandidates({
       origin,
       destination,
-      departAtSeconds,
-      graph: graphState.graph,
-      weights,
-      walkSpeed,
+      ...routingContext,
     });
-    const baseline = plans.filter((plan) => plan.kind === 'walk' || plan.kind === 'taxi');
-    const front = paretoFront(dedupePlans(plans), { alwaysKeep: baseline });
-    const { cards } = rankAndLabel(front, weights);
-    setPlanState({ status: cards.length > 0 ? 'ready' : 'empty', cards });
+
+    const makeCards = (candidatePlans) => {
+      const deduped = dedupePlans(candidatePlans);
+      const baseline = deduped.filter((plan) => plan.kind === 'walk' || plan.kind === 'taxi');
+      const alternatives = selectNearbyTransitAlternatives(deduped, { weights });
+      const front = paretoFront(deduped, { alwaysKeep: [...baseline, ...alternatives] });
+      return rankAndLabel(front, weights);
+    };
+
+    const initial = makeCards(plans);
+    const hasBusPlans = initial.all.some((plan) => (
+      plan.legs.some((leg) => leg.mode === 'bus')
+    ));
+    const realtimeEligible = hasBusPlans && shouldUseRealtime(departAtSeconds);
+    setPlanState({
+      status: initial.cards.length > 0 ? 'ready' : 'empty',
+      cards: initial.cards,
+      realtime: realtimeEligible ? 'loading' : 'hidden',
+    });
+
+    if (!realtimeEligible || initial.cards.length === 0) return () => { cancelled = true; };
+
+    loadRealtimeArrivalsForPlans(initial.all)
+      .then(({ arrivalsByStopId, arrivalCount, realtimeBaseSeconds }) => {
+        if (cancelled) return;
+        if (arrivalCount === 0) {
+          setPlanState((current) => ({ ...current, realtime: 'unavailable' }));
+          return;
+        }
+        const refined = refineWithRealtime(plans, arrivalsByStopId, {
+          ...routingContext,
+          realtimeBaseSeconds,
+        });
+        const next = makeCards(refined);
+        setPlanState({
+          status: next.cards.length > 0 ? 'ready' : 'empty',
+          cards: next.cards,
+          realtime: 'live',
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setPlanState((current) => ({ ...current, realtime: 'unavailable' }));
+      });
+
+    return () => { cancelled = true; };
   }, [origin, destination, departTime, preferences, graphState]);
 
   const mapMarkers = useMemo(() => {
@@ -211,7 +260,7 @@ function RoutePlanner() {
             onClick={() => setShowPrefsPanel((value) => !value)}
           >
             {WALKING_LABEL[preferences.walkingPreference]} · {BUDGET_LABEL[preferences.budget]} ·
-            {' '}택시 {preferences.taxiAllowed ? '허용' : '억제'}
+            {' '}택시 {TAXI_LABEL[preferences.taxiMode] ?? '억제'}
             <ChevronDown size={14} className={showPrefsPanel ? 'rotated' : ''} />
           </button>
         </div>
@@ -251,20 +300,16 @@ function RoutePlanner() {
             <div className="route-prefs-row">
               <span className="route-prefs-row-label">택시</span>
               <div className="route-prefs-chip-group">
-                <button
-                  type="button"
-                  className={`route-prefs-chip ${!preferences.taxiAllowed ? 'active' : ''}`}
-                  onClick={() => updatePreferences({ taxiAllowed: false })}
-                >
-                  억제
-                </button>
-                <button
-                  type="button"
-                  className={`route-prefs-chip ${preferences.taxiAllowed ? 'active' : ''}`}
-                  onClick={() => updatePreferences({ taxiAllowed: true })}
-                >
-                  허용
-                </button>
+                {PREFERENCE_OPTIONS.TAXI_MODES.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`route-prefs-chip ${preferences.taxiMode === key ? 'active' : ''}`}
+                    onClick={() => updatePreferences({ taxiMode: key })}
+                  >
+                    {TAXI_LABEL[key]}
+                  </button>
+                ))}
               </div>
             </div>
             <div className="route-prefs-row">
@@ -296,13 +341,28 @@ function RoutePlanner() {
         ) : planState.status === 'empty' ? (
           <p className="route-planner-empty">이 조건으로는 경로를 찾지 못했어요. 걷기 선호나 택시 허용을 바꿔보세요.</p>
         ) : (
-          planState.cards.map((card, index) => (
-            <RouteOptionCard
-              key={index}
-              card={card}
-              onClick={() => navigate(`/route/plan/${index}?${searchParams.toString()}`)}
-            />
-          ))
+          <>
+            {planState.realtime === 'loading' && (
+              <p className="route-realtime-status">실시간 버스 도착정보 반영 중…</p>
+            )}
+            {planState.realtime === 'live' && (
+              <p className="route-realtime-status is-live">● 실시간 버스 도착정보 반영</p>
+            )}
+            {planState.realtime === 'unavailable' && (
+              <p className="route-realtime-status">실시간 정보가 없어 배차 기준으로 안내합니다.</p>
+            )}
+            {planState.cards.map((card, index) => (
+              <RouteOptionCard
+                key={planSignature(card)}
+                card={card}
+                onClick={() => {
+                  const nextParams = new URLSearchParams(searchParams);
+                  nextParams.set('plan', planSignature(card));
+                  navigate(`/route/plan/${index}?${nextParams.toString()}`);
+                }}
+              />
+            ))}
+          </>
         )}
       </div>
     </div>

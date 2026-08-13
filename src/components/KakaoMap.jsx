@@ -4,6 +4,7 @@ import { loadKakaoMaps } from '../lib/kakaoMaps';
 const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
 const CLUSTER_DISTANCE_PX = 64;
 const CLUSTER_MIN_SIZE = 2;
+const NOOP = () => {};
 // 호출부가 markers/paths를 안 넘기는 경우의 기본값. 매 렌더 새 배열 리터럴이면
 // 이걸 참조하는 useMemo/useEffect가 매번 재실행된다 — 반드시 모듈 스코프 상수로 둔다.
 const EMPTY_ARRAY = [];
@@ -81,7 +82,7 @@ const KakaoMap = forwardRef(function KakaoMap(
     polylineCoordinates = EMPTY_ARRAY,
     paths = EMPTY_ARRAY,
     fitBounds = null,
-    onMarkerClick = () => {},
+    onMarkerClick = NOOP,
   },
   ref,
 ) {

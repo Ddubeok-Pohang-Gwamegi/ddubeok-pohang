@@ -25,9 +25,11 @@ import { estimateRideSeconds, evaluateBoarding, nextDepartures, parseServiceTime
 import { busFare, taxiFare } from '../src/lib/routing/fare.js';
 import { hydrateGraph } from '../src/lib/routing/graph.js';
 import { dedupePlans, planCandidates } from '../src/lib/routing/search.js';
-import { LABELS, rankAndLabel, taxiAdvantage } from '../src/lib/routing/labels.js';
+import { LABELS, rankAndLabel, selectNearbyTransitAlternatives, taxiAdvantage } from '../src/lib/routing/labels.js';
 import { paretoFront } from '../src/lib/routing/pareto.js';
 import { computeAccessibility } from '../src/lib/routing/accessibility.js';
+import { filterApproachingVehicles } from '../src/lib/routing/vehicleDirection.js';
+import { firstBoardingTiming } from '../src/lib/routing/boardingDisplay.js';
 import { splitPatterns } from './lib/split-patterns.mjs';
 
 let passed = 0;
@@ -177,6 +179,25 @@ test('direction 필드가 있으면 그걸로 분리한다 (confidence high)', (
   assert.ok(patterns[0].stops.every((s) => s.direction === patterns[0].stops[0].direction));
 });
 
+test('연속 order의 방향 전환 정류장을 이전 방향 종점으로 공유한다', () => {
+  const up = makeLine(5, { prefix: 'U' }).map((stop, index) => ({
+    ...stop,
+    order: index + 1,
+    direction: 0,
+  }));
+  const down = makeLine(5, { prefix: 'D', lng: 129.3005 }).map((stop, index) => ({
+    ...stop,
+    order: index + 6,
+    direction: 1,
+  }));
+
+  const patterns = splitPatterns([...up, ...down]);
+  assert.equal(patterns.length, 2);
+  assert.equal(patterns[0].stops.at(-1).stopId, 'D0');
+  assert.equal(patterns[0].stops.length, 6);
+  assert.equal(patterns[1].stops.length, 5);
+});
+
 test('direction이 일부만 있으면 신뢰하지 않는다', () => {
   const stops = makeLine(10).map((s, i) => ({ ...s, direction: i < 5 ? 0 : null }));
   const patterns = splitPatterns(stops);
@@ -230,7 +251,7 @@ test('수동 보정(splitAtOrder)이 자동 판정보다 우선한다', () => {
   const patterns = splitPatterns(stops, { splitAtOrder: 11 });
   assert.equal(patterns.length, 2);
   assert.ok(patterns.every((p) => p.confidence === 'high'));
-  assert.equal(patterns[0].stops.length, 10);
+  assert.equal(patterns[0].stops.length, 11);
   assert.equal(patterns[1].stops.length, 10);
 });
 
@@ -319,6 +340,26 @@ test('버스: 무료환승 횟수를 초과하면 추가 요금', () => {
 
 section('busTiming.js — ★ 실패사례 1: 못 타는 버스');
 
+test('실시간 승차 표시는 버스 남은시간과 도보 후 대기를 분리한다', () => {
+  const timing = firstBoardingTiming([
+    { mode: 'walk', seconds: 5 * 60 },
+    { mode: 'wait', seconds: 16 * 60, source: 'realtime' },
+    { mode: 'bus', seconds: 20 * 60 },
+  ]);
+  assert.equal(timing.busArrivalSeconds, 21 * 60);
+  assert.equal(timing.accessWalkSeconds, 5 * 60);
+  assert.equal(timing.stationWaitSeconds, 16 * 60);
+});
+
+test('API 재호출 없이 경과시간만큼 첫 버스 남은시간을 줄인다', () => {
+  const timing = firstBoardingTiming([
+    { mode: 'walk', seconds: 5 * 60 },
+    { mode: 'wait', seconds: 16 * 60, source: 'realtime' },
+  ], 2 * 60);
+  assert.equal(timing.busArrivalSeconds, 19 * 60);
+  assert.equal(timing.stationWaitSeconds, 16 * 60);
+});
+
 test('parseServiceTime: "0530" → 5시간 30분', () => {
   assert.equal(parseServiceTime('0530'), 5 * 3600 + 30 * 60);
   assert.equal(parseServiceTime('2230'), 22 * 3600 + 30 * 60);
@@ -394,8 +435,19 @@ test('nextDepartures: 실시간이 없으면 배차간격으로 투영한다', (
   assert.equal(closed, false);
   assert.equal(departures.length, 3);
   assert.equal(departures[0].source, 'headway');
+  assert.equal(departures[0].etaSeconds, now + 10 * 60);
+  assert.equal(departures[1].etaSeconds, now + 30 * 60);
+});
+
+test('nextDepartures: 저빈도 노선의 정적 기대 대기는 20분을 넘기지 않는다', () => {
+  const now = 10 * 3600;
+  const { departures } = nextDepartures(now, {
+    intervalMinutes: 60,
+    firstBusTime: '0530',
+    lastBusTime: '2230',
+  }, 2);
   assert.equal(departures[0].etaSeconds, now + 20 * 60);
-  assert.equal(departures[1].etaSeconds, now + 40 * 60);
+  assert.equal(departures[1].etaSeconds, now + 80 * 60);
 });
 
 test('nextDepartures: 배차간격을 모르면 신뢰도가 low', () => {
@@ -420,6 +472,23 @@ test('nextDepartures: 실시간 뒤를 배차간격으로 이어붙인다', () =
   assert.equal(departures[0].etaSeconds, now + 180);
   assert.equal(departures[1].source, 'headway-after-realtime');
   assert.equal(departures[1].etaSeconds, now + 180 + 20 * 60);
+});
+
+test('nextDepartures: 실시간 도착은 정류장 도착시각이 아니라 API 조회시각을 기준으로 한다', () => {
+  const queryTime = 10 * 3600;
+  const arriveAtStop = queryTime + 10 * 60;
+  const { departures } = nextDepartures(arriveAtStop, {
+    arrivals: [{ arrivalSeconds: 180 }],
+    realtimeBaseSeconds: queryTime,
+    intervalMinutes: 20,
+    firstBusTime: '0530',
+    lastBusTime: '2230',
+  }, 1);
+  assert.equal(departures[0].etaSeconds, queryTime + 180);
+  assert.equal(evaluateBoarding({
+    arriveAtStopSeconds: arriveAtStop,
+    departures,
+  }).feasible, false);
 });
 
 test('nextDepartures: 운행 시간대 밖이면 closed', () => {
@@ -464,6 +533,55 @@ test('estimateRideSeconds: 표본이 부족한 보정값은 무시한다', () =>
   assert.equal(result.source, 'default');
 });
 
+test('estimateRideSeconds: 같은 구간이면 급행이 간선보다 빠르다', () => {
+  const express = estimateRideSeconds({
+    meters: 10000, stopCount: 20, meanSpacingMeters: 500, routeType: '급행버스',
+  });
+  const trunk = estimateRideSeconds({
+    meters: 10000, stopCount: 20, meanSpacingMeters: 500, routeType: '간선버스',
+  });
+  assert.ok(express.seconds < trunk.seconds);
+});
+
+section('vehicleDirection.js — 선택 경로 방향 차량 필터');
+
+test('승차 정류장으로 접근 중인 차량만 남기고 반대 방향·통과 차량은 제외한다', () => {
+  const graph = {
+    stops: [
+      { stopId: 'OUT-1' }, { stopId: 'OUT-2' }, { stopId: 'OUT-3' }, { stopId: 'OUT-4' },
+      { stopId: 'IN-1' }, { stopId: 'IN-2' }, { stopId: 'IN-3' }, { stopId: 'IN-4' },
+    ],
+    routes: [{
+      routeId: 'R302',
+      patterns: [
+        { stopIdx: [0, 1, 2, 3] },
+        { stopIdx: [4, 5, 6, 7] },
+      ],
+    }],
+  };
+  const plan = {
+    legs: [{
+      mode: 'bus',
+      routeId: 'R302',
+      routeIndex: 0,
+      patternIndex: 0,
+      boardSeq: 2,
+    }],
+  };
+  const vehicles = [
+    { vehicleNumber: 'approaching', routeId: 'R302', stopId: 'OUT-2' },
+    { vehicleNumber: 'at-stop', routeId: 'R302', stopId: 'OUT-3' },
+    { vehicleNumber: 'passed', routeId: 'R302', stopId: 'OUT-4' },
+    { vehicleNumber: 'opposite', routeId: 'R302', stopId: 'IN-2' },
+    { vehicleNumber: 'other-route', routeId: 'R900', stopId: 'OUT-2' },
+  ];
+
+  assert.deepEqual(
+    filterApproachingVehicles(vehicles, plan, graph).map((vehicle) => vehicle.vehicleNumber),
+    ['approaching', 'at-stop'],
+  );
+});
+
 // ---------------------------------------------------------------------------
 
 section('cost.js — ★ 실패사례 2·3·4: 가중 모델');
@@ -485,6 +603,14 @@ function fakePlan({
 }
 
 const MODERATE = buildWeights({ walkingPreference: 'moderate', budget: 'low', taxiAllowed: false });
+
+test('택시 설정은 비허용·억제·허용을 구분하고 이전 boolean 설정도 이관한다', () => {
+  assert.equal(buildWeights({ taxiMode: 'blocked' }).taxiMode, 'blocked');
+  assert.equal(buildWeights({ taxiMode: 'discouraged' }).taxiMode, 'discouraged');
+  assert.equal(buildWeights({ taxiMode: 'allowed' }).taxiMode, 'allowed');
+  assert.equal(buildWeights({ taxiAllowed: false }).taxiMode, 'discouraged');
+  assert.equal(buildWeights({ taxiAllowed: true }).taxiMode, 'allowed');
+});
 
 test('★ 실패사례 2: 택시 15분/6천원이 2시간 버스를 이긴다', () => {
   // 택시를 허용하지 않은(억제 ×3.0) 상태에서도 이겨야 한다.
@@ -601,6 +727,184 @@ test('택시 지배 규칙: 추가 비용이 너무 크면 발행하지 않는�
   const taxi = { totalSeconds: 20 * 60, fareKrw: 45000 };
   const transit = { totalSeconds: 90 * 60, fareKrw: 1500 };
   assert.equal(taxiAdvantage(taxi, transit), null);
+});
+
+test('시간 차이가 작은 서로 다른 버스는 대안으로 함께 남긴다', () => {
+  const transitPlan = ({ routeId, minutes, walkMeters, alight = 'END' }) => ({
+    ...fakePlan({ inVehicleMin: minutes - 10, waitMin: 5, walkMin: 5, busKrw: 1500 }),
+    kind: 'transit',
+    arriveAt: minutes * 60,
+    totalSeconds: minutes * 60,
+    fareKrw: 1500,
+    walkMeters,
+    scenicScore: 0,
+    confidence: 'medium',
+    legs: [
+      { mode: 'walk', seconds: 5 * 60, meters: walkMeters, scenicScore: 0 },
+      { mode: 'bus', seconds: (minutes - 10) * 60, routeId, routeNumber: routeId, boardStop: { stopId: 'START' }, alightStop: { stopId: alight } },
+      { mode: 'wait', seconds: 5 * 60, source: 'headway', confidence: 'medium' },
+    ],
+  });
+  const fastest = transitPlan({ routeId: '302', minutes: 40, walkMeters: 400 });
+  const otherRoute = transitPlan({ routeId: '209', minutes: 48, walkMeters: 700 });
+  const sameRouteOtherStop = transitPlan({ routeId: '302', minutes: 42, walkMeters: 450, alight: 'OTHER' });
+  const sameNumberOtherId = {
+    ...transitPlan({ routeId: '302-variant', minutes: 43, walkMeters: 430 }),
+    legs: transitPlan({ routeId: '302-variant', minutes: 43, walkMeters: 430 }).legs.map((leg) => (
+      leg.mode === 'bus' ? { ...leg, routeNumber: '302(기본)' } : leg
+    )),
+  };
+  const tooMuchWalking = transitPlan({ routeId: '216', minutes: 45, walkMeters: 1500 });
+  const tooLate = transitPlan({ routeId: '207', minutes: 58, walkMeters: 500 });
+
+  const alternatives = selectNearbyTransitAlternatives([
+    fastest, otherRoute, sameRouteOtherStop, sameNumberOtherId, tooMuchWalking, tooLate,
+  ]);
+  assert.deepEqual(alternatives.map((plan) => plan.legs.find((leg) => leg.mode === 'bus').routeId), ['302', '209']);
+
+  const { cards } = rankAndLabel(alternatives, MODERATE);
+  assert.ok(cards.some((plan) => (
+    plan.legs.some((leg) => leg.routeId === '209')
+      && plan.labels.includes(LABELS.ALTERNATIVE_BUS)
+  )));
+
+  const minimumWalking = buildWeights({ walkingPreference: 'low', taxiMode: 'blocked' });
+  const lowWalkingAlternatives = selectNearbyTransitAlternatives(
+    [fastest, otherRoute, sameRouteOtherStop],
+    { weights: minimumWalking },
+  );
+  assert.deepEqual(
+    lowWalkingAlternatives.map((plan) => plan.legs.find((leg) => leg.mode === 'bus').routeId),
+    ['302'],
+  );
+});
+
+test('최소 걷기에서 모두 상한 초과면 장거리 전구간 도보 대신 가장 덜 걷는 버스를 추천한다', () => {
+  const longWalk = {
+    ...fakePlan({ walkMin: 180 }), kind: 'walk', arriveAt: 180 * 60,
+    totalSeconds: 180 * 60, fareKrw: 0, walkMeters: 12000, scenicScore: 0, confidence: 'high',
+  };
+  const transit = {
+    ...fakePlan({ inVehicleMin: 70, waitMin: 20, walkMin: 30, busKrw: 1500 }),
+    kind: 'transit', arriveAt: 120 * 60, totalSeconds: 120 * 60, fareKrw: 1500,
+    walkMeters: 2000, scenicScore: 0, confidence: 'medium',
+    legs: [
+      { mode: 'walk', seconds: 30 * 60, meters: 2000, scenicScore: 0 },
+      { mode: 'bus', seconds: 70 * 60, routeId: 'R1', routeNumber: '1' },
+      { mode: 'wait', seconds: 20 * 60, source: 'headway' },
+    ],
+  };
+  const weights = buildWeights({ walkingPreference: 'low', taxiMode: 'blocked' });
+  const { cards } = rankAndLabel([longWalk, transit], weights);
+  assert.equal(cards[0].kind, 'transit');
+});
+
+test('최소 걷기는 허용된 교통수단 중 실제 도보가 가장 짧은 경로를 추천한다', () => {
+  const transitPlan = ({ routeId, minutes, walkMin }) => ({
+    ...fakePlan({ inVehicleMin: minutes - walkMin - 5, waitMin: 5, walkMin, busKrw: 1500 }),
+    kind: 'transit',
+    arriveAt: minutes * 60,
+    totalSeconds: minutes * 60,
+    fareKrw: 1500,
+    walkMeters: walkMin * 70,
+    scenicScore: 0,
+    confidence: 'medium',
+    legs: [
+      { mode: 'walk', seconds: walkMin * 60, meters: walkMin * 70, scenicScore: 0 },
+      { mode: 'wait', seconds: 5 * 60, source: 'headway' },
+      { mode: 'bus', seconds: (minutes - walkMin - 5) * 60, routeId, routeNumber: routeId },
+    ],
+  });
+  const fasterButMoreWalking = transitPlan({ routeId: 'R1', minutes: 40, walkMin: 12 });
+  const slowerButLessWalking = transitPlan({ routeId: 'R2', minutes: 68, walkMin: 4 });
+  const weights = buildWeights({ walkingPreference: 'low', taxiMode: 'blocked' });
+
+  const { cards } = rankAndLabel([fasterButMoreWalking, slowerButLessWalking], weights);
+
+  assert.equal(cards[0].legs.find((leg) => leg.mode === 'bus').routeId, 'R2');
+  assert.ok(cards[0].labels.includes(LABELS.RECOMMENDED));
+});
+
+test('걷기 상한을 모두 넘으면 버스보다 덜 걷고 빠른 전구간 도보를 선택할 수 있다', () => {
+  const walk = {
+    ...fakePlan({ walkMin: 38 }), kind: 'walk', arriveAt: 38 * 60,
+    totalSeconds: 38 * 60, fareKrw: 0, walkMeters: 2533, scenicScore: 0, confidence: 'high',
+  };
+  const transit = {
+    ...fakePlan({ inVehicleMin: 4, waitMin: 5, walkMin: 42, busKrw: 1500 }),
+    kind: 'transit', arriveAt: 51 * 60, totalSeconds: 51 * 60, fareKrw: 1500,
+    walkMeters: 2813, scenicScore: 0, confidence: 'medium',
+    legs: [
+      { mode: 'walk', seconds: 42 * 60, meters: 2813, scenicScore: 0 },
+      { mode: 'wait', seconds: 5 * 60, source: 'headway' },
+      { mode: 'bus', seconds: 4 * 60, routeId: 'R1', routeNumber: '1' },
+    ],
+  };
+  const weights = buildWeights({ walkingPreference: 'low', taxiMode: 'blocked' });
+
+  const { cards } = rankAndLabel([walk, transit], weights);
+
+  assert.equal(cards[0].kind, 'walk');
+});
+
+test('같은 버스 번호 조합의 승하차 변형은 카드 하나만 표시한다', () => {
+  const routeVariant = ({ minutes, walkMeters, boardStopId }) => ({
+    ...fakePlan({ inVehicleMin: minutes - 10, waitMin: 5, walkMin: 5, busKrw: 1500 }),
+    kind: 'transit', arriveAt: minutes * 60, totalSeconds: minutes * 60,
+    fareKrw: 1500, walkMeters, scenicScore: 0, confidence: 'medium',
+    legs: [
+      { mode: 'walk', seconds: 5 * 60, meters: walkMeters, scenicScore: 0 },
+      { mode: 'wait', seconds: 5 * 60, source: 'headway' },
+      {
+        mode: 'bus', seconds: (minutes - 10) * 60,
+        routeId: 'R1', routeNumber: '800(기본)',
+        boardStop: { stopId: boardStopId }, alightStop: { stopId: 'END' },
+      },
+    ],
+  });
+  const lessWalking = routeVariant({ minutes: 50, walkMeters: 500, boardStopId: 'A' });
+  const faster = routeVariant({ minutes: 48, walkMeters: 900, boardStopId: 'B' });
+
+  const { cards } = rankAndLabel([lessWalking, faster], MODERATE);
+
+  assert.equal(cards.filter((plan) => (
+    plan.legs.some((leg) => leg.mode === 'bus' && leg.routeNumber === '800(기본)')
+  )).length, 1);
+});
+
+test('택시 억제 시 걷기 상한을 넘더라도 대중교통을 택시 혼합보다 우선한다', () => {
+  const transit = {
+    ...fakePlan({ inVehicleMin: 35, waitMin: 5, walkMin: 20, busKrw: 1500 }),
+    kind: 'transit',
+    arriveAt: 60 * 60,
+    totalSeconds: 60 * 60,
+    fareKrw: 1500,
+    scenicScore: 0,
+    confidence: 'medium',
+    legs: [
+      { mode: 'walk', seconds: 20 * 60, scenicScore: 0 },
+      { mode: 'bus', seconds: 35 * 60 },
+    ],
+  };
+  const hybrid = {
+    ...fakePlan({ inVehicleMin: 27, waitMin: 3, walkMin: 5, busKrw: 1500, taxiKrw: 4800 }),
+    kind: 'transit+taxi',
+    arriveAt: 35 * 60,
+    totalSeconds: 35 * 60,
+    fareKrw: 6300,
+    scenicScore: 0,
+    confidence: 'high',
+    legs: [
+      { mode: 'walk', seconds: 5 * 60, scenicScore: 0 },
+      { mode: 'bus', seconds: 20 * 60 },
+      { mode: 'taxi', seconds: 7 * 60 },
+    ],
+  };
+  const weights = buildWeights({ walkingPreference: 'low', budget: 'free', taxiMode: 'discouraged' });
+  const { cards } = rankAndLabel([transit, hybrid], weights);
+
+  assert.equal(cards[0].kind, 'transit');
+  assert.ok(cards[0].labels.includes(LABELS.RECOMMENDED));
 });
 
 test('라벨은 중복 배정되지 않는다', () => {
@@ -833,6 +1137,22 @@ test('도보·택시 기준선은 항상 만들어진다', () => {
 
   assert.ok(plans.some((plan) => plan.kind === 'walk'), '도보 경로가 없다');
   assert.ok(plans.some((plan) => plan.kind === 'taxi'), '택시 경로가 없다');
+});
+
+test('택시 비허용은 택시와 버스+택시 후보를 만들지 않는다', () => {
+  const blocked = buildWeights({ walkingPreference: 'moderate', budget: 'low', taxiMode: 'blocked' });
+  const { plans } = planCandidates({
+    origin: { lat: 36.0, lng: 129.2995 },
+    destination: { lat: 36.0015, lng: 129.3345 },
+    departAtSeconds: 10 * 3600,
+    graph: detourGraph,
+    weights: blocked,
+    walkSpeed: WALK_PROFILES.normal,
+    at: NOON,
+  });
+
+  assert.ok(plans.some((plan) => plan.kind === 'transit'), '버스 경로가 없다');
+  assert.ok(!plans.some((plan) => plan.legs.some((leg) => leg.mode === 'taxi')), '택시 구간이 남았다');
 });
 
 test('경로의 시간 축이 일관된다 (구간이 겹치거나 역행하지 않음)', () => {
