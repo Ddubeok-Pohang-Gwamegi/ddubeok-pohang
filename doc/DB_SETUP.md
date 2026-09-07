@@ -80,6 +80,20 @@ npm run dev
 → 코스 완료 처리는 `service_role`을 쓰는 **서버 코드**(`api/` 핸들러)에서
    검증 후 기록해야 한다.
 
+### 길찾기 택시 설정값
+
+`user_travel_preferences.taxi_preference`의 기존 값은 유지한다. `blocked`는
+택시를 전혀 이용하지 않는 선택을 저장하기 위해 추가한 값이다.
+
+| DB 값 | 화면 문구 | 동작 |
+| --- | --- | --- |
+| `avoid` | 기존 설정 | 기존 동작 유지 |
+| `allow` | 기존 설정 | 기존 동작 유지 |
+| `prefer` | 기존 설정 | 기존 동작 유지 |
+| `blocked` | 택시 안 타기 | 택시 후보를 만들지 않는다. |
+
+`20260907090000_taxi_preference_modes.sql`은 기존 데이터 값을 변환하지 않는다.
+
 ### 운영자 콘솔도 서버 경로로
 
 `reports.admin_note`, `assigned_admin_id`는 클라이언트에서 읽을 수 없다.
