@@ -15,9 +15,17 @@
     "validate:transit-graph": "node scripts/validate-transit-graph.mjs",
     "check:routing": "node scripts/check-routing.mjs",
     "try:route": "node scripts/try-route.mjs",
-    "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1"
+    "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:push": "supabase db push",
+    "db:diff": "supabase db diff",
+    "db:types": "supabase gen types typescript --linked > src/lib/database.types.ts",
+    "check:rls": "node scripts/check-rls.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.115.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.24.0",
     "react": "^19.2.7",
@@ -31,6 +39,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
     "oxlint": "^1.71.0",
+    "supabase": "^2.116.0",
     "vite": "^8.1.1"
   }
 }

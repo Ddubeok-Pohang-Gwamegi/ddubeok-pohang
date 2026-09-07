@@ -4,6 +4,7 @@
 
 - [실시간 포항 버스 연동 구현 기록](./doc/realtime-bus.md)
 - [API 연결·Vercel 배포 안내](./doc/API_SETUP.md)
+- [DB(Supabase) 세팅 안내](./doc/DB_SETUP.md)
 - [다중경로 알고리즘 명세](./doc/algorithm.md)
 - [개발 계획](./doc/plan.md)
 - [구현 TODO](./doc/TODO.md)

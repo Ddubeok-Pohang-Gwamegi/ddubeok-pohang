@@ -34,3 +34,7 @@ dist-ssr
 # 캐시는 할당량이 소진돼도 다음 날 이어서 크롤링할 수 있게 해준다.
 scripts/.cache/
 scripts/out/
+
+# .env.example 는 팀 공유용이므로 추적한다.
+# (위쪽 .env* 규칙보다 뒤에 와야 무효화된다 - gitignore는 마지막 일치 규칙이 이긴다)
+!.env.example
