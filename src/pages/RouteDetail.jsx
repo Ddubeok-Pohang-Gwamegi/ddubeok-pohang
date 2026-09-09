@@ -19,6 +19,7 @@ import {
   rankAndLabel,
   refineWithRealtime,
   selectNearbyTransitAlternatives,
+  createScenicScoreResolver,
 } from '../lib/routing/index.js';
 import { formatClock, formatDuration, timeStringToSeconds } from '../lib/routeFormat';
 import {
@@ -78,6 +79,7 @@ function RouteDetail() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
   const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
+  const scenicScoreFor = useMemo(() => createScenicScoreResolver(tourSpots), [tourSpots]);
   const preloadedPedestrianRoute = useRef('');
 
   useEffect(() => {
@@ -120,15 +122,16 @@ function RouteDetail() {
       weights,
       walkSpeed,
       pedestrianResolver: pedestrianReady ? pedestrianLookup.resolve : null,
+      scenicScoreFor,
     });
     return {
       plans,
       pedestrianReady,
       weights,
       realtimeEligible: shouldUseRealtime(departAtSeconds),
-      routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed },
+      routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed, scenicScoreFor },
     };
-  }, [origin, destination, departTime, preferences, graphState, pedestrianRouteKey, pedestrianReadyVersion, pedestrianLookup]);
+  }, [origin, destination, departTime, preferences, graphState, pedestrianRouteKey, pedestrianReadyVersion, pedestrianLookup, scenicScoreFor]);
 
   useEffect(() => {
     if (!calculation || preloadedPedestrianRoute.current === pedestrianRouteKey) return undefined;

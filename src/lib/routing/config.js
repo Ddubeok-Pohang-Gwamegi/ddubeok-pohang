@@ -12,30 +12,30 @@
 // ---------------------------------------------------------------------------
 
 /**
- * ⚠️ VERIFY: 포항시 시내버스 요금.
- * 확인처: 포항시청 교통행정과 시내버스 요금 고시
- * 무료환승 정책(횟수·시간)도 함께 확인할 것. 환승 요금은 코스 비용에 직접 반영된다.
+ * 출처: 포항시청 요금정보 안내 (성인 일반·좌석 1,300원, 교통카드 100원 할인).
+ * 환승 기준도 같은 페이지의 현재 안내를 따른다.
  */
 export const BUS_FARE = {
-  adultCardKrw: 1500,
-  adultCashKrw: 1600,
-  freeTransferWindowMinutes: 30,
+  adultCardKrw: 1200,
+  adultCashKrw: 1300,
+  freeTransferWindowMinutes: 40,
   freeTransferCount: 1,
+  extendedTransferWindowMinutes: 90,
+  extendedTransferRoutes: ['219', '600', '700', '800', '5000', '9000', '용흥1', '창포1'],
+  villageTransferWindowMinutes: 120,
 };
 
 /**
- * ⚠️ VERIFY: 경상북도 중형택시 요금.
- * 확인처: 경상북도 택시운송사업 운임·요율 고시 (최근 개정됨)
- *
- * 이 값은 "택시가 이득" 카드의 근거이므로 특히 중요하다.
- * 요율이 틀리면 사용자에게 잘못된 금액을 약속하게 된다.
+ * 출처: 포항시 2026-01-20 택시요금 인상 안내.
+ * 기본 1.7km 4,500원, 이후 128m당 100원, 저속 30초당 100원.
+ * 심야 시간·할증률은 현재 적용 기준을 별도 확인할 때까지 보수적으로 유지한다.
  */
 export const TAXI_FARE = {
-  baseKrw: 4800,
-  baseMeters: 2000,
-  perMeters: 132, // 이 거리마다
+  baseKrw: 4500,
+  baseMeters: 1700,
+  perMeters: 128, // 이 거리마다
   perStepKrw: 100, // 이 금액이 추가된다
-  idleSecondsPerStep: 34, // 저속·정차 시 시간요금 (시속 15km 미만)
+  idleSecondsPerStep: 30, // 저속·정차 시 시간요금 (시속 15km 이하)
   nightSurchargeRate: 0.2,
   nightStartHour: 23,
   nightEndHour: 4,

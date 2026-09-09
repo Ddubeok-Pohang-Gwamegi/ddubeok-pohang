@@ -30,6 +30,40 @@ const ALTERNATIVE_BUS_MAX_EXTRA_WALK_METERS = {
   low: 250,
 };
 const ALTERNATIVE_BUS_MAX_ROUTES = 3;
+const HIGH_WALK_COST_TOLERANCE = 0.15;
+const HIGH_WALK_MAX_EXTRA_ARRIVAL_SECONDS = 15 * 60;
+const HIGH_WALK_MIN_WAIT_SAVING_SECONDS = 60;
+
+/**
+ * 많이 걷기는 긴 도보 자체를 보상하지 않는다.
+ * 종합비용이 거의 같고, 그 대가로 대기 또는 환승이 줄어드는 경우에만
+ * 더 걷는 경로를 선택한다. 경관 점수가 없는 장소에서도 설명 가능한
+ * 객관적 기준만 사용하기 위한 보조 규칙이다.
+ */
+function preferUsefulWalking(pool, baseline) {
+  if (!baseline || !Number.isFinite(baseline.cost)) return baseline;
+
+  const maxCost = baseline.cost * (1 + HIGH_WALK_COST_TOLERANCE);
+  const maxArrival = baseline.arriveAt + HIGH_WALK_MAX_EXTRA_ARRIVAL_SECONDS;
+  const candidates = pool.filter((plan) => (
+    plan !== baseline
+    && plan.walkSeconds > baseline.walkSeconds
+    && plan.cost <= maxCost
+    && plan.arriveAt <= maxArrival
+    && (
+      plan.transfers < baseline.transfers
+      || plan.waitSeconds <= baseline.waitSeconds - HIGH_WALK_MIN_WAIT_SAVING_SECONDS
+    )
+  ));
+
+  return candidates.reduce((best, plan) => {
+    if (!best) return plan;
+    return plan.walkSeconds > best.walkSeconds
+      || (plan.walkSeconds === best.walkSeconds && plan.cost < best.cost)
+      ? plan
+      : best;
+  }, baseline);
+}
 
 function busRouteKey(plan) {
   return plan.legs
@@ -174,13 +208,16 @@ export function rankAndLabel(plans, weights) {
   const lowWalkPool = weights.walkingPreference === 'low'
     ? (taxiMode === 'allowed' ? scored : nonTaxi)
     : [];
+  const costRecommended = minBy(pool, (plan) => plan.cost);
   const recommended = lowWalkPool.length > 0
     ? [...lowWalkPool].sort((left, right) => (
       left.walkSeconds - right.walkSeconds
       || left.cost - right.cost
       || left.arriveAt - right.arriveAt
     ))[0]
-    : minBy(pool, (plan) => plan.cost);
+    : weights.walkingPreference === 'high'
+      ? preferUsefulWalking(pool, costRecommended)
+      : costRecommended;
   claimUnique(recommended, LABELS.RECOMMENDED);
 
   // 비슷한 시간에 도착하는 서로 다른 버스는 한 경로가 모든 라벨을 독점해도 함께 보여준다.

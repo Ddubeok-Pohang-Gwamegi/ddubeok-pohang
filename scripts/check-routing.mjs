@@ -33,6 +33,7 @@ import { paretoFront } from '../src/lib/routing/pareto.js';
 import { computeAccessibility } from '../src/lib/routing/accessibility.js';
 import { filterApproachingVehicles } from '../src/lib/routing/vehicleDirection.js';
 import { firstBoardingTiming } from '../src/lib/routing/boardingDisplay.js';
+import { createScenicScoreResolver } from '../src/lib/routing/scenery.js';
 import { splitPatterns } from './lib/split-patterns.mjs';
 
 let passed = 0;
@@ -376,6 +377,13 @@ test('택시: 기본거리 이내는 기본요금', () => {
   assert.equal(taxiFare(500, { at: NOON }), TAXI_FARE.baseKrw);
 });
 
+test('택시: 포항 최신 요율 상수가 적용된다', () => {
+  assert.equal(TAXI_FARE.baseKrw, 4500);
+  assert.equal(TAXI_FARE.baseMeters, 1700);
+  assert.equal(TAXI_FARE.perMeters, 128);
+  assert.equal(TAXI_FARE.idleSecondsPerStep, 30);
+});
+
 test('택시: 거리요금이 계단식으로 붙는다', () => {
   const base = TAXI_FARE.baseMeters;
   const step = TAXI_FARE.perMeters;
@@ -409,6 +417,16 @@ test('버스: 무료환승 창 안이면 한 번만 낸다', () => {
 test('버스: 무료환승 창을 넘기면 두 번 낸다', () => {
   const beyondWindow = (BUS_FARE.freeTransferWindowMinutes + 5) * 60;
   assert.equal(busFare(2, [beyondWindow]), BUS_FARE.adultCardKrw * 2);
+});
+
+test('버스: 연장 환승 노선은 90분 경계를 적용한다', () => {
+  assert.equal(busFare(2, [89 * 60], { transferRouteNumbers: ['700'] }), BUS_FARE.adultCardKrw);
+  assert.equal(busFare(2, [91 * 60], { transferRouteNumbers: ['700'] }), BUS_FARE.adultCardKrw * 2);
+});
+
+test('버스: 마을버스는 2시간 경계를 적용한다', () => {
+  assert.equal(busFare(2, [119 * 60], { transferRouteTypes: ['마을버스'] }), BUS_FARE.adultCardKrw);
+  assert.equal(busFare(2, [121 * 60], { transferRouteTypes: ['마을버스'] }), BUS_FARE.adultCardKrw * 2);
 });
 
 test('버스: 무료환승 횟수를 초과하면 추가 요금', () => {
@@ -1329,6 +1347,30 @@ test('실시간 조회가 필요한 정류장 수가 예산 안에 있다', () =
 // ---------------------------------------------------------------------------
 
 section('accessibility.js — 뚜벅이 접근성 등급 (plan.md Phase 6 표)');
+
+section('scenery.js — 공식 관광 데이터 기반 보행 특징');
+
+test('공식 자연관광 스팟과 보행선이 가까우면 특징 점수가 생긴다', () => {
+  const resolver = createScenicScoreResolver([
+    { lat: 36.01, lng: 129.31, categoryLabel: '자연관광' },
+  ]);
+  const score = resolver(
+    { lat: 36.01, lng: 129.30 },
+    { lat: 36.01, lng: 129.32 },
+    [[36.01, 129.30], [36.01, 129.32]],
+  );
+  assert.ok(score > 0 && score <= 1);
+});
+
+test('관광 데이터가 없거나 음식점만 있으면 경관 특징을 만들지 않는다', () => {
+  const resolver = createScenicScoreResolver([
+    { lat: 36.01, lng: 129.31, categoryLabel: '음식점' },
+  ]);
+  assert.equal(resolver(
+    { lat: 36.01, lng: 129.30 },
+    { lat: 36.01, lng: 129.32 },
+  ), 0);
+});
 
 function buildSingleStopGraph(stopLat, stopLng, intervalMinutes) {
   return hydrateGraph({

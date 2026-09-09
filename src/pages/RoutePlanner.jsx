@@ -20,6 +20,7 @@ import {
   rankAndLabel,
   refineWithRealtime,
   selectNearbyTransitAlternatives,
+  createScenicScoreResolver,
 } from '../lib/routing/index.js';
 import { timeStringToSeconds } from '../lib/routeFormat';
 import { loadRealtimeArrivalsForPlans, shouldUseRealtime } from '../services/transitRealtime';
@@ -68,6 +69,7 @@ function RoutePlanner() {
   const [initializedFromUrl, setInitializedFromUrl] = useState(false);
   const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
   const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
+  const scenicScoreFor = useMemo(() => createScenicScoreResolver(tourSpots), [tourSpots]);
   const preloadedPedestrianRoute = useRef('');
 
   // ── 초기 로드: 관광지 목록(스팟ID 복원용) + 노선망 그래프 ──
@@ -146,6 +148,7 @@ function RoutePlanner() {
       departAtSeconds,
       weights,
       walkSpeed,
+      scenicScoreFor,
     };
     const { plans } = planCandidates({
       origin,
@@ -269,7 +272,7 @@ function RoutePlanner() {
       });
 
     return () => { cancelled = true; };
-  }, [origin, destination, departTime, preferences, graphState, pedestrianReadyVersion, pedestrianLookup]);
+  }, [origin, destination, departTime, preferences, graphState, pedestrianReadyVersion, pedestrianLookup, scenicScoreFor]);
 
   const mapMarkers = useMemo(() => {
     const markers = [];

@@ -63,6 +63,8 @@ export function materializePlan(structure, ctx) {
 
   const legs = [];
   const transferGaps = [];
+  const transferRouteNumbers = [];
+  const transferRouteTypes = [];
   let clock = departAtSeconds;
   let busLegCount = 0;
   let lastAlightSeconds = null;
@@ -75,7 +77,7 @@ export function materializePlan(structure, ctx) {
       const seconds = Number.isFinite(walking.seconds) && walking.seconds >= 0
         ? walking.seconds
         : walkSeconds(meters, walkSpeed);
-      const scenicScore = scenicScoreFor(step.from, step.to);
+      const scenicScore = scenicScoreFor(step.from, step.to, walking.coordinates);
       legs.push({
         mode: 'walk',
         from: step.from,
@@ -161,6 +163,8 @@ export function materializePlan(structure, ctx) {
 
     if (lastAlightSeconds !== null) {
       transferGaps.push(boarding.boardSeconds - lastAlightSeconds);
+      transferRouteNumbers.push(String(route.routeNumber ?? '').trim());
+      transferRouteTypes.push(route.routeType ?? '');
     }
 
     const segment = rideSegment(graph, step.routeIndex, step.patternIndex, step.boardSeq, step.alightSeq);
@@ -209,11 +213,11 @@ export function materializePlan(structure, ctx) {
 
   if (legs.length === 0) return null;
 
-  return finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds: clock, busLegCount, transferGaps });
+  return finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds: clock, busLegCount, transferGaps, transferRouteNumbers, transferRouteTypes });
 }
 
 /** 구간들로부터 경로 전체의 집계값을 계산한다. */
-function finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds, busLegCount, transferGaps }) {
+function finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds, busLegCount, transferGaps, transferRouteNumbers, transferRouteTypes }) {
   const sumBy = (mode, field) => legs
     .filter((leg) => leg.mode === mode)
     .reduce((sum, leg) => sum + (leg[field] ?? 0), 0);
@@ -223,7 +227,7 @@ function finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds, busLe
   const waitSecondsTotal = sumBy('wait', 'seconds');
   const inVehicleSeconds = sumBy('bus', 'seconds') + sumBy('taxi', 'seconds');
 
-  const busFareKrw = busFare(busLegCount, transferGaps);
+  const busFareKrw = busFare(busLegCount, transferGaps, { transferRouteNumbers, transferRouteTypes });
   const taxiFareKrw = sumBy('taxi', 'fareKrw');
 
   // 경로 전체의 경관 점수는 도보 시간으로 가중평균한다.
