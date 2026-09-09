@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpDown, ChevronDown, Clock, Info } from 'lucide-react';
 
@@ -23,6 +23,7 @@ import {
 } from '../lib/routing/index.js';
 import { timeStringToSeconds } from '../lib/routeFormat';
 import { loadRealtimeArrivalsForPlans, shouldUseRealtime } from '../services/transitRealtime';
+import { createPedestrianLookup } from '../services/pedestrianLookup';
 import './RoutePlanner.css';
 
 const WALKING_LABEL = { high: '많이 걷기', moderate: '적당히 걷기', low: '최소 걷기' };
@@ -64,6 +65,9 @@ function RoutePlanner() {
   const [planState, setPlanState] = useState({ status: 'idle', cards: [] });
   const [showPrefsPanel, setShowPrefsPanel] = useState(false);
   const [initializedFromUrl, setInitializedFromUrl] = useState(false);
+  const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
+  const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
+  const preloadedPedestrianRoute = useRef('');
 
   // ── 초기 로드: 관광지 목록(스팟ID 복원용) + 노선망 그래프 ──
   useEffect(() => {
@@ -129,6 +133,13 @@ function RoutePlanner() {
     const weights = buildWeights(preferences);
     const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
     const departAtSeconds = timeStringToSeconds(departTime);
+    const pedestrianRouteKey = JSON.stringify({
+      from: [origin.lat, origin.lng],
+      to: [destination.lat, destination.lng],
+      walkingPreference: preferences.walkingPreference,
+      walkSpeed: preferences.walkSpeed,
+    });
+    const pedestrianReady = preloadedPedestrianRoute.current === pedestrianRouteKey;
     const routingContext = {
       graph: graphState.graph,
       departAtSeconds,
@@ -139,7 +150,15 @@ function RoutePlanner() {
       origin,
       destination,
       ...routingContext,
+      pedestrianResolver: pedestrianReady ? pedestrianLookup.resolve : null,
     });
+
+    if (!pedestrianReady) {
+      preloadedPedestrianRoute.current = pedestrianRouteKey;
+      pedestrianLookup.preloadPlans(plans).then(() => {
+        if (!cancelled) setPedestrianReadyVersion((version) => version + 1);
+      });
+    }
 
     const makeCards = (candidatePlans) => {
       const deduped = dedupePlans(candidatePlans);
@@ -158,12 +177,13 @@ function RoutePlanner() {
       status: initial.cards.length > 0 ? 'ready' : 'empty',
       cards: initial.cards,
       realtime: realtimeEligible ? 'loading' : 'hidden',
+      observedAtMs: null,
     });
 
     if (!realtimeEligible || initial.cards.length === 0) return () => { cancelled = true; };
 
     loadRealtimeArrivalsForPlans(initial.all)
-      .then(({ arrivalsByStopId, arrivalCount, realtimeBaseSeconds }) => {
+      .then(({ arrivalsByStopId, arrivalCount, observedAtMs, realtimeBaseSeconds }) => {
         if (cancelled) return;
         if (arrivalCount === 0) {
           setPlanState((current) => ({ ...current, realtime: 'unavailable' }));
@@ -178,6 +198,7 @@ function RoutePlanner() {
           status: next.cards.length > 0 ? 'ready' : 'empty',
           cards: next.cards,
           realtime: 'live',
+          observedAtMs,
         });
       })
       .catch(() => {
@@ -185,7 +206,7 @@ function RoutePlanner() {
       });
 
     return () => { cancelled = true; };
-  }, [origin, destination, departTime, preferences, graphState]);
+  }, [origin, destination, departTime, preferences, graphState, pedestrianReadyVersion, pedestrianLookup]);
 
   const mapMarkers = useMemo(() => {
     const markers = [];
@@ -358,7 +379,17 @@ function RoutePlanner() {
                 onClick={() => {
                   const nextParams = new URLSearchParams(searchParams);
                   nextParams.set('plan', planSignature(card));
-                  navigate(`/route/plan/${index}?${nextParams.toString()}`);
+                  navigate(`/route/plan/${index}?${nextParams.toString()}`, {
+                    // 상세 화면은 URL만으로도 재계산 가능해야 하지만, 목록에서 바로 들어온
+                    // 경우에는 같은 실시간 스냅샷을 먼저 보여 대기시간이 달라지지 않게 한다.
+                    state: {
+                      routeSnapshot: {
+                        card,
+                        realtime: planState.realtime,
+                        observedAtMs: planState.observedAtMs,
+                      },
+                    },
+                  });
                 }}
               />
             ))}

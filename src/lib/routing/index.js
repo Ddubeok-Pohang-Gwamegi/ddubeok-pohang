@@ -17,10 +17,13 @@ export {
   boundsOf,
   haversineMeters,
   interpolatePath,
+  resolveWalkingSegment,
   walkMeters,
   walkSeconds,
   withinBox,
 } from './geo.js';
+
+export { PEDESTRIAN_ACCESS, classifyPedestrianAccess } from './pedestrianAccess.js';
 
 export {
   BUS_FARE,

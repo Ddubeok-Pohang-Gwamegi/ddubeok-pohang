@@ -12,7 +12,7 @@
 import { estimateRideSeconds, evaluateBoarding, nextDepartures } from './busTiming.js';
 import { busFare, taxiFare } from './fare.js';
 import { TAXI_DETOUR_FACTOR, TAXI_SPEED_KMH } from './config.js';
-import { haversineMeters, walkMeters, walkSeconds } from './geo.js';
+import { haversineMeters, resolveWalkingSegment, walkSeconds } from './geo.js';
 import { getPattern, getRoute, patternCoordinates, rideSegment } from './graph.js';
 
 const CONFIDENCE_RANK = { high: 3, medium: 2, low: 1 };
@@ -44,6 +44,7 @@ function pointOf(node) {
  * @param {object} [ctx.arrivalsByStopId] { [stopId]: arrivals[] } 실시간 도착정보
  * @param {object} [ctx.calibration] routeType별 실측 속도
  * @param {Function} [ctx.scenicScoreFor] (from, to) => 0..1
+ * @param {Function} [ctx.pedestrianResolver] OSM 보행 경로 판정 함수
  * @param {Date} [ctx.at] 승차 시각 (택시 심야할증 판정용)
  * @returns {object|null} 성립하지 않는 경로면 null
  */
@@ -57,6 +58,7 @@ export function materializePlan(structure, ctx) {
     scenicScoreFor = () => 0,
     at = new Date(),
     realtimeBaseSeconds = departAtSeconds,
+    pedestrianResolver = null,
   } = ctx;
 
   const legs = [];
@@ -67,7 +69,9 @@ export function materializePlan(structure, ctx) {
 
   for (const step of structure.steps) {
     if (step.type === 'walk') {
-      const meters = walkMeters(step.from, step.to);
+      const walking = resolveWalkingSegment(step.from, step.to, { pedestrianResolver });
+      if (!walking.usable) return null;
+      const meters = walking.meters;
       const seconds = walkSeconds(meters, walkSpeed);
       const scenicScore = scenicScoreFor(step.from, step.to);
       legs.push({
@@ -80,7 +84,10 @@ export function materializePlan(structure, ctx) {
         scenicScore,
         startAt: clock,
         endAt: clock + seconds,
-        coordinates: [[step.from.lat, step.from.lng], [step.to.lat, step.to.lng]],
+        coordinates: walking.coordinates,
+        distanceSource: walking.source,
+        pedestrianStatus: walking.status,
+        pedestrianReason: walking.reason,
       });
       clock += seconds;
       continue;

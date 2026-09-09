@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 
 import KakaoMap from '../components/KakaoMap';
@@ -26,6 +26,7 @@ import {
   loadRealtimeArrivalsForPlans,
   shouldUseRealtime,
 } from '../services/transitRealtime';
+import { createPedestrianLookup } from '../services/pedestrianLookup';
 import './RouteDetail.css';
 
 const MODE_COLOR = {
@@ -63,6 +64,7 @@ function decodePlace(raw, nameRaw, tourSpots) {
  */
 function RouteDetail() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { index } = useParams();
   const [searchParams] = useSearchParams();
   const { preferences } = usePreferences();
@@ -72,6 +74,9 @@ function RouteDetail() {
   const [realtimeState, setRealtimeState] = useState(null);
   const [vehicleState, setVehicleState] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
+  const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
+  const preloadedPedestrianRoute = useRef('');
 
   useEffect(() => {
     let cancelled = false;
@@ -91,12 +96,20 @@ function RouteDetail() {
     [searchParams, tourSpots],
   );
   const departTime = searchParams.get('at');
+  const pedestrianRouteKey = useMemo(() => JSON.stringify({
+    from: origin ? [origin.lat, origin.lng] : null,
+    to: destination ? [destination.lat, destination.lng] : null,
+    walkingPreference: preferences.walkingPreference,
+    walkSpeed: preferences.walkSpeed,
+  }), [origin, destination, preferences]);
 
   const calculation = useMemo(() => {
     if (!origin || !destination || graphState.status !== 'ready') return null;
     const weights = buildWeights(preferences);
     const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
     const departAtSeconds = timeStringToSeconds(departTime);
+    const pedestrianReady = pedestrianReadyVersion > 0
+      && preloadedPedestrianRoute.current === pedestrianRouteKey;
     const { plans } = planCandidates({
       origin,
       destination,
@@ -104,6 +117,7 @@ function RouteDetail() {
       graph: graphState.graph,
       weights,
       walkSpeed,
+      pedestrianResolver: pedestrianReady ? pedestrianLookup.resolve : null,
     });
     return {
       plans,
@@ -111,7 +125,17 @@ function RouteDetail() {
       realtimeEligible: shouldUseRealtime(departAtSeconds),
       routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed },
     };
-  }, [origin, destination, departTime, preferences, graphState]);
+  }, [origin, destination, departTime, preferences, graphState, pedestrianRouteKey, pedestrianReadyVersion, pedestrianLookup]);
+
+  useEffect(() => {
+    if (!calculation || preloadedPedestrianRoute.current === pedestrianRouteKey) return undefined;
+    let cancelled = false;
+    preloadedPedestrianRoute.current = pedestrianRouteKey;
+    pedestrianLookup.preloadPlans(calculation.plans).then(() => {
+      if (!cancelled) setPedestrianReadyVersion((version) => version + 1);
+    });
+    return () => { cancelled = true; };
+  }, [calculation, pedestrianRouteKey, pedestrianLookup]);
 
   useEffect(() => {
     if (!calculation?.realtimeEligible || calculation.plans.length === 0) {
@@ -169,8 +193,17 @@ function RouteDetail() {
 
   const selectedSignature = searchParams.get('plan');
   const fallbackIndex = Number(index);
+  const routeSnapshot = location.state?.routeSnapshot;
+  const snapshotCard = routeSnapshot?.card;
+  const hasMatchingSnapshot = snapshotCard
+    && routeSnapshot?.realtime === 'live'
+    && Number.isFinite(routeSnapshot?.observedAtMs)
+    && (!selectedSignature || planSignature(snapshotCard) === selectedSignature);
+  const shouldUseSnapshotCard = hasMatchingSnapshot
+    && !(realtimeState?.status === 'live' && realtimeState?.plans);
   const card = (selectedSignature
-    ? cards.find((candidate) => planSignature(candidate) === selectedSignature)
+    ? (shouldUseSnapshotCard ? snapshotCard : null)
+      ?? cards.find((candidate) => planSignature(candidate) === selectedSignature)
       ?? initialCards.find((candidate) => planSignature(candidate) === selectedSignature)
     : null)
     ?? cards[Number.isInteger(fallbackIndex) ? fallbackIndex : 0]

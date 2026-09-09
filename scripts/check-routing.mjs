@@ -15,16 +15,19 @@ import {
   boundsOf,
   haversineMeters,
   interpolatePath,
+  resolveWalkingSegment,
   walkMeters,
   walkSeconds,
   withinBox,
 } from '../src/lib/routing/geo.js';
+import { PEDESTRIAN_ACCESS, classifyPedestrianAccess } from '../src/lib/routing/pedestrianAccess.js';
 import { BUS_FARE, TAXI_FARE } from '../src/lib/routing/config.js';
 import { buildWeights, effectiveWalkAversion, generalizedCost, violatesWalkLimits } from '../src/lib/routing/cost.js';
 import { estimateRideSeconds, evaluateBoarding, nextDepartures, parseServiceTime } from '../src/lib/routing/busTiming.js';
 import { busFare, taxiFare } from '../src/lib/routing/fare.js';
 import { hydrateGraph } from '../src/lib/routing/graph.js';
 import { dedupePlans, planCandidates } from '../src/lib/routing/search.js';
+import { materializePlan } from '../src/lib/routing/plan.js';
 import { LABELS, rankAndLabel, selectNearbyTransitAlternatives, taxiAdvantage } from '../src/lib/routing/labels.js';
 import { paretoFront } from '../src/lib/routing/pareto.js';
 import { computeAccessibility } from '../src/lib/routing/accessibility.js';
@@ -178,6 +181,85 @@ test('direction 필드가 있으면 그걸로 분리한다 (confidence high)', (
   // 각 패턴은 한 방향만 담아야 한다.
   assert.ok(patterns[0].stops.every((s) => s.direction === patterns[0].stops[0].direction));
 });
+
+section('pedestrianAccess.js — OSM 보행 허용·fallback 경계');
+
+test('OSM 보행 제한: foot=no는 blocked이며 fallback하지 않는다', () => {
+  const access = classifyPedestrianAccess({ highway: 'residential', foot: 'no' });
+  assert.equal(access.status, PEDESTRIAN_ACCESS.BLOCKED);
+  const walking = resolveWalkingSegment(POHANG_STATION, JUKDO_MARKET, {
+    pedestrianResolver: () => access,
+  });
+  assert.equal(walking.usable, false);
+  assert.equal(walking.meters, Number.POSITIVE_INFINITY);
+});
+
+test('OSM 보행 제한: foot=yes는 일반 access=private보다 우선한다', () => {
+  const access = classifyPedestrianAccess({ highway: 'service', access: 'private', foot: 'yes' });
+  assert.equal(access.status, PEDESTRIAN_ACCESS.ALLOWED);
+});
+
+test('OSM 보행 제한: motorway는 foot=yes여도 blocked다', () => {
+  const access = classifyPedestrianAccess({ highway: 'motorway', foot: 'yes' });
+  assert.equal(access.status, PEDESTRIAN_ACCESS.BLOCKED);
+});
+
+test('OSM 보행 제한: 물리 장벽은 foot 태그가 없으면 blocked다', () => {
+  const access = classifyPedestrianAccess({ barrier: 'fence' });
+  assert.equal(access.status, PEDESTRIAN_ACCESS.BLOCKED);
+  assert.equal(access.reason, 'barrier=fence');
+});
+
+test('OSM 보행 제한: gate는 제한 태그가 없으면 통행 불가로 단정하지 않는다', () => {
+  const access = classifyPedestrianAccess({ barrier: 'gate' });
+  assert.equal(access.status, PEDESTRIAN_ACCESS.UNKNOWN);
+});
+
+test('OSM 보행 제한: 명시 정보가 없는 일반 도로만 unknown fallback한다', () => {
+  const access = classifyPedestrianAccess({ highway: 'residential' });
+  assert.equal(access.status, PEDESTRIAN_ACCESS.UNKNOWN);
+  const walking = resolveWalkingSegment(POHANG_STATION, JUKDO_MARKET, {
+    pedestrianResolver: () => access,
+  });
+  assert.equal(walking.usable, true);
+  assert.equal(walking.source, 'fallback');
+  assert.equal(walking.status, 'unknown');
+});
+
+test('OSM 보행 제한: 검증된 경로는 OSM 거리와 좌표를 사용한다', () => {
+  const coordinates = [[36.0179, 129.3435], [36.02, 129.35], [36.0333, 129.365]];
+  const walking = resolveWalkingSegment(POHANG_STATION, JUKDO_MARKET, {
+    pedestrianResolver: () => ({ status: 'allowed', meters: 3100, coordinates }),
+  });
+  assert.equal(walking.usable, true);
+  assert.equal(walking.source, 'osm');
+  assert.equal(walking.meters, 3100);
+  assert.deepEqual(walking.coordinates, coordinates);
+});
+
+test('OSM 보행 제한: 직선거리보다 짧은 비정상 OSM 결과는 사용하지 않는다', () => {
+  const walking = resolveWalkingSegment(POHANG_STATION, JUKDO_MARKET, {
+    pedestrianResolver: () => ({ status: 'allowed', meters: 100 }),
+  });
+  assert.equal(walking.source, 'fallback');
+  assert.equal(walking.status, 'unknown');
+});
+
+test('OSM 보행 제한: blocked 구간이 포함된 도보 경로 후보는 제거된다', () => {
+  const plan = materializePlan({
+    kind: 'walk',
+    steps: [{ type: 'walk', from: POHANG_STATION, to: JUKDO_MARKET }],
+  }, {
+    graph: {},
+    departAtSeconds: 12 * 3600,
+    walkSpeed: WALK_PROFILES.normal,
+    pedestrianResolver: () => ({ status: 'blocked', reason: 'foot=no' }),
+    at: NOON,
+  });
+  assert.equal(plan, null);
+});
+
+section('split-patterns.mjs — 상·하행 분리 계속');
 
 test('연속 order의 방향 전환 정류장을 이전 방향 종점으로 공유한다', () => {
   const up = makeLine(5, { prefix: 'U' }).map((stop, index) => ({
