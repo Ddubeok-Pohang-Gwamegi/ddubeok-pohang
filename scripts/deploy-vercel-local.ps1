@@ -49,8 +49,8 @@ finally {
   if ($isSafeTempPath -and (Test-Path -LiteralPath $resolvedDeployRoot)) {
     $removed = $false
     # Vercel/보안 프로그램이 종료 직후 파일 핸들을 잠시 잡고 있을 수 있다.
-    # 짧은 고정 재시도 대신 최대 약 15초 동안 점진적으로 기다린다.
-    $maxCleanupAttempts = 12
+    # 일반 삭제를 최대 약 60초 동안 점진적으로 재시도한다.
+    $maxCleanupAttempts = 24
     for ($attempt = 1; $attempt -le $maxCleanupAttempts -and -not $removed; $attempt++) {
       try {
         Remove-Item -LiteralPath $resolvedDeployRoot -Recurse -Force -ErrorAction Stop
@@ -67,7 +67,20 @@ finally {
     }
 
     if (-not $removed) {
-      Write-Warning "Deployment succeeded, but temporary files remain at: $resolvedDeployRoot"
+      # 마지막 잠금이 풀린 뒤 정리할 숨은 프로세스를 예약한다. 배포 성공을
+      # 불필요한 경고로 오인하지 않도록 정리 실패는 배포 종료코드에 영향을 주지 않는다.
+      $cleanupScript = "Start-Sleep -Seconds 10; if (Test-Path -LiteralPath '$resolvedDeployRoot') { Remove-Item -LiteralPath '$resolvedDeployRoot' -Recurse -Force -ErrorAction SilentlyContinue }"
+      try {
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          $cleanupScript
+        ) | Out-Null
+      }
+      catch {
+        Write-Verbose "Temporary deployment cleanup will be retried on the next run: $resolvedDeployRoot"
+      }
     }
   }
 }

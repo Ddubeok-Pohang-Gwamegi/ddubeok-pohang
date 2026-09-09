@@ -72,7 +72,9 @@ export function materializePlan(structure, ctx) {
       const walking = resolveWalkingSegment(step.from, step.to, { pedestrianResolver });
       if (!walking.usable) return null;
       const meters = walking.meters;
-      const seconds = walkSeconds(meters, walkSpeed);
+      const seconds = Number.isFinite(walking.seconds) && walking.seconds >= 0
+        ? walking.seconds
+        : walkSeconds(meters, walkSpeed);
       const scenicScore = scenicScoreFor(step.from, step.to);
       legs.push({
         mode: 'walk',

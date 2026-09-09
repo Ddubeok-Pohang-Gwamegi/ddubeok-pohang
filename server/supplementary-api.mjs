@@ -9,6 +9,7 @@ const BUS_ROUTE_BASE = 'https://apis.data.go.kr/1613000/BusRouteInfoInqireServic
 const BUS_ARRIVAL_BASE = 'https://apis.data.go.kr/1613000/ArvlInfoInqireService';
 const BUS_LOCATION_BASE = 'https://apis.data.go.kr/1613000/BusLcInfoInqireService';
 const KAKAO_LOCAL_BASE = 'https://dapi.kakao.com/v2/local/search/keyword.json';
+const KAKAO_WALK_BASE = 'https://dapi.kakao.com/v2/routing/walk';
 
 const POHANG_CITY_CODE = '37010';
 const POHANG_DISTRICT_CODES = ['47111', '47113'];
@@ -996,6 +997,77 @@ export async function searchKakaoPlaces(queryValue, options = {}) {
     totalCount: Number(payload.meta?.total_count ?? places.length),
     isEnd: Boolean(payload.meta?.is_end),
     places,
+  };
+}
+
+/** 카카오 보행 경로를 정규화한다. REST 응답은 section/road별 vertexes 배열이다. */
+export async function getKakaoWalkingRoute(origin, destination) {
+  const startLat = requireCoordinate(origin?.lat, '출발 위도', -90, 90);
+  const startLng = requireCoordinate(origin?.lng, '출발 경도', -180, 180);
+  const endLat = requireCoordinate(destination?.lat, '도착 위도', -90, 90);
+  const endLng = requireCoordinate(destination?.lng, '도착 경도', -180, 180);
+  const params = new URLSearchParams({
+    start_x: String(startLng),
+    start_y: String(startLat),
+    end_x: String(endLng),
+    end_y: String(endLat),
+    s_name: String(origin?.name ?? '출발'),
+    e_name: String(destination?.name ?? '도착'),
+  });
+
+  let response;
+  try {
+    response = await fetch(`${KAKAO_WALK_BASE}?${params}`, {
+      headers: { Authorization: `KakaoAK ${getKakaoRestKey()}` },
+    });
+  } catch {
+    throw new SupplementaryApiError('카카오 보행 경로 API에 연결할 수 없습니다.');
+  }
+  if (!response.ok) {
+    throw new SupplementaryApiError(`카카오 보행 경로 API가 HTTP ${response.status}로 응답했습니다.`, {
+      status: response.status === 429 ? 429 : 502,
+      code: response.status === 429 ? 'RATE_LIMITED' : 'UPSTREAM_ERROR',
+    });
+  }
+
+  const payload = await response.json();
+  // 도보 API는 자동차/대중교통 API와 달리 route 단일 객체를 반환한다.
+  // route.legs[].steps[]의 각 step은 시작·끝 좌표(x/y)와 거리·시간을 가진다.
+  const route = payload.route;
+  const legs = route?.legs ?? [];
+  const coordinates = [];
+  const distanceMeters = Number(route?.properties?.totalDistance);
+  const durationSeconds = Number(route?.properties?.totalTime);
+  for (const leg of legs) {
+    for (const step of leg.steps ?? []) {
+      const properties = step.properties ?? {};
+      const points = step.path?.points ?? [];
+      if (points.length > 0) {
+        for (const point of points) {
+          const lng = Number(point?.[0]);
+          const lat = Number(point?.[1]);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) coordinates.push([lat, lng]);
+        }
+      } else {
+        const lng = Number(properties.x);
+        const lat = Number(properties.y);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) coordinates.push([lat, lng]);
+      }
+    }
+  }
+  if (coordinates.length < 2 || !Number.isFinite(distanceMeters) || distanceMeters <= 0) {
+    throw new SupplementaryApiError('카카오 보행 경로를 찾지 못했습니다.', {
+      status: 404,
+      code: 'NO_WALKING_ROUTE',
+    });
+  }
+  return {
+    source: 'kakao',
+    provider: 'Kakao Walking Route API',
+    fetchedAt: new Date().toISOString(),
+    distanceMeters,
+    durationSeconds,
+    coordinates,
   };
 }
 

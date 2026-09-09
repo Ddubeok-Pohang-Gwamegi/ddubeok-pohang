@@ -1,7 +1,31 @@
 # 작업 히스토리 — 보행자 우선 다중경로 길찾기 엔진
 
+> 현재 2차 알고리즘은 [algorithm-v2.md](./algorithm-v2.md), 이 문서는 변경 이력과 과거 검증 기록이다.
+
 > 작성 2026-07-29 · 작업자 Claude (Opus 5) · 이어받는 사람이 바로 작업을 계속할 수 있도록 쓴 문서
 > 관련 계획서: `C:\Users\yuyou\.claude\plans\composed-crunching-valley.md`
+
+---
+
+## 최신 변경 — 2026-09-09 카카오 보행시간을 후보 재평가에 반영
+
+- 초기 후보에서 중복을 제거한 보행 구간을 최대 12개까지 카카오 보행 API로 조회한다.
+- 카카오 응답의 실제 거리·소요시간·경로선을 보행 resolver에 넣고 후보를 한 번 재계산해 추천 순위와 ETA에 반영한다.
+- 호출 실패·쿼터 초과 구간은 OSM 보행 lookup, 그다음 직선거리×1.35 추정으로 안전하게 fallback한다.
+- 카카오 `route.legs[].steps[].path.points` 응답 형식을 사용하며, 기존 잘못된 `routes[].sections[].roads[]` 파서는 제거했다.
+
+검증: `npm.cmd run lint -- --quiet`, `npm.cmd run build`, `npm.cmd run check:routing`(100/100) 통과.
+
+---
+
+## 최신 변경 — 2026-09-09 카카오 보행경로 우선 계층
+
+- `/api/walking-route` 서버 프록시를 추가해 카카오 REST 보행 경로(`GET /v2/routing/walk`)를 호출한다. REST 키는 서버 환경변수에서만 사용한다.
+- 상세 경로의 보행선은 카카오 응답을 우선 표시하고, 실패·제한 시 기존 OSM 선, 마지막으로 직선 추정선을 유지한다.
+- 동일 좌표쌍은 클라이언트 캐시와 Vercel 응답 캐시로 중복 호출을 줄인다. 버스·택시 계산과 기존 후보 순위 로직은 변경하지 않았다.
+- `doc/algorithm.md`에 보행 경로 우선순위와 fallback 정책을 기록했다.
+
+검증: `npm.cmd run lint`(기존 경고만), `npm.cmd run build` 통과.
 
 ---
 

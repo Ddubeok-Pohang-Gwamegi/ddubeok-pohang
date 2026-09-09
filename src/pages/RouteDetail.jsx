@@ -27,6 +27,7 @@ import {
   shouldUseRealtime,
 } from '../services/transitRealtime';
 import { createPedestrianLookup } from '../services/pedestrianLookup';
+import { loadKakaoWalkingRoute } from '../services/supplementaryApis';
 import './RouteDetail.css';
 
 const MODE_COLOR = {
@@ -73,6 +74,7 @@ function RouteDetail() {
   const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
   const [realtimeState, setRealtimeState] = useState(null);
   const [vehicleState, setVehicleState] = useState(null);
+  const [kakaoWalkingRoutes, setKakaoWalkingRoutes] = useState({});
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
   const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
@@ -213,6 +215,51 @@ function RouteDetail() {
   const cardHasBus = card?.legs.some((leg) => leg.mode === 'bus') ?? false;
   const cardSignature = card ? planSignature(card) : '';
 
+  // 상세 경로의 보행 구간은 카카오 보행 API를 우선 시도한다.
+  // 실패하거나 쿼터에 걸리면 기존 OSM/추정 좌표를 그대로 사용한다.
+  useEffect(() => {
+    if (!card || !cardSignature) {
+      setKakaoWalkingRoutes({});
+      return undefined;
+    }
+    let cancelled = false;
+    const walkLegs = card.legs
+      .map((leg, index) => ({ leg, index }))
+      .filter(({ leg }) => leg.mode === 'walk' && leg.from && leg.to);
+    if (walkLegs.length === 0) {
+      setKakaoWalkingRoutes({});
+      return undefined;
+    }
+    setKakaoWalkingRoutes({});
+    Promise.all(walkLegs.map(async ({ leg, index }) => {
+      try {
+        const route = await loadKakaoWalkingRoute(leg.from, leg.to);
+        return [index, route];
+      } catch {
+        return [index, null];
+      }
+    })).then((entries) => {
+      if (cancelled) return;
+      setKakaoWalkingRoutes(Object.fromEntries(entries.filter(([, route]) => route)));
+    });
+    return () => { cancelled = true; };
+  }, [card, cardSignature]);
+
+  const displayCard = useMemo(() => {
+    if (!card) return card;
+    const legs = card.legs.map((leg, index) => {
+      const route = kakaoWalkingRoutes[index];
+      if (leg.mode !== 'walk' || !route) return leg;
+      return {
+        ...leg,
+        coordinates: route.coordinates,
+        meters: route.distanceMeters,
+        walkingRouteSource: 'kakao',
+      };
+    });
+    return { ...card, legs };
+  }, [card, kakaoWalkingRoutes]);
+
   useEffect(() => {
     if (!card || !calculation?.realtimeEligible || !card.legs.some((leg) => leg.mode === 'bus')) {
       setVehicleState(null);
@@ -311,7 +358,7 @@ function RouteDetail() {
 
   const mapPaths = useMemo(() => {
     if (!card) return [];
-    return card.legs
+    return displayCard.legs
       .filter((leg) => leg.coordinates?.length >= 2)
       .map((leg, i) => ({
         id: `${leg.mode}-${i}`,
@@ -320,7 +367,7 @@ function RouteDetail() {
         strokeStyle: leg.mode === 'walk' ? 'shortdash' : 'solid',
         strokeWeight: leg.mode === 'bus' ? 6 : 4,
       }));
-  }, [card]);
+  }, [card, displayCard]);
 
   const fitBounds = useMemo(
     () => mapPaths.flatMap((path) => path.coordinates),
@@ -439,7 +486,7 @@ function RouteDetail() {
       )}
 
       <div className="route-detail-legs">
-        <RouteLegList legs={card.legs} realtimeElapsedSeconds={realtimeElapsedSeconds} />
+        <RouteLegList legs={displayCard.legs} realtimeElapsedSeconds={realtimeElapsedSeconds} />
       </div>
     </div>
   );

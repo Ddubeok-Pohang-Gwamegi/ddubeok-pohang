@@ -103,3 +103,25 @@ export function loadBusLocations(routeId, { force = false } = {}) {
 export function searchAdditionalPlaces(query, options = {}) {
   return fetchStableJson(withParams('/api/place-search', { query, ...options }));
 }
+
+const walkingRouteCache = new Map();
+
+export function loadKakaoWalkingRoute(origin, destination) {
+  const params = {
+    fromLat: origin?.lat,
+    fromLng: origin?.lng,
+    fromName: origin?.name,
+    toLat: destination?.lat,
+    toLng: destination?.lng,
+    toName: destination?.name,
+  };
+  const key = JSON.stringify(params);
+  if (!walkingRouteCache.has(key)) {
+    const request = fetchStableJson(withParams('/api/walking-route', params)).catch((error) => {
+      walkingRouteCache.delete(key);
+      throw error;
+    });
+    walkingRouteCache.set(key, request);
+  }
+  return walkingRouteCache.get(key);
+}

@@ -115,6 +115,7 @@ export function resolveWalkingSegment(a, b, {
       status: 'allowed',
       source: 'osm',
       meters: osmMeters,
+      seconds: Number.isFinite(Number(resolved.seconds)) ? Number(resolved.seconds) : null,
       coordinates: Array.isArray(resolved.coordinates) && resolved.coordinates.length >= 2
         ? resolved.coordinates
         : [[a?.lat, a?.lng], [b?.lat, b?.lng]],

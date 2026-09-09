@@ -24,6 +24,7 @@ import {
 import { timeStringToSeconds } from '../lib/routeFormat';
 import { loadRealtimeArrivalsForPlans, shouldUseRealtime } from '../services/transitRealtime';
 import { createPedestrianLookup } from '../services/pedestrianLookup';
+import { loadKakaoWalkingRoute } from '../services/supplementaryApis';
 import './RoutePlanner.css';
 
 const WALKING_LABEL = { high: '많이 걷기', moderate: '적당히 걷기', low: '최소 걷기' };
@@ -180,6 +181,67 @@ function RoutePlanner() {
       observedAtMs: null,
     });
 
+    // 후보 전체를 무제한 호출하지 않고, 중복을 제거한 보행 구간만 제한적으로
+    // 카카오에서 받아 같은 비용 함수로 한 번 재계산한다. 실패한 구간은 OSM
+    // resolver 또는 기존 직선 추정으로 자동 fallback한다.
+    let latestPlans = plans;
+    let walkingResolver = pedestrianReady ? pedestrianLookup.resolve : null;
+    const coordinateKey = (point) => `${Number(point?.lat).toFixed(6)}:${Number(point?.lng).toFixed(6)}`;
+    const walkingEndpoints = [];
+    const walkingKeys = new Set();
+    for (const plan of initial.all) {
+      for (const leg of plan.legs ?? []) {
+        if (leg.mode !== 'walk' || !leg.from || !leg.to) continue;
+        const key = `${coordinateKey(leg.from)}>${coordinateKey(leg.to)}`;
+        if (walkingKeys.has(key)) continue;
+        walkingKeys.add(key);
+        walkingEndpoints.push({ key, from: leg.from, to: leg.to });
+        if (walkingEndpoints.length >= 12) break;
+      }
+      if (walkingEndpoints.length >= 12) break;
+    }
+    const kakaoRequest = walkingEndpoints.length > 0
+      ? Promise.all(walkingEndpoints.map(async (endpoint) => {
+        try {
+          return [endpoint.key, await loadKakaoWalkingRoute(endpoint.from, endpoint.to)];
+        } catch {
+          return [endpoint.key, null];
+        }
+      }))
+      : Promise.resolve([]);
+    kakaoRequest.then((entries) => {
+      if (cancelled) return;
+      const routes = new Map(entries.filter(([, route]) => route));
+      if (routes.size === 0) return;
+      const remoteResolver = (from, to) => {
+        const route = routes.get(`${coordinateKey(from)}>${coordinateKey(to)}`);
+        if (route) {
+          return {
+            status: 'allowed',
+            meters: route.distanceMeters,
+            seconds: route.durationSeconds,
+            coordinates: route.coordinates,
+            reason: 'kakao-walking-route',
+          };
+        }
+        return pedestrianReady ? pedestrianLookup.resolve(from, to) : { status: 'unknown' };
+      };
+      walkingResolver = remoteResolver;
+      const reranked = planCandidates({
+        origin,
+        destination,
+        ...routingContext,
+        pedestrianResolver: walkingResolver,
+      }).plans;
+      latestPlans = reranked;
+      const next = makeCards(reranked);
+      setPlanState((current) => ({
+        ...current,
+        status: next.cards.length > 0 ? 'ready' : 'empty',
+        cards: next.cards,
+      }));
+    });
+
     if (!realtimeEligible || initial.cards.length === 0) return () => { cancelled = true; };
 
     loadRealtimeArrivalsForPlans(initial.all)
@@ -189,8 +251,9 @@ function RoutePlanner() {
           setPlanState((current) => ({ ...current, realtime: 'unavailable' }));
           return;
         }
-        const refined = refineWithRealtime(plans, arrivalsByStopId, {
+        const refined = refineWithRealtime(latestPlans, arrivalsByStopId, {
           ...routingContext,
+          pedestrianResolver: walkingResolver,
           realtimeBaseSeconds,
         });
         const next = makeCards(refined);
