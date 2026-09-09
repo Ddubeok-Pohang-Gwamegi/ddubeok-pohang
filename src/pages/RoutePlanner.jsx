@@ -233,7 +233,7 @@ function RoutePlanner() {
   return (
     <div className="route-planner-page">
       <header className="route-planner-header">
-        <button type="button" className="route-back-btn" onClick={() => navigate(-1)} aria-label="뒤로가기">
+        <button type="button" className="route-back-btn" onClick={() => navigate('/map')} aria-label="지도로 돌아가기">
           <ArrowLeft size={20} />
         </button>
         <h1>길찾기</h1>

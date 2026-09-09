@@ -391,6 +391,25 @@
   transform: translateY(0);
 }
 
+.sheet-route-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  background: #eef3ff;
+  color: var(--primary-color);
+  border: 1px solid #cbd8ff;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.sheet-route-btn:hover { background: #e3ebff; }
+
 /* =========================================
    적응형 테마 (Adaptive Themes)
    ========================================= */

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus } from 'lucide-react';
+import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus, Navigation } from 'lucide-react';
 import { requiresOriginalImageAspect } from '../services/tourSpots';
 import './SpotBottomSheet.css';
 
@@ -10,6 +10,12 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
 
   const isLastSpot = !spot.transit;
   const detailUrl = `/poi/${spot.contentId ?? spot.id}`;
+  const routeParams = new URLSearchParams();
+  if (Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+    routeParams.set('to', `${spot.lat},${spot.lng}`);
+  }
+  routeParams.set('toName', spot.name ?? '');
+  const routeUrl = `/route?${routeParams.toString()}`;
   const typeLabel = spot.type === 'bus_stop'
     ? '🚌 버스 정류장'
     : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
@@ -89,6 +95,18 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
             >
               <Plus size={18} />
               <span>내 코스에 담기</span>
+            </button>
+          )}
+
+          {spot.type !== 'bus_stop' && Number.isFinite(spot.lat) && Number.isFinite(spot.lng) && (
+            <button
+              type="button"
+              className="sheet-route-btn"
+              onClick={() => navigate(routeUrl)}
+            >
+              <Navigation size={18} />
+              <span>이 장소로 길찾기</span>
+              <ArrowRight size={18} />
             </button>
           )}
 
