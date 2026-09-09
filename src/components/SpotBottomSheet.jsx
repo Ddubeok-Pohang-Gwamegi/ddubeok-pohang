@@ -58,10 +58,12 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
         <div className="sheet-body">
           <div className="sheet-header">
             <h2 className="sheet-title">{spot.name}</h2>
-            <p className="sheet-address">
-              <MapPin size={13} />
-              {spot.address}
-            </p>
+            {spot.address && (
+              <p className="sheet-address">
+                <MapPin size={13} />
+                {spot.address}
+              </p>
+            )}
           </div>
 
           {/* 태그 */}
@@ -82,7 +84,7 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
           )}
 
           {/* 간략 설명 */}
-          <p className="sheet-desc">{spot.description}</p>
+          {spot.description && <p className="sheet-desc">{spot.description}</p>}
 
           {/* 내 코스에 담기 버튼 */}
 
@@ -95,18 +97,6 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
             >
               <Plus size={18} />
               <span>내 코스에 담기</span>
-            </button>
-          )}
-
-          {spot.type !== 'bus_stop' && Number.isFinite(spot.lat) && Number.isFinite(spot.lng) && (
-            <button
-              type="button"
-              className="sheet-route-btn"
-              onClick={() => navigate(routeUrl)}
-            >
-              <Navigation size={18} />
-              <span>이 장소로 길찾기</span>
-              <ArrowRight size={18} />
             </button>
           )}
 
@@ -133,25 +123,27 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
             </div>
           )}
 
-          {/* 상세보기 버튼 */}
-{spot.type !== 'bus_stop' ? (
-            <a
-              href={detailUrl}
-              className="sheet-detail-btn"
-              onClick={onClose}
-            >
-              <span>장소 상세 정보 보기</span>
-              <ArrowRight size={18} />
-            </a>
-          ) : (
-            <button
-              className="sheet-detail-btn"
-              onClick={() => navigate(`/poi/${spot.id}`)}
-            >
-              <span>장소 상세 정보 보기</span>
-              <ArrowRight size={18} />
-            </button>
-          )}
+          <div className="sheet-action-row">
+            {spot.type !== 'bus_stop' && Number.isFinite(spot.lat) && Number.isFinite(spot.lng) && (
+              <button type="button" className="sheet-route-btn" onClick={() => navigate(routeUrl)}>
+                <Navigation size={17} />
+                <span>이 장소로 길찾기</span>
+                <ArrowRight size={17} />
+              </button>
+            )}
+            {spot.type !== 'bus_stop' ? (
+              <a href={detailUrl} className="sheet-detail-btn" onClick={onClose}>
+                <span>상세 정보</span>
+                <ArrowRight size={17} />
+              </a>
+            ) : (
+              <button className="sheet-detail-btn" onClick={() => navigate(`/poi/${spot.id}`)}>
+                <span>상세 정보</span>
+                <ArrowRight size={17} />
+              </button>
+            )}
+          </div>
+
         </div>
       </div>
     </div>
