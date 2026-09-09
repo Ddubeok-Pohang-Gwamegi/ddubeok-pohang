@@ -121,6 +121,7 @@ function RouteDetail() {
     });
     return {
       plans,
+      pedestrianReady,
       weights,
       realtimeEligible: shouldUseRealtime(departAtSeconds),
       routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed },
@@ -200,6 +201,7 @@ function RouteDetail() {
     && Number.isFinite(routeSnapshot?.observedAtMs)
     && (!selectedSignature || planSignature(snapshotCard) === selectedSignature);
   const shouldUseSnapshotCard = hasMatchingSnapshot
+    && !calculation?.pedestrianReady
     && !(realtimeState?.status === 'live' && realtimeState?.plans);
   const card = (selectedSignature
     ? (shouldUseSnapshotCard ? snapshotCard : null)
