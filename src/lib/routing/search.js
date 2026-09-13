@@ -117,6 +117,7 @@ export function planCandidates({
   scenicScoreFor = () => 0,
   pedestrianResolver = null,
   at = new Date(),
+  _allowOriginRescue = true,
 }) {
   const ctx = {
     graph,
@@ -237,6 +238,45 @@ export function planCandidates({
       .map((plan) => plan.legs.find((leg) => leg.mode === 'bus')?.boardStop?.stopId)
       .filter(Boolean),
   )];
+
+  // 관광지는 빌드 시 저장한 가까운 정류장 후보를 우선 사용한다. 다만 가까운
+  // 정류장들이 같은 지역 노선/방향으로만 채워져 버스 경로를 하나도 만들지
+  // 못한 경우에는, 그때만 현재 정적 그래프에서 주변 8개를 다시 찾아 구조한다.
+  //
+  // 정상 검색까지 항상 후보를 넓히면 추천 결과가 불필요하게 바뀌고 탐색 예산을
+  // 더 자주 소진한다. 이 2차 탐색은 외부 API를 호출하지 않으며, 같은 코어를 쓰는
+  // 목록·상세·URL 새로고침에서 동일하게 적용된다.
+  const hasTransitPlan = plans.some((plan) => plan.kind === 'transit');
+  const hasPrecomputedOriginStops = Boolean(origin?.spotId && graph.spotStops.has(origin.spotId));
+  if (_allowOriginRescue && !hasTransitPlan && hasPrecomputedOriginStops) {
+    const rescued = planCandidates({
+      origin: { ...origin, spotId: undefined },
+      destination,
+      departAtSeconds,
+      graph,
+      weights,
+      walkSpeed,
+      calibration,
+      arrivalsByStopId,
+      scenicScoreFor,
+      pedestrianResolver,
+      at,
+      _allowOriginRescue: false,
+    });
+    if (rescued.plans.some((plan) => plan.kind === 'transit')) {
+      return {
+        ...rescued,
+        diagnostics: {
+          ...rescued.diagnostics,
+          originRescue: true,
+          initialEvaluated: diagnostics.evaluated,
+          rescueEvaluated: rescued.diagnostics.evaluated,
+          evaluated: (diagnostics.evaluated ?? 0) + (rescued.diagnostics.evaluated ?? 0),
+          budgetExhausted: diagnostics.budgetExhausted || rescued.diagnostics.budgetExhausted,
+        },
+      };
+    }
+  }
 
   return { plans, realtimeStopIds, diagnostics };
 }

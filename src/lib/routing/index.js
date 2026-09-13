@@ -81,6 +81,13 @@ export { paretoFront } from './pareto.js';
 
 export { LABELS, rankAndLabel, selectNearbyTransitAlternatives, taxiAdvantage } from './labels.js';
 export { SCENERY_CONSTANTS, createScenicScoreResolver } from './scenery.js';
+export {
+  HAEPAARANG_CONSTANTS,
+  calculateHaeparangOverlapRatio,
+  createCombinedScenicScoreResolver,
+  parseGpxCoordinates,
+  walkingGeometryKey,
+} from './haeparang.js';
 
 export { ACCESSIBILITY_LABELS, computeAccessibility } from './accessibility.js';
 

@@ -93,7 +93,12 @@ function RouteOptionCard({ card, onClick }) {
           {' '}{card.taxiAdvantage.extraKrw.toLocaleString('ko-KR')}원 더 내고 {card.taxiAdvantage.savedMinutes}분 절약
         </div>
       )}
-      {card.exceedsWalkLimit && (
+      {card.walkLimitFallback ? (
+        <div className="route-card-note note-warning">
+          <AlertTriangle size={14} aria-hidden="true" />
+          설정 안에서 가능한 경로가 없어, 가장 적게 걷는 버스 경로예요
+        </div>
+      ) : card.exceedsWalkLimit && (
         <div className="route-card-note note-warning">
           <AlertTriangle size={14} aria-hidden="true" />
           설정한 걷기 한도를 넘는 구간이 있어요

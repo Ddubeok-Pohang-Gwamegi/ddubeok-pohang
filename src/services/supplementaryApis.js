@@ -9,6 +9,19 @@ async function fetchJson(path) {
   return payload;
 }
 
+async function postJson(path, body) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload?.error?.message ?? `Request failed: ${response.status}`);
+  }
+  return payload;
+}
+
 const inFlightRequests = new Map();
 const liveResponseCache = new Map();
 
@@ -58,6 +71,10 @@ export function loadTourSpotImageMatch(spot) {
 
 export function loadWalkingCourses() {
   return fetchStableJson('/api/walking-courses');
+}
+
+export function loadHaeparangOverlapScores(segments) {
+  return postJson('/api/walking-courses', { segments });
 }
 
 export function loadRelatedSpotCandidates(keyword) {

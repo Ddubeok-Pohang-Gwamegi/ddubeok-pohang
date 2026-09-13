@@ -1,4 +1,8 @@
 import { getVerifiedOpenLicenseImage } from '../src/data/verifiedOpenLicenseImages.js';
+import {
+  calculateHaeparangOverlapRatio,
+  parseGpxCoordinates,
+} from '../src/lib/routing/haeparang.js';
 
 const PHOTO_GALLERY_BASE = 'https://apis.data.go.kr/B551011/PhotoGalleryService1';
 const KOR_SERVICE_BASE = 'https://apis.data.go.kr/B551011/KorService2';
@@ -909,6 +913,81 @@ export async function getBusArrivals(stopIdValue, routeIdValue) {
     routeId: routeId || null,
     totalCount: arrivals.length,
     arrivals,
+  };
+}
+
+function validateWalkingSegments(segments) {
+  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 12) {
+    throw new SupplementaryApiError('보행 구간 목록이 올바르지 않습니다.', {
+      code: 'INVALID_PARAMETER',
+      status: 400,
+    });
+  }
+  return segments.map((segment) => {
+    const key = requireText(segment?.key, '보행 구간 키', 160);
+    if (!Array.isArray(segment?.coordinates) || segment.coordinates.length < 2 || segment.coordinates.length > 2000) {
+      throw new SupplementaryApiError('보행 경로 좌표가 올바르지 않습니다.', {
+        code: 'INVALID_PARAMETER',
+        status: 400,
+      });
+    }
+    const coordinates = segment.coordinates.map((point) => [
+      requireCoordinate(point?.[0], '위도', 35.6, 36.7),
+      requireCoordinate(point?.[1], '경도', 128.7, 130.0),
+    ]);
+    return { key, coordinates };
+  });
+}
+
+async function fetchDurunubiGpx(gpxUrl) {
+  let url;
+  try {
+    url = new URL(gpxUrl);
+  } catch {
+    return [];
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'www.durunubi.kr' || url.pathname !== '/editImgUp.do') {
+    return [];
+  }
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/gpx+xml, application/xml, text/xml' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return [];
+    const xml = await response.text();
+    if (xml.length > 5_000_000) return [];
+    return parseGpxCoordinates(xml);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 요청에 포함된 보행선과 실시간 조회한 포항 해파랑길 GPX의 겹침 비율을 계산한다.
+ * GPX와 계산 결과는 서버에 저장하지 않는다.
+ */
+export async function getHaeparangOverlapScores(segmentsValue) {
+  const segments = validateWalkingSegments(segmentsValue);
+  const walkingCourses = await getPohangWalkingCourses();
+  const courseTracks = await Promise.all(
+    walkingCourses.courses
+      .filter((course) => course.gpxUrl)
+      .map((course) => fetchDurunubiGpx(course.gpxUrl)),
+  );
+  const validCourseTracks = courseTracks.filter((track) => track.length >= 2);
+  if (validCourseTracks.length === 0) {
+    throw new SupplementaryApiError('두루누비 보행 코스 좌표를 불러오지 못했습니다.');
+  }
+  return {
+    source: 'live',
+    provider: '한국관광공사 Durunubi',
+    fetchedAt: new Date().toISOString(),
+    courseCount: validCourseTracks.length,
+    scores: Object.fromEntries(segments.map((segment) => [
+      segment.key,
+      calculateHaeparangOverlapRatio(segment.coordinates, validCourseTracks),
+    ])),
   };
 }
 

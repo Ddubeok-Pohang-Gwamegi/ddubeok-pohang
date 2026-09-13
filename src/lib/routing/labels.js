@@ -12,7 +12,7 @@ export const LABELS = {
   RECOMMENDED: '추천',
   FASTEST: '가장 빠름',
   CHEAPEST: '가장 저렴',
-  LEAST_WALK: '덜 걷기',
+  LEAST_WALK: '도보 최소',
   LEAVE_NOW: '바로 출발',
   SCENIC: '예쁜 길 산책',
   TAXI_WIN: '택시가 이득',
@@ -189,9 +189,12 @@ export function rankAndLabel(plans, weights) {
     ? (primary.length > 0 ? primary : scored)
     : compliantNonTaxi.length > 0
       ? compliantNonTaxi
-      : nonTaxi.length > 0
-        ? nonTaxi
-        : (primary.length > 0 ? primary : scored);
+      : transitPlans.length > 0
+        ? transitPlans
+        : (primary.length > 0 ? primary : []);
+  const usingWalkLimitFallback = taxiMode !== 'allowed'
+    && compliantNonTaxi.length === 0
+    && transitPlans.length > 0;
 
   // 라벨 하나는 경로 하나만 차지한다. 한 경로가 여러 라벨을 받는 건 허용한다
   // (가장 빠르면서 가장 저렴할 수도 있다).
@@ -206,7 +209,7 @@ export function rankAndLabel(plans, weights) {
   // 실제 도보 시간이 가장 짧은 경로를 우선한다.
   // 장소나 노선이 아니라 사용자가 선택한 이동 선호를 추천 결과에 반영하는 규칙이다.
   const lowWalkPool = weights.walkingPreference === 'low'
-    ? (taxiMode === 'allowed' ? scored : nonTaxi)
+    ? pool
     : [];
   const costRecommended = minBy(pool, (plan) => plan.cost);
   const recommended = lowWalkPool.length > 0
@@ -218,6 +221,7 @@ export function rankAndLabel(plans, weights) {
     : weights.walkingPreference === 'high'
       ? preferUsefulWalking(pool, costRecommended)
       : costRecommended;
+  if (recommended && usingWalkLimitFallback) recommended.walkLimitFallback = true;
   claimUnique(recommended, LABELS.RECOMMENDED);
 
   // 비슷한 시간에 도착하는 서로 다른 버스는 한 경로가 모든 라벨을 독점해도 함께 보여준다.
@@ -232,7 +236,9 @@ export function rankAndLabel(plans, weights) {
   claimUnique(minBy(pool, (plan) => plan.waitSeconds), LABELS.LEAVE_NOW);
 
   // 6. 예쁜 길 — 경관 점수가 충분할 때만.
-  const scenicCandidates = pool.filter((plan) => plan.scenicScore >= SCENIC_THRESHOLD);
+  const scenicCandidates = weights.walkingPreference === 'high'
+    ? pool.filter((plan) => plan.scenicScore >= SCENIC_THRESHOLD)
+    : [];
   if (scenicCandidates.length > 0) {
     claimUnique(
       scenicCandidates.reduce((best, plan) => (plan.scenicScore > best.scenicScore ? plan : best)),
@@ -281,6 +287,7 @@ export function rankAndLabel(plans, weights) {
       return a.cost - b.cost;
     })
     .filter((plan) => {
+      if (usingWalkLimitFallback && plan !== recommended) return false;
       const key = displayOptionKey(plan);
       if (displayedOptions.has(key)) return false;
       displayedOptions.add(key);

@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   DETOUR_FACTOR,
@@ -34,7 +35,14 @@ import { computeAccessibility } from '../src/lib/routing/accessibility.js';
 import { filterApproachingVehicles } from '../src/lib/routing/vehicleDirection.js';
 import { firstBoardingTiming } from '../src/lib/routing/boardingDisplay.js';
 import { createScenicScoreResolver } from '../src/lib/routing/scenery.js';
+import {
+  calculateHaeparangOverlapRatio,
+  createCombinedScenicScoreResolver,
+  parseGpxCoordinates,
+  walkingGeometryKey,
+} from '../src/lib/routing/haeparang.js';
 import { splitPatterns } from './lib/split-patterns.mjs';
+import { resolveDepartureTime } from '../src/lib/routeFormat.js';
 
 let passed = 0;
 let failed = 0;
@@ -65,6 +73,125 @@ const HOMIGOT = { lat: 36.0761, lng: 129.5672 };
 // 심야할증이 테스트 결과를 좌우하지 않도록 시각을 고정한다.
 const NOON = new Date(2026, 6, 15, 12, 0, 0);
 const MIDNIGHT = new Date(2026, 6, 15, 23, 30, 0);
+
+// ---------------------------------------------------------------------------
+
+section('routeFormat.js — 현재 출발 시각');
+
+test('at=now는 페이지를 연 현재 시각으로 해석한다', () => {
+  assert.deepEqual(
+    resolveDepartureTime('now', new Date(2026, 8, 12, 20, 34, 10)),
+    { mode: 'now', value: '20:34' },
+  );
+});
+
+test('10분 넘게 지난 예전 고정 시각은 현재 출발로 복구한다', () => {
+  assert.deepEqual(
+    resolveDepartureTime('20:02', new Date(2026, 8, 12, 20, 34, 0)),
+    { mode: 'now', value: '20:34' },
+  );
+});
+
+test('사전 정류장으로 버스가 없을 때만 주변 정류장으로 2차 구조 탐색한다', () => {
+  const graph = hydrateGraph({
+    generatedAt: '2026-09-12T00:00:00.000Z',
+    cityCode: '37010',
+    stats: {},
+    stops: [
+      ['DEAD_BOARD', '가까운 정류장', '1', 36, 129.3],
+      ['USEFUL_BOARD', '조금 먼 정류장', '2', 36, 129.304],
+      ['DEST', '목적지 정류장', '3', 36, 129.31],
+      ['DEAD_END', '반대편 종점', '4', 36, 129.27],
+    ],
+    routes: [
+      {
+        routeId: 'DEAD', routeNumber: '10', routeType: '일반버스',
+        firstBusTime: '0530', lastBusTime: '2230', intervalMinutes: 15,
+        patterns: [{ direction: 0, stopIdx: [0, 3], cumMeters: [0, 1000], confidence: 'high', routable: true }],
+      },
+      {
+        routeId: 'USEFUL', routeNumber: '20', routeType: '일반버스',
+        firstBusTime: '0530', lastBusTime: '2230', intervalMinutes: 15,
+        patterns: [{ direction: 0, stopIdx: [1, 2], cumMeters: [0, 700], confidence: 'high', routable: true }],
+      },
+    ],
+    stopRoutes: {
+      0: [[0, 0, 0]], 1: [[1, 0, 0]], 2: [[1, 0, 1]], 3: [[0, 0, 1]],
+    },
+    spotStops: { ORIGIN: [[0, 50]] },
+  });
+  const result = planCandidates({
+    origin: { lat: 36, lng: 129.2998, name: '출발지', spotId: 'ORIGIN' },
+    destination: { lat: 36, lng: 129.3101, name: '목적지' },
+    departAtSeconds: 12 * 3600,
+    graph,
+    weights: buildWeights({ walkingPreference: 'moderate', budget: 'low', taxiMode: 'blocked' }),
+    walkSpeed: WALK_PROFILES.normal,
+    at: NOON,
+  });
+
+  assert.equal(result.diagnostics.originRescue, true);
+  assert.ok(result.plans.some((plan) => (
+    plan.kind === 'transit'
+    && plan.legs.some((leg) => leg.mode === 'bus' && leg.routeId === 'USEFUL')
+  )));
+
+  graph.spotStops.set('ORIGIN', [{ stopIndex: 1, walkMeters: 500 }]);
+  const alreadyConnected = planCandidates({
+    origin: { lat: 36, lng: 129.2998, name: '출발지', spotId: 'ORIGIN' },
+    destination: { lat: 36, lng: 129.3101, name: '목적지' },
+    departAtSeconds: 12 * 3600,
+    graph,
+    weights: buildWeights({ walkingPreference: 'moderate', budget: 'low', taxiMode: 'blocked' }),
+    walkSpeed: WALK_PROFILES.normal,
+    at: NOON,
+  });
+  assert.equal(alreadyConnected.diagnostics.originRescue, undefined);
+});
+
+test('양포항에서 800번과 306번을 이용하는 시외버스터미널 경로를 구조한다', () => {
+  const spotsPayload = JSON.parse(readFileSync(
+    new URL('../public/data/pohang-tour-spots.json', import.meta.url),
+    'utf8',
+  ));
+  const graph = hydrateGraph(JSON.parse(readFileSync(
+    new URL('../public/data/pohang-transit-graph.json', import.meta.url),
+    'utf8',
+  )));
+  const originSpot = spotsPayload.spots.find(
+    (spot) => spot.id === 'locgo-a6f04d9dd5eacc5556a7cfaba223d729',
+  );
+  const destinationSpot = spotsPayload.spots.find(
+    (spot) => spot.id === 'locgo-be674b29b4c66ddd3c760dddae917f78',
+  );
+  const result = planCandidates({
+    origin: { ...originSpot, spotId: originSpot.id },
+    destination: { ...destinationSpot, spotId: destinationSpot.id },
+    departAtSeconds: 21 * 3600 + 25 * 60,
+    graph,
+    weights: buildWeights({ walkingPreference: 'moderate', budget: 'low', taxiMode: 'blocked' }),
+    walkSpeed: WALK_PROFILES.normal,
+    at: new Date(2026, 8, 12, 21, 25, 0),
+  });
+  const matching = result.plans.find((plan) => {
+    const buses = plan.legs.filter((leg) => leg.mode === 'bus');
+    return buses.length === 2
+      && buses[0].boardStop.stopId === 'PHB350090101'
+      && buses[0].alightStop.stopId === 'PHB350087027'
+      && buses[1].boardStop.stopId === 'PHB350087027'
+      && buses[1].alightStop.stopId === 'PHB350092023';
+  });
+
+  assert.equal(result.diagnostics.originRescue, true);
+  assert.ok(matching);
+});
+
+test('미래 예약 시각은 새로고침해도 유지한다', () => {
+  assert.deepEqual(
+    resolveDepartureTime('21:10', new Date(2026, 8, 12, 20, 34, 0)),
+    { mode: 'scheduled', value: '21:10' },
+  );
+});
 
 // ---------------------------------------------------------------------------
 
@@ -897,6 +1024,8 @@ test('최소 걷기에서 모두 상한 초과면 장거리 전구간 도보 대
   const weights = buildWeights({ walkingPreference: 'low', taxiMode: 'blocked' });
   const { cards } = rankAndLabel([longWalk, transit], weights);
   assert.equal(cards[0].kind, 'transit');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].walkLimitFallback, true);
 });
 
 test('최소 걷기는 허용된 교통수단 중 실제 도보가 가장 짧은 경로를 추천한다', () => {
@@ -925,7 +1054,7 @@ test('최소 걷기는 허용된 교통수단 중 실제 도보가 가장 짧은
   assert.ok(cards[0].labels.includes(LABELS.RECOMMENDED));
 });
 
-test('걷기 상한을 모두 넘으면 버스보다 덜 걷고 빠른 전구간 도보를 선택할 수 있다', () => {
+test('걷기 상한을 모두 넘으면 장거리 전구간 도보를 대안으로 노출하지 않는다', () => {
   const walk = {
     ...fakePlan({ walkMin: 38 }), kind: 'walk', arriveAt: 38 * 60,
     totalSeconds: 38 * 60, fareKrw: 0, walkMeters: 2533, scenicScore: 0, confidence: 'high',
@@ -944,7 +1073,28 @@ test('걷기 상한을 모두 넘으면 버스보다 덜 걷고 빠른 전구간
 
   const { cards } = rankAndLabel([walk, transit], weights);
 
-  assert.equal(cards[0].kind, 'walk');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].kind, 'transit');
+  assert.equal(cards[0].walkLimitFallback, true);
+});
+
+test('예쁜 길 산책 라벨은 많이 걷기에서만 표시한다', () => {
+  const scenicWalk = {
+    ...fakePlan({ walkMin: 10 }), kind: 'walk', arriveAt: 10 * 60,
+    totalSeconds: 10 * 60, fareKrw: 0, walkMeters: 670, scenicScore: 0.9, confidence: 'high',
+    legs: [{ mode: 'walk', seconds: 10 * 60, meters: 670, scenicScore: 0.9 }],
+  };
+  const moderate = rankAndLabel(
+    [scenicWalk],
+    buildWeights({ walkingPreference: 'moderate', taxiMode: 'blocked' }),
+  );
+  const high = rankAndLabel(
+    [scenicWalk],
+    buildWeights({ walkingPreference: 'high', taxiMode: 'blocked' }),
+  );
+
+  assert.equal(moderate.cards[0].labels.includes(LABELS.SCENIC), false);
+  assert.equal(high.cards[0].labels.includes(LABELS.SCENIC), true);
 });
 
 test('같은 버스 번호 조합의 승하차 변형은 카드 하나만 표시한다', () => {
@@ -1370,6 +1520,43 @@ test('관광 데이터가 없거나 음식점만 있으면 경관 특징을 만�
     { lat: 36.01, lng: 129.30 },
     { lat: 36.01, lng: 129.32 },
   ), 0);
+});
+
+section('haeparang.js — 두루누비 GPX 겹침 특징');
+
+test('GPX track/route 좌표와 속성 순서를 안전하게 읽는다', () => {
+  const coordinates = parseGpxCoordinates(`
+    <gpx><trk><trkseg>
+      <trkpt lon="129.3000" lat="36.0000"></trkpt>
+      <trkpt lat='36.0010' lon='129.3010'></trkpt>
+    </trkseg></trk><rte><rtept lat="36.0020" lon="129.3020" /></rte></gpx>
+  `);
+  assert.deepEqual(coordinates, [
+    [36, 129.3],
+    [36.001, 129.301],
+    [36.002, 129.302],
+  ]);
+});
+
+test('해파랑길과 같은 보행선은 높은 겹침 비율을 만든다', () => {
+  const trail = [[36, 129.3], [36, 129.31]];
+  const ratio = calculateHaeparangOverlapRatio(trail, trail);
+  assert.ok(ratio > 0.95 && ratio <= 1);
+});
+
+test('해파랑길에서 충분히 떨어진 보행선은 겹침이 0이다', () => {
+  const trail = [[36, 129.3], [36, 129.31]];
+  const walking = [[36.01, 129.3], [36.01, 129.31]];
+  assert.equal(calculateHaeparangOverlapRatio(walking, trail), 0);
+});
+
+test('결합 점수는 임의 가중합 없이 공식 특징 중 큰 측정값을 유지한다', () => {
+  const from = { lat: 36, lng: 129.3 };
+  const to = { lat: 36, lng: 129.31 };
+  const coordinates = [[36, 129.3], [36, 129.31]];
+  const key = walkingGeometryKey(from, to, coordinates);
+  const resolver = createCombinedScenicScoreResolver(() => 0.25, { [key]: 0.8 });
+  assert.equal(resolver(from, to, coordinates), 0.8);
 });
 
 function buildSingleStopGraph(stopLat, stopLng, intervalMinutes) {

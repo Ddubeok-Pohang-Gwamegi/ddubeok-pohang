@@ -21,7 +21,7 @@ import {
   selectNearbyTransitAlternatives,
   createScenicScoreResolver,
 } from '../lib/routing/index.js';
-import { formatClock, formatDuration, timeStringToSeconds } from '../lib/routeFormat';
+import { formatClock, formatDuration, resolveDepartureTime, timeStringToSeconds } from '../lib/routeFormat';
 import {
   loadLocationsForPlan,
   loadRealtimeArrivalsForPlans,
@@ -30,6 +30,8 @@ import {
 import { createPedestrianLookup } from '../services/pedestrianLookup';
 import { loadKakaoWalkingRoute } from '../services/supplementaryApis';
 import './RouteDetail.css';
+
+const MAX_KAKAO_WALK_REQUESTS = 6;
 
 const MODE_COLOR = {
   walk: '#5d6b7f',
@@ -99,7 +101,10 @@ function RouteDetail() {
     () => decodePlace(searchParams.get('to'), searchParams.get('toName'), tourSpots),
     [searchParams, tourSpots],
   );
-  const departTime = searchParams.get('at');
+  const departTime = useMemo(
+    () => resolveDepartureTime(searchParams.get('at')).value,
+    [searchParams],
+  );
   const pedestrianRouteKey = useMemo(() => JSON.stringify({
     from: origin ? [origin.lat, origin.lng] : null,
     to: destination ? [destination.lat, destination.lng] : null,
@@ -228,7 +233,8 @@ function RouteDetail() {
     let cancelled = false;
     const walkLegs = card.legs
       .map((leg, index) => ({ leg, index }))
-      .filter(({ leg }) => leg.mode === 'walk' && leg.from && leg.to);
+      .filter(({ leg }) => leg.mode === 'walk' && leg.from && leg.to)
+      .slice(0, MAX_KAKAO_WALK_REQUESTS);
     if (walkLegs.length === 0) {
       setKakaoWalkingRoutes({});
       return undefined;
