@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Clock, CreditCard, Footprints, MapPin, Share2, Navigation, Heart, MessageCircle, Bus, PersonStanding, Check } from 'lucide-react';
+import { ArrowLeft, Clock, CreditCard, Footprints, MapPin, Share2, Navigation, Heart, MessageCircle, Bus, PersonStanding, Check, Bookmark } from 'lucide-react';
 import { getCourseById } from '../data/courses';
 import { getSpotById } from '../data/spots';
+import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
+import { useSavedCourses } from '../state/SavedCoursesProvider';
 import './CourseDetail.css';
 
 const TRANSIT_ICON = {
@@ -17,7 +19,8 @@ function CourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [isLiked, setIsLiked] = useState(false);
-  const [showShareToast, setShowShareToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const { isSaved, saveCourse, removeCourse } = useSavedCourses();
 
   const course = getCourseById(id);
 
@@ -54,16 +57,35 @@ function CourseDetail() {
     '어려움': '#ef4444',
   }[safeCourse.difficulty] ?? '#64748b';
 
+  const showToast = (message) => {
+    setToastMessage(message);
+    setTimeout(() => setToastMessage((current) => (current === message ? '' : current)), 2500);
+  };
+
   const handleShare = () => {
     const url = `${window.location.origin}/course/${id}`;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(() => {
-        setShowShareToast(true);
-        setTimeout(() => setShowShareToast(false), 2500);
-      });
+      navigator.clipboard.writeText(url).then(() => showToast('링크가 클립보드에 복사되었습니다!'));
     } else {
-      setShowShareToast(true);
-      setTimeout(() => setShowShareToast(false), 2500);
+      showToast('링크가 클립보드에 복사되었습니다!');
+    }
+  };
+
+  const bookmarkId = courseBookmarkId(course.id);
+  const saved = isSaved(bookmarkId);
+
+  const handleToggleSave = async () => {
+    try {
+      if (saved) {
+        await removeCourse(bookmarkId);
+        showToast('저장한 코스에서 뺐어요');
+      } else {
+        await saveCourse(buildCourseBookmark(course));
+        showToast('내가 담은 코스에 저장했어요');
+      }
+    } catch (error) {
+      console.warn('[course-detail] 코스 저장 실패:', error);
+      showToast('저장에 실패했어요. 잠시 후 다시 시도해 주세요.');
     }
   };
 
@@ -198,6 +220,14 @@ function CourseDetail() {
         <button className="cd-share-btn" onClick={handleShare}>
           <Share2 size={20} />
         </button>
+        <button
+          className={`cd-save-btn ${saved ? 'saved' : ''}`}
+          onClick={handleToggleSave}
+          aria-pressed={saved}
+          aria-label={saved ? '저장 취소' : '코스 저장'}
+        >
+          <Bookmark size={20} />
+        </button>
         <Link
           to={`/map?courseId=${course.id}&mode=navigation`}
           className="cd-start-btn"
@@ -208,9 +238,9 @@ function CourseDetail() {
       </div>
 
       {/* 공유 토스트 */}
-      <div className={`cd-toast ${showShareToast ? 'show' : ''}`}>
+      <div className={`cd-toast ${toastMessage ? 'show' : ''}`}>
         <Check size={16} />
-        <span>링크가 클립보드에 복사되었습니다!</span>
+        <span>{toastMessage}</span>
       </div>
     </div>
   );

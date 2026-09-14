@@ -389,6 +389,31 @@
   }
 }
 
+.cd-save-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dark);
+  background: var(--white);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.cd-save-btn.saved {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.cd-save-btn.saved svg {
+  fill: currentColor;
+}
+
 .cd-start-btn {
   flex: 1;
   background: var(--primary-color);

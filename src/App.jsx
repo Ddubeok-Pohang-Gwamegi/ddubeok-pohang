@@ -21,6 +21,7 @@ import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PreferencesProvider } from './state/PreferencesProvider';
 import { AuthProvider } from './state/AuthProvider';
+import { SavedCoursesProvider } from './state/SavedCoursesProvider';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -87,9 +88,11 @@ function App() {
   return (
     <Router>
       <AuthProvider>
-        <PreferencesProvider>
-          <AppShell />
-        </PreferencesProvider>
+        <SavedCoursesProvider>
+          <PreferencesProvider>
+            <AppShell />
+          </PreferencesProvider>
+        </SavedCoursesProvider>
       </AuthProvider>
     </Router>
   );

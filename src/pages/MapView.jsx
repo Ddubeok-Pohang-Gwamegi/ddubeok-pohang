@@ -14,6 +14,7 @@ import { computeAccessibility, buildWeights, planCandidates, WALK_PROFILES } fro
 import { formatDuration, formatKrw } from '../lib/routeFormat';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
+import { useSavedCourses } from '../state/SavedCoursesProvider';
 import './MapView.css';
 
 // ─── Leaflet 기본 마커 이미지 경로 버그 수정 ───
@@ -94,6 +95,7 @@ function MapFlyTo({ target }) {
 function MapView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { saveCourse } = useSavedCourses();
 
   const courseIdParam = searchParams.get('courseId');
   const isNavigationMode = searchParams.get('mode') === 'navigation';
@@ -310,12 +312,13 @@ function MapView() {
     ));
   }, []);
 
-  const handleSaveCustomCourse = () => {
+  const handleSaveCustomCourse = async () => {
     if (customCourse.length === 0) return;
 
     const title = courseName.trim() || '나만의 포항 뚜벅이 코스';
     const savedCourse = {
-      id: Date.now(),
+      id: `custom-${Date.now()}`,
+      kind: 'custom',
       title,
       savedAt: new Date().toISOString().slice(0, 10),
       spots: customCourse.length,
@@ -346,8 +349,7 @@ function MapView() {
     };
 
     try {
-      const saved = JSON.parse(localStorage.getItem('savedCourses') || '[]');
-      localStorage.setItem('savedCourses', JSON.stringify([...saved, savedCourse]));
+      await saveCourse(savedCourse);
       setCourseName('');
       setShowSaveModal(false);
       setCustomCourse([]);
