@@ -20,6 +20,7 @@ import Help from './pages/Help';
 import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PreferencesProvider } from './state/PreferencesProvider';
+import { AuthProvider } from './state/AuthProvider';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -85,9 +86,11 @@ function AppShell() {
 function App() {
   return (
     <Router>
-      <PreferencesProvider>
-        <AppShell />
-      </PreferencesProvider>
+      <AuthProvider>
+        <PreferencesProvider>
+          <AppShell />
+        </PreferencesProvider>
+      </AuthProvider>
     </Router>
   );
 }

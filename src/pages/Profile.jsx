@@ -11,15 +11,12 @@ import {
   HelpCircle,
   LogIn,
 } from 'lucide-react';
+import { useAuth } from '../state/AuthProvider';
 import './Profile.css';
-
-// 임시 목업 유저 상태 (비로그인)
-const MOCK_USER = null;
-// const MOCK_USER = { name: '홍길동', handle: '@pohang_trekker', avatar: null };
 
 function Profile() {
   const navigate = useNavigate();
-  const isLoggedIn = !!MOCK_USER;
+  const { isLoggedIn, displayName, avatarUrl, email, profile } = useAuth();
   const [showLevelModal, setShowLevelModal] = useState(false);
 
   const WALKER_LEVELS = [
@@ -32,6 +29,8 @@ function Profile() {
     { level: 7, name: '포항 탐험대장', icon: '⚓', desc: '영일만 일대의 모든 코스를 개척하고 안내할 수 있는 대장급 뚜벅이.' },
     { level: 8, name: '뚜벅 포항 마스터', icon: '👑', desc: '걷기의 신이자 포항 홍보대사 그 자체. 당신의 두 발이 곧 포항의 지도입니다.' },
   ];
+
+  const currentLevel = WALKER_LEVELS.find((item) => item.level === profile?.level) ?? WALKER_LEVELS[0];
 
   const mainMenus = [
     {
@@ -96,15 +95,15 @@ function Profile() {
         {isLoggedIn ? (
           <Link to="/profile/edit" className="user-card logged-in">
             <div className="user-avatar">
-              {MOCK_USER.avatar ? (
-                <img src={MOCK_USER.avatar} alt="프로필 이미지" />
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="프로필 이미지" referrerPolicy="no-referrer" />
               ) : (
                 <UserCircle size={52} strokeWidth={1.5} />
               )}
             </div>
             <div className="user-info">
-              <p className="user-name">{MOCK_USER.name}</p>
-              <p className="user-handle">{MOCK_USER.handle}</p>
+              <p className="user-name">{displayName}</p>
+              <p className="user-handle">{email}</p>
               <span className="edit-profile-tag">프로필 편집 →</span>
             </div>
           </Link>
@@ -127,12 +126,12 @@ function Profile() {
           </div>
         )}
 
-        {/* 뚜벅이 레벨 배지 (목업) */}
+        {/* 뚜벅이 레벨 배지 */}
         <div className="traveler-badge-section">
           <div className="traveler-badge clickable" onClick={() => setShowLevelModal(true)}>
-            <div className="badge-icon">🥚</div>
+            <div className="badge-icon">{currentLevel.icon}</div>
             <div className="badge-info">
-              <p className="badge-title">뚜벅이 레벨: <strong>방구석 탈출러</strong></p>
+              <p className="badge-title">뚜벅이 레벨: <strong>{currentLevel.name}</strong></p>
               <p className="badge-desc">코스를 완료하면 레벨이 올라요</p>
             </div>
             <div className="badge-stars">
@@ -193,13 +192,13 @@ function Profile() {
               </p>
               <div className="level-list">
                 {WALKER_LEVELS.map((item) => (
-                  <div key={item.level} className={`level-item ${item.level === 1 ? 'current' : ''}`}>
+                  <div key={item.level} className={`level-item ${item.level === currentLevel.level ? 'current' : ''}`}>
                     <div className="level-icon">{item.icon}</div>
                     <div className="level-info-content">
                       <div className="level-name-row">
                         <span className="level-num">Lv.{item.level}</span>
                         <span className="level-name">{item.name}</span>
-                        {item.level === 1 && <span className="level-current-badge">현재 레벨</span>}
+                        {item.level === currentLevel.level && <span className="level-current-badge">현재 레벨</span>}
                       </div>
                       <p className="level-desc">{item.desc}</p>
                     </div>

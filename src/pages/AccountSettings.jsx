@@ -2,15 +2,42 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, LogOut, Trash2, Globe, AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
+import { useAuth } from '../state/AuthProvider';
 import './ProfileSubPage.css';
-
-// 임시 목업 유저 상태 (비로그인)
-const MOCK_USER = null;
-// const MOCK_USER = { name: '홍길동', email: 'hong@gmail.com' };
 
 function AccountSettings() {
   const navigate = useNavigate();
-  const isLoggedIn = !!MOCK_USER;
+  const { isLoggedIn, email, signInWithGoogle, signOut } = useAuth();
+  const [authPending, setAuthPending] = useState(false);
+
+  const handleGoogleLogin = async () => {
+    setAuthPending(true);
+    try {
+      // 성공하면 Google 로그인 페이지로 이동하므로 pending을 되돌리지 않는다.
+      await signInWithGoogle();
+    } catch (error) {
+      setAuthPending(false);
+      alert(`로그인을 시작하지 못했습니다.\n${error.message}`);
+    }
+  };
+
+  const handleSignOut = () => {
+    setModalConfig({
+      isOpen: true,
+      title: '로그아웃',
+      desc: '로그아웃하시겠습니까?',
+      confirmText: '로그아웃',
+      isDanger: false,
+      onConfirm: async () => {
+        try {
+          await signOut();
+          navigate('/profile');
+        } catch (error) {
+          alert(`로그아웃에 실패했습니다.\n${error.message}`);
+        }
+      },
+    });
+  };
 
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
@@ -61,11 +88,15 @@ function AccountSettings() {
               </div>
 
               <div className="social-login-list">
-                <button className="social-login-btn">
+                <button
+                  className="social-login-btn"
+                  onClick={handleGoogleLogin}
+                  disabled={authPending}
+                >
                   <div className="social-icon google">
                     <Globe size={20} />
                   </div>
-                  <span>Google로 계속하기</span>
+                  <span>{authPending ? 'Google로 이동 중…' : 'Google로 계속하기'}</span>
                 </button>
               </div>
             </div>
@@ -90,7 +121,7 @@ function AccountSettings() {
                 </div>
                 <div className="account-details">
                   <p className="account-type">Google 계정</p>
-                  <p className="account-email">{MOCK_USER.email}</p>
+                  <p className="account-email">{email}</p>
                 </div>
               </div>
             </div>
@@ -98,7 +129,7 @@ function AccountSettings() {
             {/* 회원 위험 영역 */}
             <div className="account-section danger-zone">
               <p className="account-section-title danger">계정 관리</p>
-              <button className="danger-btn">
+              <button className="danger-btn" onClick={handleSignOut}>
                 <LogOut size={16} />
                 로그아웃
               </button>
