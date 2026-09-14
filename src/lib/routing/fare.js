@@ -12,8 +12,14 @@ import { haversineMeters } from './geo.js';
  *
  * @param {number} busLegCount 버스 승차 횟수
  * @param {number[]} transferGapsSeconds 각 환승의 하차~승차 간격(초)
+ * @param {object} [options]
+ * @param {string[]} [options.transferRouteNumbers] 환승 후 탑승 노선 번호
+ * @param {string[]} [options.transferRouteTypes] 환승 후 탑승 노선 유형
  */
-export function busFare(busLegCount, transferGapsSeconds = []) {
+export function busFare(busLegCount, transferGapsSeconds = [], {
+  transferRouteNumbers = [],
+  transferRouteTypes = [],
+} = {}) {
   if (busLegCount <= 0) return 0;
 
   const windowSeconds = BUS_FARE.freeTransferWindowMinutes * 60;
@@ -22,7 +28,14 @@ export function busFare(busLegCount, transferGapsSeconds = []) {
 
   for (let i = 1; i < busLegCount; i += 1) {
     const gap = transferGapsSeconds[i - 1];
-    const withinWindow = Number.isFinite(gap) && gap <= windowSeconds;
+    const routeNumber = String(transferRouteNumbers[i - 1] ?? '').trim();
+    const routeType = String(transferRouteTypes[i - 1] ?? '').trim();
+    const transferWindowSeconds = routeType === '마을버스'
+      ? BUS_FARE.villageTransferWindowMinutes * 60
+      : BUS_FARE.extendedTransferRoutes.includes(routeNumber)
+        ? BUS_FARE.extendedTransferWindowMinutes * 60
+        : windowSeconds;
+    const withinWindow = Number.isFinite(gap) && gap <= transferWindowSeconds;
     if (withinWindow && freeTransfersLeft > 0) {
       freeTransfersLeft -= 1;
     } else {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpDown, ChevronDown, Clock, Info } from 'lucide-react';
 
@@ -20,19 +20,20 @@ import {
   rankAndLabel,
   refineWithRealtime,
   selectNearbyTransitAlternatives,
+  createCombinedScenicScoreResolver,
+  createScenicScoreResolver,
+  walkingGeometryKey,
 } from '../lib/routing/index.js';
-import { timeStringToSeconds } from '../lib/routeFormat';
+import { currentTimeString, resolveDepartureTime, timeStringToSeconds } from '../lib/routeFormat';
 import { loadRealtimeArrivalsForPlans, shouldUseRealtime } from '../services/transitRealtime';
+import { createPedestrianLookup } from '../services/pedestrianLookup';
+import { loadHaeparangOverlapScores, loadKakaoWalkingRoute } from '../services/supplementaryApis';
 import './RoutePlanner.css';
 
 const WALKING_LABEL = { high: '많이 걷기', moderate: '적당히 걷기', low: '최소 걷기' };
 const BUDGET_LABEL = { free: '최대한 절약', low: '합리적으로', any: '시간이 더 중요' };
 const TAXI_LABEL = { blocked: '비허용', discouraged: '억제', allowed: '허용' };
-
-function nowAsHHMM() {
-  const now = new Date();
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-}
+const MAX_KAKAO_WALK_REQUESTS = 6;
 
 function encodePlace(place) {
   if (!place) return '';
@@ -56,14 +57,22 @@ function RoutePlanner() {
   const { preferences, updatePreferences } = usePreferences();
   const geolocation = useGeolocation();
 
+  const [initialDeparture] = useState(() => resolveDepartureTime(searchParams.get('at')));
   const [tourSpots, setTourSpots] = useState([]);
   const [origin, setOrigin] = useState(null);
   const [destination, setDestination] = useState(null);
-  const [departTime, setDepartTime] = useState(() => searchParams.get('at') || nowAsHHMM());
+  const [departureMode, setDepartureMode] = useState(initialDeparture.mode);
+  const [departTime, setDepartTime] = useState(initialDeparture.value);
   const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
   const [planState, setPlanState] = useState({ status: 'idle', cards: [] });
   const [showPrefsPanel, setShowPrefsPanel] = useState(false);
   const [initializedFromUrl, setInitializedFromUrl] = useState(false);
+  const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
+  const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
+  const scenicScoreFor = useMemo(() => createScenicScoreResolver(tourSpots), [tourSpots]);
+  const preloadedPedestrianRoute = useRef('');
+  const haeparangCache = useRef({ searchKey: '', requests: new Map(), scores: {} });
+  const [haeparangReadyVersion, setHaeparangReadyVersion] = useState(0);
 
   // ── 초기 로드: 관광지 목록(스팟ID 복원용) + 노선망 그래프 ──
   useEffect(() => {
@@ -100,13 +109,20 @@ function RoutePlanner() {
     setSearchParams(next, { replace: true });
   }, [setSearchParams]);
 
-  const handleOriginSelect = (place) => { setOrigin(place); syncUrl(place, destination, departTime); };
-  const handleDestinationSelect = (place) => { setDestination(place); syncUrl(origin, place, departTime); };
-  const handleDepartTimeChange = (value) => { setDepartTime(value); syncUrl(origin, destination, value); };
+  const departureUrlValue = departureMode === 'now' ? 'now' : departTime;
+  const handleOriginSelect = (place) => { setOrigin(place); syncUrl(place, destination, departureUrlValue); };
+  const handleDestinationSelect = (place) => { setDestination(place); syncUrl(origin, place, departureUrlValue); };
+  const handleDepartTimeChange = (value) => {
+    const current = currentTimeString();
+    const nextMode = value === current ? 'now' : 'scheduled';
+    setDepartureMode(nextMode);
+    setDepartTime(value);
+    syncUrl(origin, destination, nextMode === 'now' ? 'now' : value);
+  };
   const handleSwap = () => {
     setOrigin(destination);
     setDestination(origin);
-    syncUrl(destination, origin, departTime);
+    syncUrl(destination, origin, departureUrlValue);
   };
   const handleUseCurrentLocation = () => {
     geolocation.request();
@@ -119,6 +135,21 @@ function RoutePlanner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geolocation.status]);
 
+  // 과거 버전 URL의 오래된 고정 시각은 from/to 복원이 끝난 뒤 `at=now`로 정리한다.
+  useEffect(() => {
+    if (!initializedFromUrl || departureMode !== 'now' || searchParams.get('at') === 'now') return;
+    syncUrl(origin, destination, 'now');
+  }, [initializedFromUrl, departureMode, searchParams, origin, destination, syncUrl]);
+
+  useEffect(() => {
+    const searchKey = origin && destination
+      ? `${Number(origin.lat).toFixed(6)}:${Number(origin.lng).toFixed(6)}>${Number(destination.lat).toFixed(6)}:${Number(destination.lng).toFixed(6)}`
+      : '';
+    if (haeparangCache.current.searchKey !== searchKey) {
+      haeparangCache.current = { searchKey, requests: new Map(), scores: {} };
+    }
+  }, [origin, destination]);
+
   // ── 경로 계산 ──
   useEffect(() => {
     if (!origin || !destination || graphState.status !== 'ready') {
@@ -129,17 +160,38 @@ function RoutePlanner() {
     const weights = buildWeights(preferences);
     const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
     const departAtSeconds = timeStringToSeconds(departTime);
+    const searchKey = `${Number(origin.lat).toFixed(6)}:${Number(origin.lng).toFixed(6)}>${Number(destination.lat).toFixed(6)}:${Number(destination.lng).toFixed(6)}`;
+    const activeScenicScoreFor = preferences.walkingPreference === 'high'
+      && haeparangCache.current.searchKey === searchKey
+      ? createCombinedScenicScoreResolver(scenicScoreFor, haeparangCache.current.scores)
+      : scenicScoreFor;
+    const pedestrianRouteKey = JSON.stringify({
+      from: [origin.lat, origin.lng],
+      to: [destination.lat, destination.lng],
+      walkingPreference: preferences.walkingPreference,
+      walkSpeed: preferences.walkSpeed,
+    });
+    const pedestrianReady = preloadedPedestrianRoute.current === pedestrianRouteKey;
     const routingContext = {
       graph: graphState.graph,
       departAtSeconds,
       weights,
       walkSpeed,
+      scenicScoreFor: activeScenicScoreFor,
     };
     const { plans } = planCandidates({
       origin,
       destination,
       ...routingContext,
+      pedestrianResolver: pedestrianReady ? pedestrianLookup.resolve : null,
     });
+
+    if (!pedestrianReady) {
+      preloadedPedestrianRoute.current = pedestrianRouteKey;
+      pedestrianLookup.preloadPlans(plans).then(() => {
+        if (!cancelled) setPedestrianReadyVersion((version) => version + 1);
+      });
+    }
 
     const makeCards = (candidatePlans) => {
       const deduped = dedupePlans(candidatePlans);
@@ -158,19 +210,124 @@ function RoutePlanner() {
       status: initial.cards.length > 0 ? 'ready' : 'empty',
       cards: initial.cards,
       realtime: realtimeEligible ? 'loading' : 'hidden',
+      observedAtMs: null,
+    });
+
+    // 후보 전체를 무제한 호출하지 않고, 중복을 제거한 보행 구간만 제한적으로
+    // 카카오에서 받아 같은 비용 함수로 한 번 재계산한다. 실패한 구간은 OSM
+    // resolver 또는 기존 직선 추정으로 자동 fallback한다.
+    let latestPlans = plans;
+    let walkingResolver = pedestrianReady ? pedestrianLookup.resolve : null;
+    const coordinateKey = (point) => `${Number(point?.lat).toFixed(6)}:${Number(point?.lng).toFixed(6)}`;
+    const walkingEndpoints = [];
+    const walkingKeys = new Set();
+    // 최종 표시 후보만 실제 보행 거리로 보정한다. 전체 내부 후보를 호출하면
+    // 카카오 도보 API의 일일 쿼터를 빠르게 소모한다.
+    for (const plan of initial.cards) {
+      for (const leg of plan.legs ?? []) {
+        if (leg.mode !== 'walk' || !leg.from || !leg.to) continue;
+        const key = `${coordinateKey(leg.from)}>${coordinateKey(leg.to)}`;
+        if (walkingKeys.has(key)) continue;
+        walkingKeys.add(key);
+        walkingEndpoints.push({ key, from: leg.from, to: leg.to });
+        if (walkingEndpoints.length >= MAX_KAKAO_WALK_REQUESTS) break;
+      }
+      if (walkingEndpoints.length >= MAX_KAKAO_WALK_REQUESTS) break;
+    }
+    const kakaoRequest = walkingEndpoints.length > 0
+      ? Promise.all(walkingEndpoints.map(async (endpoint) => {
+        try {
+          return [endpoint.key, await loadKakaoWalkingRoute(endpoint.from, endpoint.to)];
+        } catch {
+          return [endpoint.key, null];
+        }
+      }))
+      : Promise.resolve([]);
+
+    const requestHaeparangScores = (candidatePlans) => {
+      if (preferences.walkingPreference !== 'high') return;
+      const cache = haeparangCache.current;
+      if (cache.searchKey !== searchKey) return;
+      const segments = [];
+      const seen = new Set();
+      for (const candidate of candidatePlans) {
+        for (const leg of candidate.legs ?? []) {
+          if (leg.mode !== 'walk' || !Array.isArray(leg.coordinates) || leg.coordinates.length < 2) continue;
+          const key = walkingGeometryKey(leg.from, leg.to, leg.coordinates);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          segments.push({ key, coordinates: leg.coordinates });
+          if (segments.length >= 12) break;
+        }
+        if (segments.length >= 12) break;
+      }
+      if (segments.length === 0) return;
+
+      const requestKey = segments.map((segment) => segment.key).sort().join('|');
+      let entry = cache.requests.get(requestKey);
+      if (!entry) {
+        entry = { applied: false, promise: loadHaeparangOverlapScores(segments) };
+        cache.requests.set(requestKey, entry);
+      }
+      entry.promise
+        .then((payload) => {
+          if (cancelled || entry.applied || haeparangCache.current !== cache) return;
+          entry.applied = true;
+          Object.assign(cache.scores, payload?.scores ?? {});
+          setHaeparangReadyVersion((version) => version + 1);
+        })
+        .catch(() => {
+          entry.applied = true;
+        });
+    };
+
+    kakaoRequest.then((entries) => {
+      if (cancelled) return;
+      const routes = new Map(entries.filter(([, route]) => route));
+      if (routes.size > 0) {
+        const remoteResolver = (from, to) => {
+          const route = routes.get(`${coordinateKey(from)}>${coordinateKey(to)}`);
+          if (route) {
+            return {
+              status: 'allowed',
+              meters: route.distanceMeters,
+              seconds: route.durationSeconds,
+              coordinates: route.coordinates,
+              reason: 'kakao-walking-route',
+            };
+          }
+          return pedestrianReady ? pedestrianLookup.resolve(from, to) : { status: 'unknown' };
+        };
+        walkingResolver = remoteResolver;
+        const reranked = planCandidates({
+          origin,
+          destination,
+          ...routingContext,
+          pedestrianResolver: walkingResolver,
+        }).plans;
+        latestPlans = reranked;
+        const next = makeCards(reranked);
+        setPlanState((current) => ({
+          ...current,
+          status: next.cards.length > 0 ? 'ready' : 'empty',
+          cards: next.cards,
+        }));
+      }
+      requestHaeparangScores(latestPlans);
     });
 
     if (!realtimeEligible || initial.cards.length === 0) return () => { cancelled = true; };
 
     loadRealtimeArrivalsForPlans(initial.all)
-      .then(({ arrivalsByStopId, arrivalCount, realtimeBaseSeconds }) => {
+      .then(({ arrivalsByStopId, arrivalCount, observedAtMs, realtimeBaseSeconds }) => {
         if (cancelled) return;
         if (arrivalCount === 0) {
           setPlanState((current) => ({ ...current, realtime: 'unavailable' }));
           return;
         }
-        const refined = refineWithRealtime(plans, arrivalsByStopId, {
+        const refined = refineWithRealtime(latestPlans, arrivalsByStopId, {
           ...routingContext,
+          pedestrianResolver: walkingResolver,
           realtimeBaseSeconds,
         });
         const next = makeCards(refined);
@@ -178,6 +335,7 @@ function RoutePlanner() {
           status: next.cards.length > 0 ? 'ready' : 'empty',
           cards: next.cards,
           realtime: 'live',
+          observedAtMs,
         });
       })
       .catch(() => {
@@ -185,7 +343,7 @@ function RoutePlanner() {
       });
 
     return () => { cancelled = true; };
-  }, [origin, destination, departTime, preferences, graphState]);
+  }, [origin, destination, departureMode, departTime, preferences, graphState, pedestrianReadyVersion, pedestrianLookup, scenicScoreFor, haeparangReadyVersion]);
 
   const mapMarkers = useMemo(() => {
     const markers = [];
@@ -212,7 +370,7 @@ function RoutePlanner() {
   return (
     <div className="route-planner-page">
       <header className="route-planner-header">
-        <button type="button" className="route-back-btn" onClick={() => navigate(-1)} aria-label="뒤로가기">
+        <button type="button" className="route-back-btn" onClick={() => navigate('/map')} aria-label="지도로 돌아가기">
           <ArrowLeft size={20} />
         </button>
         <h1>길찾기</h1>
@@ -358,7 +516,17 @@ function RoutePlanner() {
                 onClick={() => {
                   const nextParams = new URLSearchParams(searchParams);
                   nextParams.set('plan', planSignature(card));
-                  navigate(`/route/plan/${index}?${nextParams.toString()}`);
+                  navigate(`/route/plan/${index}?${nextParams.toString()}`, {
+                    // 상세 화면은 URL만으로도 재계산 가능해야 하지만, 목록에서 바로 들어온
+                    // 경우에는 같은 실시간 스냅샷을 먼저 보여 대기시간이 달라지지 않게 한다.
+                    state: {
+                      routeSnapshot: {
+                        card,
+                        realtime: planState.realtime,
+                        observedAtMs: planState.observedAtMs,
+                      },
+                    },
+                  });
                 }}
               />
             ))}

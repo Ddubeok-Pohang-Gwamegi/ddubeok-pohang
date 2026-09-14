@@ -9,6 +9,19 @@ async function fetchJson(path) {
   return payload;
 }
 
+async function postJson(path, body) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload?.error?.message ?? `Request failed: ${response.status}`);
+  }
+  return payload;
+}
+
 const inFlightRequests = new Map();
 const liveResponseCache = new Map();
 
@@ -60,6 +73,10 @@ export function loadWalkingCourses() {
   return fetchStableJson('/api/walking-courses');
 }
 
+export function loadHaeparangOverlapScores(segments) {
+  return postJson('/api/walking-courses', { segments });
+}
+
 export function loadRelatedSpotCandidates(keyword) {
   return fetchStableJson(withParams('/api/related-spots', { keyword }));
 }
@@ -102,4 +119,26 @@ export function loadBusLocations(routeId, { force = false } = {}) {
 
 export function searchAdditionalPlaces(query, options = {}) {
   return fetchStableJson(withParams('/api/place-search', { query, ...options }));
+}
+
+const walkingRouteCache = new Map();
+
+export function loadKakaoWalkingRoute(origin, destination) {
+  const params = {
+    fromLat: origin?.lat,
+    fromLng: origin?.lng,
+    fromName: origin?.name,
+    toLat: destination?.lat,
+    toLng: destination?.lng,
+    toName: destination?.name,
+  };
+  const key = JSON.stringify(params);
+  if (!walkingRouteCache.has(key)) {
+    const request = fetchStableJson(withParams('/api/walking-route', params)).catch((error) => {
+      walkingRouteCache.delete(key);
+      throw error;
+    });
+    walkingRouteCache.set(key, request);
+  }
+  return walkingRouteCache.get(key);
 }

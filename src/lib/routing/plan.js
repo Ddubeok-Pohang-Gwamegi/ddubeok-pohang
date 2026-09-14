@@ -12,7 +12,7 @@
 import { estimateRideSeconds, evaluateBoarding, nextDepartures } from './busTiming.js';
 import { busFare, taxiFare } from './fare.js';
 import { TAXI_DETOUR_FACTOR, TAXI_SPEED_KMH } from './config.js';
-import { haversineMeters, walkMeters, walkSeconds } from './geo.js';
+import { haversineMeters, resolveWalkingSegment, walkSeconds } from './geo.js';
 import { getPattern, getRoute, patternCoordinates, rideSegment } from './graph.js';
 
 const CONFIDENCE_RANK = { high: 3, medium: 2, low: 1 };
@@ -44,6 +44,7 @@ function pointOf(node) {
  * @param {object} [ctx.arrivalsByStopId] { [stopId]: arrivals[] } 실시간 도착정보
  * @param {object} [ctx.calibration] routeType별 실측 속도
  * @param {Function} [ctx.scenicScoreFor] (from, to) => 0..1
+ * @param {Function} [ctx.pedestrianResolver] OSM 보행 경로 판정 함수
  * @param {Date} [ctx.at] 승차 시각 (택시 심야할증 판정용)
  * @returns {object|null} 성립하지 않는 경로면 null
  */
@@ -57,19 +58,26 @@ export function materializePlan(structure, ctx) {
     scenicScoreFor = () => 0,
     at = new Date(),
     realtimeBaseSeconds = departAtSeconds,
+    pedestrianResolver = null,
   } = ctx;
 
   const legs = [];
   const transferGaps = [];
+  const transferRouteNumbers = [];
+  const transferRouteTypes = [];
   let clock = departAtSeconds;
   let busLegCount = 0;
   let lastAlightSeconds = null;
 
   for (const step of structure.steps) {
     if (step.type === 'walk') {
-      const meters = walkMeters(step.from, step.to);
-      const seconds = walkSeconds(meters, walkSpeed);
-      const scenicScore = scenicScoreFor(step.from, step.to);
+      const walking = resolveWalkingSegment(step.from, step.to, { pedestrianResolver });
+      if (!walking.usable) return null;
+      const meters = walking.meters;
+      const seconds = Number.isFinite(walking.seconds) && walking.seconds >= 0
+        ? walking.seconds
+        : walkSeconds(meters, walkSpeed);
+      const scenicScore = scenicScoreFor(step.from, step.to, walking.coordinates);
       legs.push({
         mode: 'walk',
         from: step.from,
@@ -80,7 +88,10 @@ export function materializePlan(structure, ctx) {
         scenicScore,
         startAt: clock,
         endAt: clock + seconds,
-        coordinates: [[step.from.lat, step.from.lng], [step.to.lat, step.to.lng]],
+        coordinates: walking.coordinates,
+        distanceSource: walking.source,
+        pedestrianStatus: walking.status,
+        pedestrianReason: walking.reason,
       });
       clock += seconds;
       continue;
@@ -152,6 +163,8 @@ export function materializePlan(structure, ctx) {
 
     if (lastAlightSeconds !== null) {
       transferGaps.push(boarding.boardSeconds - lastAlightSeconds);
+      transferRouteNumbers.push(String(route.routeNumber ?? '').trim());
+      transferRouteTypes.push(route.routeType ?? '');
     }
 
     const segment = rideSegment(graph, step.routeIndex, step.patternIndex, step.boardSeq, step.alightSeq);
@@ -200,11 +213,11 @@ export function materializePlan(structure, ctx) {
 
   if (legs.length === 0) return null;
 
-  return finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds: clock, busLegCount, transferGaps });
+  return finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds: clock, busLegCount, transferGaps, transferRouteNumbers, transferRouteTypes });
 }
 
 /** 구간들로부터 경로 전체의 집계값을 계산한다. */
-function finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds, busLegCount, transferGaps }) {
+function finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds, busLegCount, transferGaps, transferRouteNumbers, transferRouteTypes }) {
   const sumBy = (mode, field) => legs
     .filter((leg) => leg.mode === mode)
     .reduce((sum, leg) => sum + (leg[field] ?? 0), 0);
@@ -214,7 +227,7 @@ function finalizePlan({ structure, legs, departAtSeconds, arriveAtSeconds, busLe
   const waitSecondsTotal = sumBy('wait', 'seconds');
   const inVehicleSeconds = sumBy('bus', 'seconds') + sumBy('taxi', 'seconds');
 
-  const busFareKrw = busFare(busLegCount, transferGaps);
+  const busFareKrw = busFare(busLegCount, transferGaps, { transferRouteNumbers, transferRouteTypes });
   const taxiFareKrw = sumBy('taxi', 'fareKrw');
 
   // 경로 전체의 경관 점수는 도보 시간으로 가중평균한다.

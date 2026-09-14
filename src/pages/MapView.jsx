@@ -12,6 +12,7 @@ import { loadTourSpots, resetTourSpotsCache } from '../services/tourSpots';
 import { loadTransitGraph } from '../services/transitGraph';
 import { computeAccessibility, buildWeights, planCandidates, WALK_PROFILES } from '../lib/routing/index.js';
 import { formatDuration, formatKrw } from '../lib/routeFormat';
+import { searchAdditionalPlaces } from '../services/supplementaryApis';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
@@ -153,6 +154,49 @@ function MapView() {
       });
     return () => { cancelled = true; };
   }, [tourLoadRetry]);
+
+  useEffect(() => {
+    if (activeCourse) {
+      setAdditionalSearchResults([]);
+      setAdditionalSearchStatus('idle');
+      return undefined;
+    }
+    const query = searchQuery.trim();
+    if (!query) {
+      setAdditionalSearchResults([]);
+      setAdditionalSearchStatus('idle');
+      return undefined;
+    }
+    setAdditionalSearchStatus('loading');
+    const timerId = window.setTimeout(() => {
+      searchAdditionalPlaces(query, { size: 8 })
+        .then((payload) => {
+          const places = (payload.places ?? []).map((place) => ({
+            spot: {
+              id: `kakao-${place.placeId}`,
+              contentId: place.placeId,
+              name: place.name,
+              address: place.address,
+              lat: place.lat,
+              lng: place.lng,
+              type: 'general_spot',
+              categoryLabel: place.category || '일반 장소',
+              tags: [],
+              description: '카카오 장소검색 결과',
+              image: '',
+              source: 'kakao',
+            },
+          })).filter(({ spot }) => Number.isFinite(spot.lat) && Number.isFinite(spot.lng));
+          setAdditionalSearchResults(places);
+          setAdditionalSearchStatus('ready');
+        })
+        .catch(() => {
+          setAdditionalSearchResults([]);
+          setAdditionalSearchStatus('error');
+        });
+    }, 300);
+    return () => window.clearTimeout(timerId);
+  }, [activeCourse, searchQuery]);
 
   // ── 노선망 그래프 (뚜벅이 접근성 등급 + 실제 도보/택시/버스 비교기에 쓴다) ──
   useEffect(() => {
@@ -500,6 +544,11 @@ function MapView() {
   }, [searchQuery, visibleTourSpots]);
 
   const handleSearchSelect = (entry) => {
+    if (entry.spot.source === 'kakao') {
+      setTourSpots((current) => current.some((spot) => spot.id === entry.spot.id)
+        ? current
+        : [...current, entry.spot]);
+    }
     handleSpotClick(entry.spot, entry.stepInfo);
     setSearchQuery('');
     setIsSearchFocused(false);

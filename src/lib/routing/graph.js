@@ -5,7 +5,7 @@
  * hydrateGraph가 이걸 한 번 객체로 펼치고 인덱스를 만든다. 이후 조회는 전부 O(1)~O(k).
  */
 
-import { WALK_PROFILES, haversineMeters, walkMeters, walkSeconds, withinBox } from './geo.js';
+import { WALK_PROFILES, haversineMeters, resolveWalkingSegment, walkSeconds, withinBox } from './geo.js';
 
 /**
  * 그래프 JSON을 조회 가능한 형태로 펼친다.
@@ -88,6 +88,7 @@ export function findStopsNear(graph, point, {
   radiusMeters = 900,
   limit = 8,
   metersPerMinute = WALK_PROFILES.normal,
+  pedestrianResolver = null,
 } = {}) {
   if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return [];
 
@@ -100,12 +101,16 @@ export function findStopsNear(graph, point, {
     // 이 정류장에 실제로 다니는 노선이 없으면 쓸모없다.
     if (!graph.stopRoutes.has(stop.index)) continue;
 
-    const meters = walkMeters(point, stop);
+    const walking = resolveWalkingSegment(point, stop, { pedestrianResolver });
+    if (!walking.usable || walking.meters > radiusMeters) continue;
+    const meters = walking.meters;
     found.push({
       stopIndex: stop.index,
       stop,
       walkMeters: meters,
       walkSeconds: walkSeconds(meters, metersPerMinute),
+      pedestrianStatus: walking.status,
+      distanceSource: walking.source,
     });
   }
 
