@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus } from 'lucide-react';
+import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus, Bookmark, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { ALL_COURSES, getAllUserCourses } from '../data/courses';
 import { getSpotById } from '../data/spots';
 import { loadWalkingCourses } from '../services/supplementaryApis';
+import { readCourseConditions, recommendCourses } from '../lib/courseRecommendation';
+import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
+import { useSavedCourses } from '../state/SavedCoursesProvider';
 import './Courses.css';
 
 const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800';
@@ -27,6 +30,35 @@ function Courses() {
   const [showCommentModal, setShowCommentModal] = useState(false);
   const [walkingCourses, setWalkingCourses] = useState([]);
   const [walkingStatus, setWalkingStatus] = useState('loading');
+  const { isSaved, saveCourse, removeCourse } = useSavedCourses();
+  const [conditions] = useState(readCourseConditions);
+
+  const recommendations = useMemo(() => (
+    conditions
+      ? recommendCourses(ALL_COURSES, conditions)
+      : ALL_COURSES.map((course) => ({ course, score: null, reasons: [] }))
+  ), [conditions]);
+
+  const conditionChips = conditions
+    ? [
+      conditions.startPoint,
+      conditions.duration,
+      conditions.walkingPreference,
+      ...conditions.atmosphere.map((tag) => `#${tag}`),
+    ].filter(Boolean)
+    : [];
+
+  const toggleSave = async (course, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const bookmarkId = courseBookmarkId(course.id);
+    try {
+      if (isSaved(bookmarkId)) await removeCourse(bookmarkId);
+      else await saveCourse(buildCourseBookmark(course));
+    } catch (error) {
+      alert(`코스 저장에 실패했습니다.\n${error.message}`);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -79,14 +111,47 @@ function Courses() {
         </div>
       </div>
 
+      {activeTab === 'ai' && (
+        conditions ? (
+          <div className="recommend-summary">
+            <div className="recommend-summary-text">
+              <p className="recommend-summary-title">
+                <Sparkles size={16} /> 내 조건에 맞춘 추천 순서예요
+              </p>
+              <div className="recommend-chips">
+                {conditionChips.map((chip) => (
+                  <span key={chip} className="recommend-chip">{chip}</span>
+                ))}
+              </div>
+            </div>
+            <Link to="/conditions" className="recommend-edit-btn">
+              <SlidersHorizontal size={14} /> 조건 바꾸기
+            </Link>
+          </div>
+        ) : (
+          <Link to="/conditions" className="recommend-summary recommend-cta">
+            <div className="recommend-summary-text">
+              <p className="recommend-summary-title">
+                <Sparkles size={16} /> 나에게 맞는 코스 찾기
+              </p>
+              <p className="recommend-summary-desc">
+                출발지·여행 시간·걷기 성향·분위기만 고르면 잘 맞는 순서로 추천해 드려요.
+              </p>
+            </div>
+            <ChevronRight size={20} />
+          </Link>
+        )
+      )}
+
       <div className="courses-list">
         {activeTab === 'ai' ? (
           <>
-          {ALL_COURSES.map((course) => {
+          {recommendations.map(({ course, score, reasons }, rank) => {
           // 경로 텍스트: step의 spotId로 스팟 이름 조회
           const routeText = course.steps
             .map((step) => getSpotById(step.spotId)?.name ?? '?')
             .join(' → ');
+          const saved = isSaved(courseBookmarkId(course.id));
 
           return (
             <Link
@@ -111,10 +176,29 @@ function Courses() {
                 <span className={`difficulty-badge diff-${course.difficulty}`}>
                   {course.difficulty}
                 </span>
+                <button
+                  type="button"
+                  className={`course-save-btn ${saved ? 'saved' : ''}`}
+                  onClick={(e) => toggleSave(course, e)}
+                  aria-pressed={saved}
+                  aria-label={saved ? '저장 취소' : '코스 저장'}
+                >
+                  <Bookmark size={18} />
+                </button>
               </div>
 
               {/* 코스 정보 */}
               <div className="course-content">
+                {score != null && (
+                  <div className="match-row">
+                    <span className={`match-score ${rank === 0 ? 'best' : ''}`}>
+                      {rank === 0 ? '가장 잘 맞아요 · ' : ''}일치도 {score}%
+                    </span>
+                    {reasons.map((reason) => (
+                      <span key={reason} className="match-reason">{reason}</span>
+                    ))}
+                  </div>
+                )}
                 <div className="course-title-row">
                   <h2>{course.title}</h2>
                   <ChevronRight size={20} className="course-arrow" />

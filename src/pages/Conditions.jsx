@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, MapPin, Clock, Footprints } from 'lucide-react';
+import { readCourseConditions, saveCourseConditions } from '../lib/courseRecommendation';
+import { usePreferences } from '../state/PreferencesProvider';
 import './Conditions.css';
+
+// 조건 화면 라벨 → PreferencesProvider enum (/route 경로 추천도 같은 성향을 쓰도록)
+const WALKING_TO_PREFERENCE = {
+  '많이 걷기': 'high',
+  '적당히 걷기': 'moderate',
+  '최소 걷기': 'low',
+};
 
 function Conditions() {
   const navigate = useNavigate();
+  const { preferences, updatePreferences } = usePreferences();
   const [step, setStep] = useState(1);
   const [isTransitioning, setIsTransitioning] = useState(false);
-  const [conditions, setConditions] = useState({
+  // 이전에 답한 조건이 있으면 채워 두어 "조건 바꾸기"로 돌아왔을 때 처음부터 고르지 않게 한다.
+  const [conditions, setConditions] = useState(() => readCourseConditions() ?? {
     startPoint: '',
     duration: '',
     walkingPreference: '',
@@ -25,6 +36,13 @@ function Conditions() {
         setIsTransitioning(false);
       }, 300);
     } else {
+      saveCourseConditions(conditions);
+      updatePreferences({
+        walkingPreference: WALKING_TO_PREFERENCE[conditions.walkingPreference],
+        taxiMode: conditions.taxiPreference
+          ? 'allowed'
+          : preferences.taxiMode === 'allowed' ? 'discouraged' : preferences.taxiMode,
+      });
       navigate('/courses');
     }
   };
