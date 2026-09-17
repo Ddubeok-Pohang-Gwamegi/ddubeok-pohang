@@ -100,23 +100,11 @@ const KakaoMap = forwardRef(function KakaoMap(
   const [mapRevision, setMapRevision] = useState(0);
   const lastZoomRef = useRef(null);
   const isClusterFocusingRef = useRef(false);
-  const markerFocusCompleteRef = useRef(null);
-  const markerFocusTimerRef = useRef(null);
-
-  const finishMarkerFocus = useCallback(() => {
-    if (markerFocusTimerRef.current !== null) {
-      window.clearTimeout(markerFocusTimerRef.current);
-      markerFocusTimerRef.current = null;
-    }
-    const completeMarkerFocus = markerFocusCompleteRef.current;
-    markerFocusCompleteRef.current = null;
-    completeMarkerFocus?.();
-  }, []);
 
   // ─── 외부에서 호출 가능한 명령형 API ───
   useImperativeHandle(ref, () => ({
     /** 현재 확대 수준을 유지하면서 스팟을 새 중심으로 부드럽게 이동 */
-    flyTo(lat, lng, onComplete = NOOP) {
+    flyTo(lat, lng) {
       if (!mapRef.current || !kakaoRef.current) return false;
       const kakao = kakaoRef.current;
       const map = mapRef.current;
@@ -128,26 +116,14 @@ const KakaoMap = forwardRef(function KakaoMap(
         && Math.abs(currentCenter.getLng() - lng) < 0.000001
       );
 
-      if (markerFocusTimerRef.current !== null) {
-        window.clearTimeout(markerFocusTimerRef.current);
-        markerFocusTimerRef.current = null;
-      }
-      markerFocusCompleteRef.current = null;
-
       if (isAlreadyCentered || reduceMotion) {
         map.setCenter(center);
-        onComplete();
         return true;
       }
 
-      markerFocusCompleteRef.current = onComplete;
       map.jump(center, map.getLevel(), {
         animate: { duration: MARKER_FOCUS_DURATION_MS },
       });
-      markerFocusTimerRef.current = window.setTimeout(
-        finishMarkerFocus,
-        MARKER_FOCUS_DURATION_MS + 80,
-      );
       return true;
     },
     /** 코스 중심 좌표 + 줌 레벨로 이동 */
@@ -158,7 +134,7 @@ const KakaoMap = forwardRef(function KakaoMap(
       mapRef.current.setCenter(center);
       mapRef.current.setLevel(zoomToLevel(zoom), { animate: true });
     },
-  }), [finishMarkerFocus]);
+  }), []);
 
   const validMarkers = useMemo(
     () => markers.filter(({ spot }) => Number.isFinite(spot.lat) && Number.isFinite(spot.lng)),
@@ -197,11 +173,6 @@ const KakaoMap = forwardRef(function KakaoMap(
       overlaysRef.current = [];
       polylinesRef.current.forEach((line) => line.setMap(null));
       polylinesRef.current = [];
-      if (markerFocusTimerRef.current !== null) {
-        window.clearTimeout(markerFocusTimerRef.current);
-        markerFocusTimerRef.current = null;
-      }
-      markerFocusCompleteRef.current = null;
       mapRef.current = null;
     };
   }, []);
@@ -221,8 +192,6 @@ const KakaoMap = forwardRef(function KakaoMap(
       isClusterFocusingRef.current = false;
       lastZoomRef.current = map.getLevel();
       setMapRevision((value) => value + 1);
-
-      finishMarkerFocus();
     };
 
     kakao.maps.event.addListener(map, 'idle', handleIdle);
@@ -230,7 +199,7 @@ const KakaoMap = forwardRef(function KakaoMap(
     return () => {
       kakao.maps.event.removeListener(map, 'idle', handleIdle);
     };
-  }, [finishMarkerFocus, status]);
+  }, [status]);
 
   useEffect(() => {
     if (status !== 'ready' || !userLocation || !mapRef.current) return undefined;
