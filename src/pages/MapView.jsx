@@ -136,8 +136,13 @@ function MapView() {
   const currentY = useRef(0);
   const isMountedRef = useRef(true);
 
-  useEffect(() => () => {
-    isMountedRef.current = false;
+  useEffect(() => {
+    // React StrictMode는 개발 환경에서 effect를 setup → cleanup → setup 순서로
+    // 한 번 더 검증한다. 재설정하지 않으면 이후 스팟 선택이 모두 무시된다.
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
 
   // ── API에서 투어 스팟 불러오기 ──
@@ -315,9 +320,7 @@ function MapView() {
     };
 
     if (moveMap && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
-      const movementStarted = kakaoMapRef.current?.flyTo(spot.lat, spot.lng, openSpot);
-      if (!movementStarted) openSpot();
-      return;
+      kakaoMapRef.current?.flyTo(spot.lat, spot.lng);
     }
 
     openSpot();
