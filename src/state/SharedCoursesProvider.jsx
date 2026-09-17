@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { getEditorialCourses } from '../lib/editorialCourses';
 import { useAuth } from './AuthProvider';
 
 const Context = createContext(null);
@@ -8,6 +9,7 @@ export function SharedCoursesProvider({ children }) {
   const { user } = useAuth();
   const userId = user?.id;
   const [courses, setCourses] = useState([]);
+  const editorialCourses = useMemo(() => getEditorialCourses(courses), [courses]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [busyIds, setBusyIds] = useState(new Set());
@@ -38,7 +40,7 @@ export function SharedCoursesProvider({ children }) {
       setCourses(data.map((row) => ({
         ...row.payload, id: row.id, title: row.name, description: row.description,
         creatorId: row.creator_id, sourceKey: row.source_key, isShared: true,
-        author: row.creator_id ? row.profiles?.nickname || '뚜벅이 여행자' : '뚜벅포항 편집팀',
+        author: row.creator_id ? row.profiles?.nickname || '뚜벅이 여행자' : '뚜벅포항',
         authorAvatar: null,
         createdAt: new Date(row.published_at).toLocaleDateString('ko-KR'),
         likes: totals.get(row.id) || 0, isLiked: liked.has(row.id),
@@ -96,7 +98,7 @@ export function SharedCoursesProvider({ children }) {
     await refresh();
   };
 
-  return <Context.Provider value={{ courses, status, error, refresh, toggleLike, busyIds, publish }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ courses, editorialCourses, status, error, refresh, toggleLike, busyIds, publish }}>{children}</Context.Provider>;
 }
 
 export function useSharedCourses() { return useContext(Context); }

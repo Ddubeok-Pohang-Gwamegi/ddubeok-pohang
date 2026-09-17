@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, Plus, Bookmark, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { ALL_COURSES } from '../data/courses';
+import { MapPin, Clock, Footprints, ChevronRight, Heart, Plus, Bookmark, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { getSpotById } from '../data/spots';
-import { loadWalkingCourses } from '../services/supplementaryApis';
+import { loadTourSpots } from '../services/tourSpots';
 import { readCourseConditions, recommendCourses } from '../lib/courseRecommendation';
+import { getEditorialCover } from '../lib/editorialCourses';
+import { getCourseStayDuration } from '../lib/editorialCourseTime.js';
 import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
+import { isEditorialCourse } from '../lib/courseIdentity';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
 import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './Courses.css';
@@ -17,32 +19,36 @@ function getCourseTags(course) {
   return Array.isArray(course?.tags) ? course.tags : ['뚜벅포항'];
 }
 
-function getCourseCover(course) {
-  return course?.coverImage || course?.image || DEFAULT_COURSE_IMAGE;
-}
-
 function getCourseSpotCount(course) {
   return course?.spotsCount ?? course?.spots ?? course?.steps?.length ?? 0;
 }
 
 function Courses() {
-  const [activeTab, setActiveTab] = useState('ai');
+  const [activeTab, setActiveTab] = useState('recommended');
   const navigate = useNavigate();
-  const { courses, status, error, refresh, toggleLike: persistLike, busyIds } = useSharedCourses();
-  const [walkingCourses, setWalkingCourses] = useState([]);
-  const [walkingStatus, setWalkingStatus] = useState('loading');
+  const { courses, editorialCourses, status, error, refresh, toggleLike: persistLike, busyIds } = useSharedCourses();
+  const [tourSpots, setTourSpots] = useState([]);
   const { isSaved, saveCourse, removeCourse } = useSavedCourses();
   const [conditions] = useState(readCourseConditions);
 
+  const userCourses = useMemo(() => courses.filter((course) => !isEditorialCourse(course)), [courses]);
   const recommendations = useMemo(() => (
     conditions
-      ? recommendCourses(ALL_COURSES, conditions)
-      : ALL_COURSES.map((course) => ({ course, score: null, reasons: [] }))
-  ), [conditions]);
+      ? recommendCourses(editorialCourses, conditions)
+      : editorialCourses.map((course) => ({ course, score: null, reasons: [] }))
+  ), [conditions, editorialCourses]);
+
+  useEffect(() => {
+    if (!editorialCourses.length) return undefined;
+    let cancelled = false;
+    loadTourSpots()
+      .then((payload) => { if (!cancelled) setTourSpots(payload.spots ?? []); })
+      .catch(() => { if (!cancelled) setTourSpots([]); });
+    return () => { cancelled = true; };
+  }, [editorialCourses.length]);
 
   const conditionChips = conditions
     ? [
-      conditions.startPoint,
       conditions.duration,
       conditions.walkingPreference,
       ...conditions.atmosphere.map((tag) => `#${tag}`),
@@ -56,61 +62,46 @@ function Courses() {
     try {
       if (isSaved(bookmarkId)) await removeCourse(bookmarkId);
       else await saveCourse(buildCourseBookmark(course));
-    } catch (error) {
-      alert(`코스 저장에 실패했습니다.\n${error.message}`);
+    } catch (err) {
+      alert(`코스 저장에 실패했습니다.\n${err.message}`);
     }
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    loadWalkingCourses()
-      .then((payload) => {
-        if (cancelled) return;
-        setWalkingCourses(payload.courses ?? []);
-        setWalkingStatus('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setWalkingStatus('error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const toggleLike = async (id, e) => {
     e.preventDefault();
     e.stopPropagation();
     try { await persistLike(id); } catch (reason) { alert(reason.message); }
   };
+
   return (
     <div className="courses-page">
       <div className="courses-header">
         <h1>코스 추천</h1>
-        <p>포항과메기가 제안하는 맞춤 코스와 유저들의 코스를 만나보세요.</p>
+        <p>뚜벅포항이 제안하는 맞춤 코스와 유저들의 코스를 만나보세요.</p>
         
         {/* 탭 네비게이션 */}
         <div className="courses-tabs">
           <button 
-            className={`tab-btn ${activeTab === 'ai' ? 'active' : ''}`}
-            onClick={() => setActiveTab('ai')}
+            className={`tab-btn ${activeTab === 'recommended' ? 'active' : ''}`}
+            onClick={() => setActiveTab('recommended')}
           >
-            🤖 AI 맞춤 추천
+            추천 코스
           </button>
           <button 
             className={`tab-btn ${activeTab === 'user' ? 'active' : ''}`}
             onClick={() => setActiveTab('user')}
           >
-            👥 유저 공유 코스
+            유저 코스
           </button>
         </div>
       </div>
 
-      {activeTab === 'ai' && (
+      {activeTab === 'recommended' && (
         conditions ? (
           <div className="recommend-summary">
             <div className="recommend-summary-text">
               <p className="recommend-summary-title">
-                <Sparkles size={16} /> 내 조건에 맞춘 추천 순서예요
+                <Sparkles size={16} /> 선택한 조건을 참고해 정렬했어요
               </p>
               <div className="recommend-chips">
                 {conditionChips.map((chip) => (
@@ -126,10 +117,10 @@ function Courses() {
           <Link to="/conditions" className="recommend-summary recommend-cta">
             <div className="recommend-summary-text">
               <p className="recommend-summary-title">
-                <Sparkles size={16} /> 나에게 맞는 코스 찾기
+                <Sparkles size={16} /> 추천 코스 살펴보기
               </p>
               <p className="recommend-summary-desc">
-                출발지·여행 시간·걷기 성향·분위기만 고르면 잘 맞는 순서로 추천해 드려요.
+                여행 시간·걷기 성향·분위기로 맞춤 추천 코스를 둘러보세요.
               </p>
             </div>
             <ChevronRight size={20} />
@@ -140,127 +131,101 @@ function Courses() {
       {activeTab === 'user' && <div role="status">
         {status === 'loading' && <p>공유 코스를 불러오는 중…</p>}
         {status === 'error' && <p>공유 코스를 불러오지 못했어요. {error} <button onClick={refresh}>다시 시도</button></p>}
-        {status === 'ready' && !courses.length && <p>아직 공유된 코스가 없어요. 첫 코스를 공유해 보세요.</p>}
+        {status === 'ready' && !userCourses.length && <p>아직 공유된 코스가 없어요. 첫 코스를 공유해 보세요.</p>}
       </div>}
+      {activeTab === 'recommended' && <div role="status">
+        {status === 'error' && <p>등록된 코스를 불러오지 못해 기본 추천 코스를 표시합니다. {error} <button onClick={refresh}>다시 시도</button></p>}
+        {conditions && recommendations.isFallback && (
+          <div className="recommend-fallback-notice" style={{ padding: '12px 16px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', color: '#64748b', fontSize: '13px', margin: '8px 0 16px' }}>
+            모든 조건을 만족하는 코스가 없어 비슷한 코스를 보여드려요.
+          </div>
+        )}
+      </div>}
+
       <div className="courses-list">
-        {activeTab === 'ai' ? (
+        {activeTab === 'recommended' ? (
           <>
-          {recommendations.map(({ course, score, reasons }, rank) => {
-          // 경로 텍스트: step의 spotId로 스팟 이름 조회
-          const routeText = course.steps
-            .map((step) => getSpotById(step.spotId)?.name ?? '?')
-            .join(' → ');
-          const saved = isSaved(courseBookmarkId(course.id));
+          {recommendations.map(({ course, reasons }) => {
+            const routeText = (course.steps ?? [])
+              .map((step) => step.spot?.name || tourSpots.find((spot) => spot.id === step.spotId)?.name || getSpotById(step.spotId)?.name || '장소 정보 확인 중')
+              .join(' → ');
+            const saved = isSaved(courseBookmarkId(course.id));
 
-          return (
-            <Link
-              to={`/course/${course.id}`}
-              key={course.id}
-              className="course-card"
-            >
-              {/* 커버 이미지 */}
-              <div
-                className="course-img"
-                style={{
-                  background: `linear-gradient(to bottom, rgba(15,23,42,0.1), rgba(15,23,42,0.65)), url('${getCourseCover(course)}') center/cover`,
-                }}
+            return (
+              <Link
+                to={`/course/${course.id}`}
+                key={course.id}
+                className="course-card"
               >
-                <div className="course-tags">
-                  {getCourseTags(course).map((tag) => (
-                    <span key={tag} className="tag">
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-                <span className={`difficulty-badge diff-${course.difficulty}`}>
-                  {course.difficulty}
-                </span>
-                <button
-                  type="button"
-                  className={`course-save-btn ${saved ? 'saved' : ''}`}
-                  onClick={(e) => toggleSave(course, e)}
-                  aria-pressed={saved}
-                  aria-label={saved ? '저장 취소' : '코스 저장'}
+                {/* 커버 이미지 */}
+                <div
+                  className="course-img"
+                  style={{
+                    background: `linear-gradient(to bottom, rgba(15,23,42,0.1), rgba(15,23,42,0.65)), url('${getEditorialCover(course, tourSpots)}') center/cover`,
+                  }}
                 >
-                  <Bookmark size={18} />
-                </button>
-              </div>
-
-              {/* 코스 정보 */}
-              <div className="course-content">
-                {score != null && (
-                  <div className="match-row">
-                    <span className={`match-score ${rank === 0 ? 'best' : ''}`}>
-                      {rank === 0 ? '가장 잘 맞아요 · ' : ''}일치도 {score}%
-                    </span>
-                    {reasons.map((reason) => (
-                      <span key={reason} className="match-reason">{reason}</span>
+                  <div className="course-tags">
+                    {getCourseTags(course).map((tag) => (
+                      <span key={tag} className="tag">
+                        #{tag}
+                      </span>
                     ))}
                   </div>
-                )}
-                <div className="course-title-row">
-                  <h2>{course.title}</h2>
-                  <ChevronRight size={20} className="course-arrow" />
+                  <button
+                    type="button"
+                    className={`course-save-btn ${saved ? 'saved' : ''}`}
+                    onClick={(e) => toggleSave(course, e)}
+                    aria-pressed={saved}
+                    aria-label={saved ? '저장 취소' : '코스 저장'}
+                  >
+                    <Bookmark size={18} />
+                  </button>
                 </div>
-                <p className="course-subtitle">{course.subtitle}</p>
 
-                <div className="route">
-                  <MapPin size={14} />
-                  <span className="route-text">{routeText}</span>
+                {/* 코스 정보 */}
+                <div className="course-content">
+                  {reasons.length > 0 && (
+                    <div className="match-row">
+                      {reasons.map((reason) => (
+                        <span key={reason} className="match-reason">{reason}</span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="course-title-row">
+                    <h2>{course.title}</h2>
+                    <ChevronRight size={20} className="course-arrow" />
+                  </div>
+                  <p className="course-subtitle">{course.subtitle}</p>
+
+                  <div className="route">
+                    <MapPin size={14} />
+                    <span className="route-text">{routeText}</span>
+                  </div>
+
+                  {course.savedCost && (
+                    <div className="saved-cost-badge">
+                      <span className="saved-cost-icon">💡</span>
+                      <span className="saved-cost-text">{course.savedCost}</span>
+                    </div>
+                  )}
+
+                  <div className="course-details">
+                    <div className="detail-item">
+                      <Clock size={16} />
+                      <span>체류 {isEditorialCourse(course) ? getCourseStayDuration(course).label : course.duration}</span>
+                    </div>
+                    <div className="detail-item">
+                      <Footprints size={16} />
+                      <span>{course.walking}</span>
+                    </div>
+                  </div>
                 </div>
-
-                {course.savedCost && (
-                  <div className="saved-cost-badge">
-                    <span className="saved-cost-icon">💡</span>
-                    <span className="saved-cost-text">{course.savedCost}</span>
-                  </div>
-                )}
-
-                <div className="course-details">
-                  <div className="detail-item">
-                    <Clock size={16} />
-                    <span>{course.duration}</span>
-                  </div>
-                  <div className="detail-item">
-                    <CreditCard size={16} />
-                    <span>{course.cost}</span>
-                  </div>
-                  <div className="detail-item">
-                    <Footprints size={16} />
-                    <span>{course.walking}</span>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          );
-        })}
-          <section className="walking-course-section">
-            <div className="walking-course-heading">
-              <h2>포항 걷기 코스</h2>
-              <p>바다를 따라 길게 걷고 싶은 여행자를 위한 코스예요.</p>
-            </div>
-            {walkingStatus === 'loading' && <p className="walking-course-message">걷기 코스를 불러오는 중입니다.</p>}
-            {walkingStatus === 'error' && <p className="walking-course-message">걷기 코스를 불러오지 못했습니다.</p>}
-            <div className="walking-course-list">
-              {walkingCourses.map((course) => (
-                <article key={course.courseId} className="walking-course-card">
-                  <div className="walking-course-title-row">
-                    <h3>{course.name}</h3>
-                    <span>{course.difficultyLevel === 1 ? '가볍게' : course.difficultyLevel === 2 ? '적당히' : '도전'}</span>
-                  </div>
-                  <p>{course.summary || course.description || '코스 정보를 확인해 보세요.'}</p>
-                  <div className="walking-course-meta">
-                    <span><MapPin size={14} /> {course.distanceKm}km</span>
-                    <span><Clock size={14} /> 약 {Math.round(course.durationMinutes / 60)}시간</span>
-                    <span><Footprints size={14} /> 걷기길</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
+              </Link>
+            );
+          })}
           </>
         ) : (
-          courses.map((course) => {
+          userCourses.map((course) => {
             const isLiked = course.isLiked;
             const likeCount = Number(course.likes ?? 0);
             return (
@@ -278,7 +243,7 @@ function Courses() {
                 <div
                   className="course-img user-course-img"
                   style={{
-                    background: `linear-gradient(to bottom, rgba(15,23,42,0), rgba(15,23,42,0.4)), url('${getCourseCover(course)}') center/cover`,
+                    background: `linear-gradient(to bottom, rgba(15,23,42,0), rgba(15,23,42,0.4)), url('${course.coverImage || course.image || DEFAULT_COURSE_IMAGE}') center/cover`,
                   }}
                 >
                   <div className="course-tags">

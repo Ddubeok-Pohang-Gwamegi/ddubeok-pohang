@@ -55,7 +55,7 @@ export const ALL_COURSES = [
     difficulty: '보통',
     tags: ['바다', '야경', '사진', '시장'],
     coverImage:
-      'https://tong.visitkorea.or.kr/cms/resource/11/3042811_image2_1.jpg',
+      'https://tong.visitkorea.or.kr/cms/resource/38/3009838_image2_1.jpg',
     mapCenter: [36.0600, 129.3830],
     mapZoom: 13,
     steps: [
@@ -114,7 +114,7 @@ export const ALL_COURSES = [
     duration: '4시간 30분',
     cost: '약 1,500원',
     savedCost: '택시 대비 약 12,000원 절약',
-    walking: '많이 걷기',
+    walking: '조금 걷기',
     difficulty: '쉬움',
     tags: ['운하', '크루즈', '솔밭', '바다'],
     coverImage:
@@ -181,7 +181,7 @@ export const ALL_COURSES = [
     difficulty: '쉬움',
     tags: ['레트로', '역사', '드라마', '바다'],
     coverImage:
-      'https://tong.visitkorea.or.kr/cms/resource/42/3528342_image2_1.jpg',
+      'https://tong.visitkorea.or.kr/cms/resource/94/3009794_image2_1.jpg',
     mapCenter: [35.9920, 129.5580],
     mapZoom: 14,
     steps: [
@@ -256,7 +256,7 @@ export const ALL_COURSES = [
     difficulty: '보통',
     tags: ['일출', '등대', '바다', '역사'],
     coverImage:
-      'https://images.unsplash.com/photo-1596489379659-3351d3b0cddf?auto=format&fit=crop&q=80',
+      'https://tong.visitkorea.or.kr/cms/resource/98/3410998_image2_1.jpg',
     mapCenter: [36.0800, 129.5680],
     mapZoom: 13,
     steps: [
@@ -307,7 +307,7 @@ export const ALL_COURSES = [
     difficulty: '보통',
     tags: ['전망대', '인생샷', '자연', '해변'],
     coverImage:
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80',
+      'https://tong.visitkorea.or.kr/cms/resource/78/3337478_image2_1.jpg',
     mapCenter: [36.1870, 129.3800],
     mapZoom: 13,
     steps: [

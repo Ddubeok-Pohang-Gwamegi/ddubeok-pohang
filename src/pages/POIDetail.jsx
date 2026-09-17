@@ -10,6 +10,7 @@ import {
   loadStopRoutes,
   searchAdditionalPlaces,
 } from '../services/supplementaryApis';
+import { useCourseDraft } from '../state/CourseDraftProvider';
 import './POIDetail.css';
 
 function normalizePlaceName(value) {
@@ -59,7 +60,9 @@ async function enrichGenericSpot(spot) {
 function POIDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { addSpot } = useCourseDraft();
   const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
   const [showGalleryModal, setShowGalleryModal] = useState(false);
   const localSpot = getSpotById(id);
   const [remoteSpot, setRemoteSpot] = useState(null);
@@ -225,6 +228,12 @@ function POIDetail() {
   };
 
   const handleAddToCourse = () => {
+    const result = addSpot(spot);
+    if (result.added) {
+      navigate('/map');
+      return;
+    }
+    setToastMessage('이미 코스에 담긴 장소입니다.');
     setShowToast(true);
     setTimeout(() => {
       setShowToast(false);
@@ -595,7 +604,7 @@ function POIDetail() {
         <div className="toast-icon">
           <Check size={16} />
         </div>
-        <span>코스에 스팟이 추가되었습니다!</span>
+        <span>{toastMessage}</span>
       </div>
 
       {/* 전체 사진 모달 */}

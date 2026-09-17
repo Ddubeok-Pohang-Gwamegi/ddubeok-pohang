@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Navigation } from 'lucide-react';
-import { ALL_SPOTS, getSpotById } from '../data/spots';
-import { ALL_COURSES } from '../data/courses';
+import { getEditorialCover } from '../lib/editorialCourses';
 import { loadTourSpots, requiresOriginalImageAspect } from '../services/tourSpots';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './Home.css';
 
 const NORTH_DISTRICT = '\uBD81\uAD6C';
@@ -68,15 +68,17 @@ function PopularSpotsSection({ title, spots, status }) {
 }
 
 function Home() {
+  const { editorialCourses } = useSharedCourses();
   const [activeCourseIndex, setActiveCourseIndex] = useState(0);
   const [tourSpots, setTourSpots] = useState([]);
+  const [allTourSpots, setAllTourSpots] = useState([]);
   const [tourSpotsStatus, setTourSpotsStatus] = useState('loading');
 
   const scrollCourse = (direction) => {
     if (direction === 'left') {
-      setActiveCourseIndex((prev) => (prev - 1 + ALL_COURSES.length) % ALL_COURSES.length);
+      setActiveCourseIndex((prev) => (prev - 1 + editorialCourses.length) % editorialCourses.length);
     } else {
-      setActiveCourseIndex((prev) => (prev + 1) % ALL_COURSES.length);
+      setActiveCourseIndex((prev) => (prev + 1) % editorialCourses.length);
     }
   };
 
@@ -92,6 +94,7 @@ function Home() {
         ];
 
         setTourSpots(rankedSpots);
+        setAllTourSpots(payload.spots ?? []);
         setTourSpotsStatus('ready');
 
       })
@@ -141,12 +144,12 @@ function Home() {
             <ChevronLeft size={32} strokeWidth={2.5} />
           </button>
           <div className="course-carousel coverflow">
-            {ALL_COURSES.map((course, idx) => {
+            {editorialCourses.map((course, idx) => {
               const spotCount = course.steps.length;
 
               let diff = idx - activeCourseIndex;
-              if (diff > ALL_COURSES.length / 2) diff -= ALL_COURSES.length;
-              if (diff < -ALL_COURSES.length / 2) diff += ALL_COURSES.length;
+              if (diff > editorialCourses.length / 2) diff -= editorialCourses.length;
+              if (diff < -editorialCourses.length / 2) diff += editorialCourses.length;
 
               let offsetClass = 'offset-hidden';
               if (diff === 0)  offsetClass = 'offset-0';
@@ -163,7 +166,7 @@ function Home() {
                 >
                   <div 
                     className="card-img" 
-                    style={{ background: `linear-gradient(to top, rgba(0,0,0,0.3), transparent), url('${course.coverImage}') center/cover` }}
+                    style={{ background: `linear-gradient(to top, rgba(0,0,0,0.3), transparent), url('${getEditorialCover(course, allTourSpots)}') center/cover` }}
                   ></div>
                   <div className="card-info">
                     <h3>{course.title}</h3>

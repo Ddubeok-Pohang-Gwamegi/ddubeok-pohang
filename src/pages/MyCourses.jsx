@@ -7,6 +7,7 @@ import { useSavedCourses } from '../state/SavedCoursesProvider';
 import './ProfileSubPage.css';
 
 import { useSharedCourses } from '../state/SharedCoursesProvider';
+import { sameCourseStops } from '../lib/courseIdentity';
 const CUSTOM_COVER = 'linear-gradient(135deg, #0055d4, #0099ff)';
 
 function getCover(course) {
@@ -21,7 +22,8 @@ function MyCourses() {
   const { isLoggedIn, user } = useAuth();
   const { courses, publish } = useSharedCourses();
   const { savedCourses, removeCourse, storage, syncing } = useSavedCourses();
-  const publishedIds = new Set(courses.filter((course) => course.creatorId === user?.id).map((course) => course.sourceKey));
+  const publishedCourses = courses.filter((course) => course.creatorId === user?.id);
+  const isPublished = (course) => publishedCourses.some((published) => sameCourseStops(published, course));
   const [publishing, setPublishing] = useState(false);
 
   const [modalConfig, setModalConfig] = useState({
@@ -40,7 +42,7 @@ function MyCourses() {
       title: isBookmark ? '저장 취소' : '코스 삭제',
       desc: isBookmark
         ? '저장 목록에서 뺄까요? 코스 추천 화면에서 언제든 다시 담을 수 있어요.'
-        : '이 코스를 삭제하시겠습니까? 삭제된 코스는 복구할 수 없습니다.',
+        : '개인 저장 목록에서 이 코스를 삭제할까요? 이미 공개한 게시물은 삭제되지 않습니다.',
       confirmText: isBookmark ? '빼기' : '삭제하기',
       isDanger: true,
       onConfirm: async () => {
@@ -54,7 +56,7 @@ function MyCourses() {
   };
 
   const handlePublish = (course) => {
-    if (publishedIds.has(course.id) || publishing) return;
+    if (isPublished(course) || publishing) return;
     if (!isLoggedIn) { navigate('/profile/account'); return; }
 
     setModalConfig({
@@ -129,13 +131,18 @@ function MyCourses() {
                     <div className="saved-course-actions">
                       {isBookmark ? (
                         <span className="saved-kind-badge">추천 코스</span>
-                      ) : publishedIds.has(course.id) ? (
+                      ) : isPublished(course) ? (
                         <span className="published-badge">
                           <CheckCircle size={14} /> 공개 완료
                         </span>
                       ) : (
                         <button className="publish-btn" disabled={publishing} onClick={() => handlePublish(course)}>
                           <Globe size={14} /> 커뮤니티에 공개하기
+                        </button>
+                      )}
+                      {!isBookmark && (
+                        <button type="button" className="publish-btn" onClick={() => navigate(`/map?savedCourseId=${encodeURIComponent(course.id)}`)}>
+                          <MapPin size={14} /> 지도에서 보기
                         </button>
                       )}
                     </div>

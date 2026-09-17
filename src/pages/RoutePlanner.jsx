@@ -106,8 +106,10 @@ function RoutePlanner() {
       if (!nextDestination.spotId) next.set('toName', nextDestination.name ?? '');
     }
     if (nextDepartTime) next.set('at', nextDepartTime);
+    const returnTo = searchParams.get('returnTo');
+    if (returnTo) next.set('returnTo', returnTo);
     setSearchParams(next, { replace: true });
-  }, [setSearchParams]);
+  }, [searchParams, setSearchParams]);
 
   const departureUrlValue = departureMode === 'now' ? 'now' : departTime;
   const handleOriginSelect = (place) => { setOrigin(place); syncUrl(place, destination, departureUrlValue); };
@@ -367,10 +369,21 @@ function RoutePlanner() {
     return [[origin.lat, origin.lng], [destination.lat, destination.lng]];
   }, [origin, destination]);
 
+  const handleBack = () => {
+    const returnTo = searchParams.get('returnTo');
+    if (returnTo) {
+      navigate(returnTo);
+    } else if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/map');
+    }
+  };
+
   return (
     <div className="route-planner-page">
       <header className="route-planner-header">
-        <button type="button" className="route-back-btn" onClick={() => navigate('/map')} aria-label="지도로 돌아가기">
+        <button type="button" className="route-back-btn" onClick={handleBack} aria-label="뒤로 가기">
           <ArrowLeft size={20} />
         </button>
         <h1>길찾기</h1>

@@ -1566,6 +1566,109 @@
   margin-bottom: 24px;
 }
 
+.edit-step-actions {
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+.edit-step-actions .delete-spot-btn {
+  position: static;
+  transform: none;
+  opacity: 1;
+}
+
+.move-spot-btn {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dbe4f5;
+  border-radius: 50%;
+  color: #4563c7;
+  background: #fff;
+  cursor: pointer;
+}
+
+.move-spot-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.delete-saved-course-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff;
+  color: #dc2626;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.personal-course-shortcuts {
+  width: 100%;
+}
+
+.personal-course-shortcuts {
+  margin-bottom: 24px;
+}
+
+.personal-course-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 2px 10px;
+  text-align: left;
+}
+
+.personal-course-heading h3 {
+  margin: 0;
+  color: var(--text-dark);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.personal-course-expand {
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--primary-color);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.empty-personal-courses {
+  width: 100%;
+  margin: 8px 0 0;
+  color: var(--text-light);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.personal-course-card {
+  border-color: rgba(0, 85, 212, 0.2);
+  background: #f8fbff;
+}
+
+.shortcut-info small {
+  color: var(--primary-color);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
 /* 코스 숏컷 카드 */
 .course-shortcut-list {
   width: 100%;

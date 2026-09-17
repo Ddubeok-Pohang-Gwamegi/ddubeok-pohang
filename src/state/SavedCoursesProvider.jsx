@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { normalizeSavedCourse, todayString } from '../lib/savedCourseItems';
+import { customCourseKey, sameCourseStops } from '../lib/courseIdentity';
 import { useAuth } from './AuthProvider';
 
 // 이전 버전(MapView 직접 저장)과 같은 키를 써서 기존 비회원 데이터를 그대로 이어받는다.
@@ -64,12 +65,37 @@ export function SavedCoursesProvider({ children }) {
     (async () => {
       setSyncing(true);
       const localItems = readLocal();
+      const existingResult = await supabase.from(TABLE)
+        .select('course_key, payload').eq('user_id', userId);
+      if (cancelled) return;
+      if (existingResult.error) {
+        console.warn('[saved-courses] 계정 코스를 불러오지 못했습니다:', existingResult.error.message);
+        setSyncing(false);
+        return;
+      }
+      const existingItems = existingResult.data
+        .map((row) => normalizeSavedCourse({ ...row.payload, id: row.course_key }))
+        .filter(Boolean);
+      const incoming = [];
+      for (const item of localItems) {
+        if (item.kind === 'custom') {
+          if (existingItems.some((saved) => saved.kind === 'custom' && sameCourseStops(saved, item))
+            || incoming.some((saved) => saved.kind === 'custom' && sameCourseStops(saved, item))) continue;
+          try {
+            incoming.push({ ...item, id: await customCourseKey(item) });
+          } catch {
+            incoming.push(item); // 오래된 기기 데이터는 잃지 않고 기존 키로 옮긴다.
+          }
+        } else if (!existingItems.some((saved) => saved.id === item.id)) {
+          incoming.push(item);
+        }
+      }
 
       // 실패하면 기기 저장 모드로 남는다. 서버 목록으로 바꾸면 비회원 데이터가 덮어써지기 때문이다.
-      if (localItems.length > 0) {
+      if (incoming.length > 0) {
         const { error } = await supabase
           .from(TABLE)
-          .upsert(localItems.map((item) => toRow(userId, item)), {
+          .upsert(incoming.map((item) => toRow(userId, item)), {
             onConflict: 'user_id,course_key',
             ignoreDuplicates: true,
           });
@@ -123,18 +149,37 @@ export function SavedCoursesProvider({ children }) {
     const item = normalizeSavedCourse({ savedAt: todayString(), ...rawItem });
     if (!item) throw new Error('저장할 수 없는 코스입니다.');
 
-    setItems((prev) => [item, ...prev.filter((existing) => existing.id !== item.id)]);
-    if (!useRemote) return item;
-
-    const { error } = await supabase
-      .from(TABLE)
-      .upsert(toRow(userId, item), { onConflict: 'user_id,course_key', ignoreDuplicates: true });
-    if (error) {
-      setItems((prev) => prev.filter((existing) => existing.id !== item.id));
-      throw error;
+    if (item.kind === 'custom') {
+      item.id = await customCourseKey(item);
+      if (items.some((existing) => existing.kind === 'custom' && sameCourseStops(existing, item))) {
+        throw new Error('같은 장소와 방문 순서의 코스가 이미 저장돼 있습니다.');
+      }
+      if (useRemote) {
+        const { data, error } = await supabase.from(TABLE)
+          .select('course_key, payload').eq('user_id', userId);
+        if (error) throw error;
+        if (data.some((row) => sameCourseStops(row.payload, item))) {
+          throw new Error('같은 장소와 방문 순서의 코스가 이미 저장돼 있습니다.');
+        }
+      }
     }
+
+    if (!useRemote) {
+      setItems((prev) => [item, ...prev.filter((existing) => existing.id !== item.id)]);
+      return item;
+    }
+
+    const { data, error } = await supabase
+      .from(TABLE)
+      .upsert(toRow(userId, item), { onConflict: 'user_id,course_key', ignoreDuplicates: true })
+      .select('course_key');
+    if (error) throw error;
+    if (item.kind === 'custom' && !data?.length) {
+      throw new Error('같은 장소와 방문 순서의 코스가 이미 저장돼 있습니다.');
+    }
+    setItems((prev) => [item, ...prev.filter((existing) => existing.id !== item.id)]);
     return item;
-  }, [useRemote, userId]);
+  }, [items, useRemote, userId]);
 
   const removeCourse = useCallback(async (id) => {
     const removed = items.find((item) => item.id === id) ?? null;
