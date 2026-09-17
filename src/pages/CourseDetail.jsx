@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Clock, CreditCard, Footprints, MapPin, Share2, Navigation, Heart, MessageCircle, Bus, PersonStanding, Check, Bookmark } from 'lucide-react';
+import { ArrowLeft, Clock, CreditCard, Footprints, MapPin, Share2, Navigation, Heart, Bus, PersonStanding, Check, Bookmark } from 'lucide-react';
 import { getCourseById } from '../data/courses';
 import { getSpotById } from '../data/spots';
 import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './CourseDetail.css';
 
 const TRANSIT_ICON = {
@@ -13,16 +14,17 @@ const TRANSIT_ICON = {
 };
 
 const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200';
-const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+const DEFAULT_AVATAR = '/favicon.svg';
 
 function CourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [isLiked, setIsLiked] = useState(false);
+  const { courses, status, refresh, toggleLike, busyIds } = useSharedCourses();
   const [toastMessage, setToastMessage] = useState('');
   const { isSaved, saveCourse, removeCourse } = useSavedCourses();
 
-  const course = getCourseById(id);
+  const course = getCourseById(id) || courses.find((item) => item.id === id);
+  const isLiked = Boolean(course?.isLiked);
 
   if (!course) {
     return (
@@ -31,7 +33,8 @@ function CourseDetail() {
           <ArrowLeft size={22} />
         </button>
         <div style={{ padding: '80px 24px', textAlign: 'center', color: 'var(--text-light)' }}>
-          코스 정보를 찾을 수 없습니다.
+          {status === 'loading' ? '코스를 불러오는 중…' : status === 'error' ? '코스를 불러오지 못했어요.' : '코스 정보를 찾을 수 없습니다.'}
+          {status === 'error' && <button onClick={refresh}>다시 시도</button>}
         </div>
       </div>
     );
@@ -50,7 +53,7 @@ function CourseDetail() {
     steps: Array.isArray(course.steps) ? course.steps : [],
   };
 
-  const isUserCourse = Number(safeCourse.id) >= 100 || String(safeCourse.id).startsWith('custom-');
+  const isUserCourse = Boolean(course.isShared);
   const difficultyColor = {
     '쉬움': '#10b981',
     '보통': '#f59e0b',
@@ -127,15 +130,12 @@ function CourseDetail() {
             <div className="cd-social-btns">
               <button
                 className={`cd-action-btn ${isLiked ? 'liked' : ''}`}
-                onClick={() => setIsLiked(v => !v)}
+                disabled={busyIds.has(course.id)} aria-pressed={isLiked} aria-label="좋아요"
+                onClick={async () => { try { await toggleLike(course.id); } catch (reason) { showToast(reason.message); } }}
               >
                 <Heart size={18} className={isLiked ? 'fill-heart' : ''} />
-                <span>{Number(safeCourse.likes ?? 0) + (isLiked ? 1 : 0)}</span>
+                <span>{Number(safeCourse.likes ?? 0)}</span>
               </button>
-              <Link to="#" className="cd-action-btn">
-                <MessageCircle size={18} />
-                <span>{safeCourse.comments ?? 0}</span>
-              </Link>
             </div>
           </div>
         )}
@@ -176,7 +176,7 @@ function CourseDetail() {
         <h2 className="cd-section-title">코스 경로</h2>
         <div className="cd-timeline">
           {routeSteps.map((step, idx) => {
-            const spot = getSpotById(step.spotId);
+            const spot = step.spot || getSpotById(step.spotId);
             const isLast = idx === routeSteps.length - 1;
             if (!spot) return null;
             return (

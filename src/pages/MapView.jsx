@@ -16,6 +16,7 @@ import { searchAdditionalPlaces } from '../services/supplementaryApis';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './MapView.css';
 
 // ─── Leaflet 기본 마커 이미지 경로 버그 수정 ───
@@ -97,10 +98,11 @@ function MapView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { saveCourse } = useSavedCourses();
+  const { courses: sharedCourses, status: sharedStatus, refresh: refreshShared } = useSharedCourses();
 
   const courseIdParam = searchParams.get('courseId');
   const isNavigationMode = searchParams.get('mode') === 'navigation';
-  const activeCourse = courseIdParam ? getCourseById(courseIdParam) : null;
+  const activeCourse = courseIdParam ? getCourseById(courseIdParam) || sharedCourses.find((course) => course.id === courseIdParam) : null;
 
   const [activeSpot, setActiveSpot] = useState(null);
   const spotSelectionRequestRef = useRef(0);
@@ -215,7 +217,7 @@ function MapView() {
     } else {
       kakaoMapRef.current?.flyToCenter([36.0350, 129.3600], 13);
     }
-  }, [courseIdParam]);
+  }, [courseIdParam, activeCourse]);
 
   // 코스 선택 시 사용할 스팟 목록과 폴리라인
   const courseSteps = useMemo(
@@ -223,7 +225,7 @@ function MapView() {
       if (activeCourse) {
         return activeCourse.steps.map((step) => ({
           ...step,
-          spot: tourSpots.find((s) => s.id === step.spotId) || getSpotById(step.spotId),
+          spot: step.spot || tourSpots.find((s) => s.id === step.spotId) || getSpotById(step.spotId),
         })).filter((s) => s.spot);
       }
       return customCourse;
@@ -642,6 +644,8 @@ function MapView() {
             )}
           </div>
         </div>
+
+        {courseIdParam && !activeCourse && <span role="status">{sharedStatus === 'loading' ? '공유 코스 로딩 중…' : sharedStatus === 'error' ? <button onClick={refreshShared}>공유 코스 다시 불러오기</button> : '코스를 찾을 수 없습니다.'}</span>}
 
         {/* 카카오맵 */}
         <div

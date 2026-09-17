@@ -122,6 +122,39 @@ export type Database = {
           },
         ]
       }
+      course_likes: {
+        Row: {
+          course_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          user_id?: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_likes_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       course_segments: {
         Row: {
           course_id: string
@@ -230,14 +263,16 @@ export type Database = {
           bus_distance_m: number
           cover_spot_id: string | null
           created_at: string
-          creator_id: string
+          creator_id: string | null
           description: string | null
           difficulty: string | null
           duration_minutes: number
           estimated_cost: number | null
           id: string
           name: string
+          payload: Json
           published_at: string | null
+          source_key: string | null
           spot_count: number
           status: string
           taxi_distance_m: number
@@ -252,14 +287,16 @@ export type Database = {
           bus_distance_m?: number
           cover_spot_id?: string | null
           created_at?: string
-          creator_id: string
+          creator_id?: string | null
           description?: string | null
           difficulty?: string | null
           duration_minutes?: number
           estimated_cost?: number | null
           id?: string
           name: string
+          payload?: Json
           published_at?: string | null
+          source_key?: string | null
           spot_count?: number
           status?: string
           taxi_distance_m?: number
@@ -274,14 +311,16 @@ export type Database = {
           bus_distance_m?: number
           cover_spot_id?: string | null
           created_at?: string
-          creator_id?: string
+          creator_id?: string | null
           description?: string | null
           difficulty?: string | null
           duration_minutes?: number
           estimated_cost?: number | null
           id?: string
           name?: string
+          payload?: Json
           published_at?: string | null
+          source_key?: string | null
           spot_count?: number
           status?: string
           taxi_distance_m?: number
@@ -429,6 +468,38 @@ export type Database = {
           {
             foreignKeyName: "reports_target_user_id_fkey"
             columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saved_courses: {
+        Row: {
+          course_key: string
+          created_at: string
+          id: string
+          payload: Json
+          user_id: string
+        }
+        Insert: {
+          course_key: string
+          created_at?: string
+          id?: string
+          payload?: Json
+          user_id?: string
+        }
+        Update: {
+          course_key?: string
+          created_at?: string
+          id?: string
+          payload?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_courses_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -830,6 +901,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      course_like_counts: {
+        Args: { course_ids: string[] }
+        Returns: {
+          course_id: string
+          like_count: number
+        }[]
+      }
       has_role: { Args: { target_role: string }; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
     }

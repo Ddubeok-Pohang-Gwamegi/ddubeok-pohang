@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, MessageCircle, MoreHorizontal, X, Plus, Bookmark, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { ALL_COURSES, getAllUserCourses } from '../data/courses';
+import { Link, useNavigate } from 'react-router-dom';
+import { MapPin, Clock, CreditCard, Footprints, ChevronRight, Heart, Plus, Bookmark, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ALL_COURSES } from '../data/courses';
 import { getSpotById } from '../data/spots';
 import { loadWalkingCourses } from '../services/supplementaryApis';
 import { readCourseConditions, recommendCourses } from '../lib/courseRecommendation';
 import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './Courses.css';
 
 const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800';
-const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+const DEFAULT_AVATAR = '/favicon.svg';
 
 function getCourseTags(course) {
   return Array.isArray(course?.tags) ? course.tags : ['뚜벅포항'];
@@ -26,8 +27,8 @@ function getCourseSpotCount(course) {
 
 function Courses() {
   const [activeTab, setActiveTab] = useState('ai');
-  const [likedCourses, setLikedCourses] = useState({});
-  const [showCommentModal, setShowCommentModal] = useState(false);
+  const navigate = useNavigate();
+  const { courses, status, error, refresh, toggleLike: persistLike, busyIds } = useSharedCourses();
   const [walkingCourses, setWalkingCourses] = useState([]);
   const [walkingStatus, setWalkingStatus] = useState('loading');
   const { isSaved, saveCourse, removeCourse } = useSavedCourses();
@@ -76,17 +77,10 @@ function Courses() {
     };
   }, []);
 
-  const toggleLike = (id, e) => {
+  const toggleLike = async (id, e) => {
     e.preventDefault();
-    setLikedCourses(prev => ({
-      ...prev,
-      [id]: !prev[id]
-    }));
-  };
-
-  const openComments = (id, e) => {
-    e.preventDefault();
-    setShowCommentModal(true);
+    e.stopPropagation();
+    try { await persistLike(id); } catch (reason) { alert(reason.message); }
   };
   return (
     <div className="courses-page">
@@ -143,6 +137,11 @@ function Courses() {
         )
       )}
 
+      {activeTab === 'user' && <div role="status">
+        {status === 'loading' && <p>공유 코스를 불러오는 중…</p>}
+        {status === 'error' && <p>공유 코스를 불러오지 못했어요. {error} <button onClick={refresh}>다시 시도</button></p>}
+        {status === 'ready' && !courses.length && <p>아직 공유된 코스가 없어요. 첫 코스를 공유해 보세요.</p>}
+      </div>}
       <div className="courses-list">
         {activeTab === 'ai' ? (
           <>
@@ -261,10 +260,9 @@ function Courses() {
           </section>
           </>
         ) : (
-          getAllUserCourses().map((course) => {
-            const isLiked = likedCourses[course.id];
+          courses.map((course) => {
+            const isLiked = course.isLiked;
             const likeCount = Number(course.likes ?? 0);
-            const commentCount = Number(course.comments ?? 0);
             return (
               <Link to={`/course/${course.id}`} key={course.id} className="course-card user-card-style">
                 {/* 작성자 정보 헤더 */}
@@ -274,9 +272,6 @@ function Courses() {
                     <span className="author-name">{course.author || '뚜벅이 여행자'}</span>
                     <span className="author-time">{course.createdAt || course.savedAt || '방금 전'}</span>
                   </div>
-                  <button className="more-btn" onClick={(e) => e.preventDefault()}>
-                    <MoreHorizontal size={18} />
-                  </button>
                 </div>
 
                 {/* 커버 이미지 */}
@@ -309,16 +304,10 @@ function Courses() {
                   <button 
                     className={`action-btn like-btn ${isLiked ? 'liked' : ''}`}
                     onClick={(e) => toggleLike(course.id, e)}
+                    disabled={busyIds.has(course.id)} aria-pressed={isLiked} aria-label="좋아요"
                   >
                     <Heart size={20} className={isLiked ? 'fill-heart' : ''} />
-                    <span>{likeCount + (isLiked ? 1 : 0)}</span>
-                  </button>
-                  <button 
-                    className="action-btn comment-btn"
-                    onClick={(e) => openComments(course.id, e)}
-                  >
-                    <MessageCircle size={20} />
-                    <span>{commentCount}</span>
+                    <span>{likeCount}</span>
                   </button>
                 </div>
               </Link>
@@ -329,47 +318,12 @@ function Courses() {
 
       {/* 코스 공유하기 FAB (유저 탭에서만 표시) */}
       {activeTab === 'user' && (
-        <button className="fab-create-course">
+        <button className="fab-create-course" onClick={() => navigate('/profile/my-courses')}>
           <Plus size={24} />
           <span>코스 공유하기</span>
         </button>
       )}
 
-      {/* 댓글 모달 (BottomSheet) */}
-      {showCommentModal && (
-        <div className="comment-modal-overlay" onClick={() => setShowCommentModal(false)}>
-          <div className="comment-modal-sheet" onClick={e => e.stopPropagation()}>
-            <div className="comment-modal-header">
-              <h3>댓글</h3>
-              <button className="close-sheet-btn" onClick={() => setShowCommentModal(false)}>
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="comment-list">
-              <div className="comment-item">
-                <div className="comment-avatar" style={{ background: '#fef08a' }}>현</div>
-                <div className="comment-body">
-                  <p className="comment-author">현지인추천 <span className="comment-time">1시간 전</span></p>
-                  <p className="comment-text">여기 진짜 로컬 찐맛집 루트네요 ㅋㅋㅋ 저도 맨날 이 코스로 다녀요.</p>
-                </div>
-              </div>
-              <div className="comment-item">
-                <div className="comment-avatar" style={{ background: '#bfdbfe' }}>T</div>
-                <div className="comment-body">
-                  <p className="comment-author">Traveler01 <span className="comment-time">30분 전</span></p>
-                  <p className="comment-text">감사합니다! 내일 당장 이렇게 다녀와봐야겠어요.</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="comment-input-area">
-              <input type="text" placeholder="댓글을 입력하세요..." className="comment-input" />
-              <button className="comment-submit-btn">등록</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

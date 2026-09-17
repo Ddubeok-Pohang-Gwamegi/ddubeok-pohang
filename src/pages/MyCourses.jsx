@@ -6,18 +6,8 @@ import { useAuth } from '../state/AuthProvider';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
 import './ProfileSubPage.css';
 
-const DEFAULT_AUTHOR_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
 const CUSTOM_COVER = 'linear-gradient(135deg, #0055d4, #0099ff)';
-
-function readPublishedIds() {
-  try {
-    const pubs = JSON.parse(localStorage.getItem('publishedCourses') || '[]');
-    // 이전 버전은 숫자 id로 공개했으므로 custom- 접두 형태도 함께 등록한다.
-    return new Set(pubs.flatMap((p) => [String(p.id), `custom-${p.id}`]));
-  } catch {
-    return new Set();
-  }
-}
 
 function getCover(course) {
   if (course.kind === 'course' && course.coverImage) {
@@ -28,9 +18,11 @@ function getCover(course) {
 
 function MyCourses() {
   const navigate = useNavigate();
-  const { isLoggedIn, displayName, avatarUrl } = useAuth();
+  const { isLoggedIn, user } = useAuth();
+  const { courses, publish } = useSharedCourses();
   const { savedCourses, removeCourse, storage, syncing } = useSavedCourses();
-  const [publishedIds, setPublishedIds] = useState(readPublishedIds);
+  const publishedIds = new Set(courses.filter((course) => course.creatorId === user?.id).map((course) => course.sourceKey));
+  const [publishing, setPublishing] = useState(false);
 
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
@@ -62,7 +54,8 @@ function MyCourses() {
   };
 
   const handlePublish = (course) => {
-    if (publishedIds.has(course.id)) return;
+    if (publishedIds.has(course.id) || publishing) return;
+    if (!isLoggedIn) { navigate('/profile/account'); return; }
 
     setModalConfig({
       isOpen: true,
@@ -70,40 +63,14 @@ function MyCourses() {
       desc: '이 코스를 커뮤니티에 공개하시겠습니까? 다른 유저들이 볼 수 있게 됩니다.',
       confirmText: '공개하기',
       isDanger: false,
-      onConfirm: () => {
+      onConfirm: async () => {
+        setPublishing(true);
         try {
-          const pubStr = localStorage.getItem('publishedCourses');
-          const pubs = pubStr ? JSON.parse(pubStr) : [];
-
-          // 퍼블리싱을 위해 필요한 메타데이터 추가 (유저 정보 등)
-          const publishedCourse = {
-            ...course,
-            author: isLoggedIn ? displayName : '나 (뚜벅이 여행자)',
-            authorAvatar: avatarUrl || DEFAULT_AUTHOR_AVATAR,
-            createdAt: '방금 전',
-            description: '내가 직접 만든 코스입니다.',
-            walking: '보통',
-            difficulty: '보통',
-            tags: ['내코스', '뚜벅포항'],
-            spotsCount: course.spots,
-            likes: 0,
-            comments: 0
-          };
-
-          pubs.unshift(publishedCourse);
-          localStorage.setItem('publishedCourses', JSON.stringify(pubs));
-
-          setPublishedIds(prev => {
-            const newSet = new Set(prev);
-            newSet.add(course.id);
-            return newSet;
-          });
-
-          alert('코스가 성공적으로 공개되었습니다!');
-        } catch (e) {
-          console.error('Failed to publish', e);
-          alert('코스 공개에 실패했습니다.');
-        }
+          await publish(course);
+          alert('코스가 공개되었습니다!');
+        } catch (reason) {
+          alert(`코스 공개에 실패했습니다.\n${reason.message}`);
+        } finally { setPublishing(false); }
       }
     });
   };
@@ -167,7 +134,7 @@ function MyCourses() {
                           <CheckCircle size={14} /> 공개 완료
                         </span>
                       ) : (
-                        <button className="publish-btn" onClick={() => handlePublish(course)}>
+                        <button className="publish-btn" disabled={publishing} onClick={() => handlePublish(course)}>
                           <Globe size={14} /> 커뮤니티에 공개하기
                         </button>
                       )}
