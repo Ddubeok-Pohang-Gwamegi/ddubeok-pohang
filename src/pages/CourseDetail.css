@@ -51,7 +51,7 @@
 /* ── 본문 카드 ── */
 .cd-body {
   background: var(--white);
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   margin-top: -28px;
   padding: 20px 24px 32px;
   position: relative;
@@ -72,7 +72,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
 .cd-difficulty-badge-inline {
@@ -80,7 +80,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
 /* ── 작성자 영역 ── */
@@ -187,7 +187,7 @@
 }
 
 .cd-meta-label {
-  font-size: 0.68rem;
+  font-size: var(--font-size-meta);
   color: var(--text-light);
   font-weight: 500;
 }
@@ -326,7 +326,7 @@
   color: var(--primary-color);
   background: var(--primary-light);
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
 .cd-duration-notice {
@@ -369,7 +369,7 @@
 /* ── 하단 고정 바 ── */
 .cd-sticky-footer {
   position: fixed;
-  bottom: 66px; /* bottom nav height */
+  bottom: var(--bottom-nav-total-height);
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
@@ -456,13 +456,13 @@
 /* ── 공유 토스트 ── */
 .cd-toast {
   position: fixed;
-  bottom: 130px;
+  bottom: calc(var(--bottom-nav-total-height) + 64px);
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: rgba(15, 23, 42, 0.9);
   color: white;
   padding: 12px 20px;
-  border-radius: 100px;
+  border-radius: var(--radius-pill);
   font-size: 0.85rem;
   font-weight: 600;
   display: flex;

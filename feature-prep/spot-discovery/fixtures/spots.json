@@ -1,0 +1,38 @@
+[
+  {
+    "id": "seaside-center",
+    "name": "해안 중심 스팟",
+    "latitude": 36.0,
+    "longitude": 129.4,
+    "visitRadiusM": 50,
+    "visitEligible": true,
+    "isActive": true
+  },
+  {
+    "id": "nearby-market",
+    "name": "인근 시장",
+    "latitude": 36.0005,
+    "longitude": 129.4005,
+    "visitRadiusM": 80,
+    "visitEligible": true,
+    "isActive": true
+  },
+  {
+    "id": "inactive-place",
+    "name": "운영 중지 스팟",
+    "latitude": 36.0,
+    "longitude": 129.4,
+    "visitRadiusM": 50,
+    "visitEligible": true,
+    "isActive": false
+  },
+  {
+    "id": "ineligible-place",
+    "name": "인증 제외 스팟",
+    "latitude": 36.0,
+    "longitude": 129.4,
+    "visitRadiusM": 50,
+    "visitEligible": false,
+    "isActive": true
+  }
+]

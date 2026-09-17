@@ -5,7 +5,8 @@
   right: 0;
   margin: 0 auto;
   max-width: 1024px;
-  height: 70px;
+  height: var(--bottom-nav-total-height);
+  padding-bottom: var(--bottom-safe-area);
   background-color: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -26,7 +27,9 @@
   gap: 4px;
   width: 25%;
   height: 100%;
-  transition: all 0.2s ease;
+  transition:
+    color var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .nav-item span {
@@ -47,5 +50,18 @@
   stroke-width: 2.5;
   transform: translateY(-2px);
   filter: drop-shadow(0 2px 6px rgba(0, 85, 212, 0.25));
-  transition: transform 0.25s ease;
+  transition: transform var(--motion-normal) ease;
+}
+
+@media (min-width: 768px) {
+  .bottom-nav {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .nav-item {
+    flex: 0 1 180px;
+    width: auto;
+    max-width: none;
+  }
 }

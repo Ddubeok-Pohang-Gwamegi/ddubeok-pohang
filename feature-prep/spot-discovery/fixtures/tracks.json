@@ -1,0 +1,58 @@
+{
+  "direct": [
+    {
+      "latitude": 36.0001,
+      "longitude": 129.4001,
+      "accuracyM": 10,
+      "observedAtMs": 10000
+    }
+  ],
+  "vehiclePass": [
+    {
+      "latitude": 36.0,
+      "longitude": 129.399,
+      "accuracyM": 12,
+      "observedAtMs": 20000
+    },
+    {
+      "latitude": 36.0,
+      "longitude": 129.401,
+      "accuracyM": 14,
+      "observedAtMs": 30000
+    }
+  ],
+  "longGap": [
+    {
+      "latitude": 36.0,
+      "longitude": 129.399,
+      "accuracyM": 12,
+      "observedAtMs": 40000
+    },
+    {
+      "latitude": 36.0,
+      "longitude": 129.401,
+      "accuracyM": 14,
+      "observedAtMs": 110000
+    }
+  ],
+  "curvedPass": [
+    {
+      "latitude": 36,
+      "longitude": 129.399,
+      "accuracyM": 10,
+      "observedAtMs": 200000
+    },
+    {
+      "latitude": 36,
+      "longitude": 129.4,
+      "accuracyM": 10,
+      "observedAtMs": 205000
+    },
+    {
+      "latitude": 36.001,
+      "longitude": 129.4,
+      "accuracyM": 10,
+      "observedAtMs": 210000
+    }
+  ]
+}

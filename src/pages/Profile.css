@@ -393,7 +393,7 @@
 .app-version {
   text-align: center;
   font-size: 0.72rem;
-  color: #cbd5e1;
+  color: var(--text-light);
   margin-top: 28px;
   padding-bottom: 8px;
 }
@@ -422,7 +422,7 @@
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
   animation: modalSlideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -548,12 +548,12 @@
 }
 
 .level-current-badge {
-  font-size: 0.7rem;
+  font-size: var(--font-size-meta);
   font-weight: 700;
   color: white;
   background: #ef4444;
   padding: 2px 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   margin-left: auto;
 }
 
@@ -597,7 +597,7 @@
   }
 
   .level-num {
-    font-size: 0.68rem;
+    font-size: var(--font-size-meta);
   }
 
   .level-desc {
