@@ -238,7 +238,7 @@
   color: #137333;
   background: #e6f4ea;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: var(--font-size-meta);
   font-weight: 700;
 }
 
