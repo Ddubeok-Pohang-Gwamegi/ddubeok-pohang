@@ -1,20 +1,14 @@
+import { getRecommendationDuration } from './editorialCourseTime.js';
+
 /**
  * 조건 선택(/conditions) 답변으로 추천 코스 순위를 매긴다.
- *
- * 점수(100점 만점) = 테마 40 + 걷기 성향 25 + 여행 시간 20 + 출발지 15
- * 코스 데이터가 정적 6개라 서버 없이 클라이언트에서 계산한다.
+ * 1. 여행 시간 일치 (Hard Filter)
+ * 2. 걷기 강도 일치 (Hard Filter)
+ * 3. 테마 일치도로 순위 정렬
+ * 4. 일치하는 코스가 없을 때만 fallback 유사 코스 추천
  */
 
 const CONDITIONS_KEY = 'ddubeok.courseConditions.v1';
-
-// src/data/courses.js 의 SPOTS 상수와 같은 값. 첫 스텝 스팟으로 출발지를 판별한다.
-const START_POINT_SPOT_IDS = {
-  포항역: ['locgo-6bd415409d1696195db4ce8142dc3583'],
-  시외버스터미널: [
-    'locgo-be674b29b4c66ddd3c760dddae917f78',
-    'locgo-7eb32f4ea3b01585e77c308674eb1c6b',
-  ],
-};
 
 // 조건 화면의 분위기 태그 → 코스 데이터에서 같은 의미로 쓰이는 태그들
 const THEME_ALIASES = {
@@ -33,7 +27,7 @@ const WALKING_LEVEL = {
   '최소 걷기': 1,
 };
 
-const HALF_DAY_HOURS = 5;
+const HALF_DAY_HOURS = 4;
 
 export function readCourseConditions() {
   try {
@@ -42,7 +36,6 @@ export function readCourseConditions() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
     return {
-      startPoint: typeof parsed.startPoint === 'string' ? parsed.startPoint : '',
       duration: typeof parsed.duration === 'string' ? parsed.duration : '',
       walkingPreference: typeof parsed.walkingPreference === 'string' ? parsed.walkingPreference : '',
       taxiPreference: parsed.taxiPreference === true,
@@ -78,74 +71,122 @@ export function parseDurationHours(text) {
   return (hours ? Number(hours[1]) : 0) + (minutes ? Number(minutes[1]) / 60 : 0);
 }
 
-function scoreTheme(course, atmosphere) {
-  if (atmosphere.length === 0) return { points: 40, matched: [] };
+export function matchesDuration(course, duration) {
+  if (!duration) return true;
+  const recommendationDuration = getRecommendationDuration(course);
+  if (recommendationDuration) {
+    if (duration.includes('1박') || duration.includes('2일')) return recommendationDuration === 'overnight';
+    if (duration.includes('짧게') || duration.includes('2~4') || duration.includes('반나절')) return recommendationDuration === 'short';
+    if (duration.includes('여유') || duration.includes('4~6') || duration.includes('하루')) return recommendationDuration === 'relaxed';
+  }
+  const dayCount = Number(course.dayCount ?? 1);
+  if (duration.includes('1박') || duration.includes('2일')) {
+    return dayCount >= 2;
+  }
+  if (dayCount >= 2) return false;
+
+  const hours = parseDurationHours(course.duration);
+  if (hours == null) return true;
+
+  // 짧게 둘러보기 (약 2~4시간)
+  if (duration.includes('짧게') || duration.includes('2~4') || duration.includes('반나절')) {
+    return hours <= 4;
+  }
+  // 여유롭게 즐기기 (약 4~6시간)
+  if (duration.includes('여유') || duration.includes('4~6') || duration.includes('하루')) {
+    return hours > 4;
+  }
+  return true;
+}
+
+export function matchesWalking(course, walkingPreference) {
+  if (!walkingPreference) return true;
+  const actual = course.walking;
+  if (walkingPreference === '많이 걷기') return actual === '많이 걷기';
+  if (walkingPreference === '적당히 걷기') return actual === '적당히 걷기';
+  if (walkingPreference === '최소 걷기') return actual === '최소 걷기' || actual === '조금 걷기';
+  return true;
+}
+
+function getMatchedThemes(course, atmosphere) {
+  if (!Array.isArray(atmosphere) || atmosphere.length === 0) return [];
   const courseTags = new Set(Array.isArray(course.tags) ? course.tags : []);
-  const matched = atmosphere.filter((theme) => (
+  return atmosphere.filter((theme) => (
     (THEME_ALIASES[theme] ?? [theme]).some((alias) => courseTags.has(alias))
   ));
-  return { points: Math.round((40 * matched.length) / atmosphere.length), matched };
-}
-
-function scoreWalking(course, walkingPreference) {
-  const wanted = WALKING_LEVEL[walkingPreference];
-  const actual = WALKING_LEVEL[course.walking];
-  if (!wanted || !actual) return { points: 13, exact: false };
-  const gap = Math.abs(wanted - actual);
-  return { points: gap === 0 ? 25 : gap === 1 ? 12 : 0, exact: gap === 0 };
-}
-
-function scoreDuration(course, duration) {
-  const hours = parseDurationHours(course.duration);
-  if (hours == null || !duration) return { points: 10, fits: false };
-
-  if (duration.includes('반나절')) {
-    const points = hours <= HALF_DAY_HOURS ? 20 : Math.max(0, Math.round(20 - (hours - HALF_DAY_HOURS) * 10));
-    return { points, fits: hours <= HALF_DAY_HOURS };
-  }
-  if (duration.includes('하루')) {
-    const points = hours >= HALF_DAY_HOURS ? 20 : Math.max(0, Math.round(20 - (HALF_DAY_HOURS - hours) * 8));
-    return { points, fits: hours >= HALF_DAY_HOURS };
-  }
-  // 1박 2일 이상: 어떤 코스든 들어가므로 긴 코스를 조금 더 쳐준다.
-  return { points: Math.min(20, Math.round(14 + hours)), fits: true };
-}
-
-function scoreStart(course, startPoint) {
-  const spotIds = START_POINT_SPOT_IDS[startPoint];
-  // 숙소·현재 위치는 코스 출발지와 무관하므로 모든 코스에 같은 점수를 준다.
-  if (!spotIds) return { points: 15, exact: false };
-  const firstSpotId = course.steps?.[0]?.spotId;
-  const exact = spotIds.includes(firstSpotId);
-  return { points: exact ? 15 : 5, exact };
 }
 
 /**
- * @returns {{ course, score: number, reasons: string[] }[]} 점수 내림차순. 동점이면 원래 순서 유지.
+ * 1. 여행 시간 일치 코스군 우선 추출 (시간 조건은 반드시 유지)
+ * 2. 시간대 내에서 걷기 강도 일치 코스 추출
+ * 3. 테마 일치도로 순위 정렬
+ * 4. 걷기까지 일치하는 코스가 없으면 같은 시간대 내에서 걷기 난이도가 가장 가까운 코스를 부분 일치 fallback으로 반환
+ *
+ * @returns {({ course, reasons: string[] }[]) & { isFallback?: boolean, exactCount?: number }}
  */
 export function recommendCourses(courses, conditions) {
   const atmosphere = conditions?.atmosphere ?? [];
+  const durationCond = conditions?.duration || '';
+  const walkingCond = conditions?.walkingPreference || '';
 
-  return courses
-    .map((course, index) => {
-      const theme = scoreTheme(course, atmosphere);
-      const walking = scoreWalking(course, conditions?.walkingPreference);
-      const duration = scoreDuration(course, conditions?.duration);
-      const start = scoreStart(course, conditions?.startPoint);
+  const buildReason = (course, isExactWalk) => {
+    const matchedThemes = getMatchedThemes(course, atmosphere);
+    const reasons = [];
+    if (matchedThemes.length > 0) reasons.push(matchedThemes.map((t) => `#${t}`).join(' '));
+    if (isExactWalk && walkingCond) reasons.push(walkingCond);
+    return { reasons, themeCount: matchedThemes.length };
+  };
 
-      const reasons = [];
-      if (theme.matched.length > 0) reasons.push(theme.matched.map((tag) => `#${tag}`).join(' '));
-      if (walking.exact) reasons.push(conditions.walkingPreference);
-      if (duration.fits && conditions?.duration) reasons.push(`${conditions.duration}에 맞음`);
-      if (start.exact) reasons.push(`${conditions.startPoint} 출발`);
+  // 1단계: 여행 시간 일치 코스군 필터
+  const timeCandidates = courses.filter((course) => matchesDuration(course, durationCond));
+  const otherTimeCourses = courses.filter((course) => !matchesDuration(course, durationCond));
 
-      return {
-        course,
-        index,
-        score: theme.points + walking.points + duration.points + start.points,
-        reasons,
-      };
+  // 2단계: 시간 일치 코스군 내에서 걷기 일치 코스 필터
+  const exactCandidates = timeCandidates.filter((course) => matchesWalking(course, walkingCond));
+
+  if (exactCandidates.length > 0) {
+    // 완전 일치 코스: 테마 일치도 내림차순 정렬
+    const sortedExacts = exactCandidates
+      .map((course, idx) => ({ course, ...buildReason(course, true), idx }))
+      .sort((a, b) => b.themeCount - a.themeCount || a.idx - b.idx);
+
+    // 같은 시간대의 나머지 코스 (걷기 불일치)
+    const timeOnly = timeCandidates
+      .filter((course) => !matchesWalking(course, walkingCond))
+      .map((course, idx) => ({ course, ...buildReason(course, false), idx }))
+      .sort((a, b) => b.themeCount - a.themeCount || a.idx - b.idx);
+
+    // 다른 시간대 코스
+    const otherTime = otherTimeCourses
+      .map((course, idx) => ({ course, ...buildReason(course, matchesWalking(course, walkingCond)), idx }))
+      .sort((a, b) => b.themeCount - a.themeCount || a.idx - b.idx);
+
+    const result = [...sortedExacts, ...timeOnly, ...otherTime].map(({ course, reasons }) => ({ course, reasons }));
+    result.isFallback = false;
+    result.exactCount = sortedExacts.length;
+    return result;
+  }
+
+  // 3단계: 시간 일치 코스 내에서 걷기 조건까지 일치하는 코스가 없는 경우
+  // 원칙: 시간은 반드시 유지하고, 같은 시간대 내에서 걷기 강도 차이가 가장 적은 코스를 부분 일치 fallback으로 추천
+  const wantedLevel = WALKING_LEVEL[walkingCond] ?? 2;
+  const targetPool = timeCandidates.length > 0 ? timeCandidates : courses;
+
+  const fallbacks = targetPool
+    .map((course, idx) => {
+      const actualLevel = WALKING_LEVEL[course.walking] ?? 2;
+      const walkGap = Math.abs(wantedLevel - actualLevel);
+      return { course, walkGap, ...buildReason(course, false), idx };
     })
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(({ course, score, reasons }) => ({ course, score, reasons }));
+    .sort((a, b) => a.walkGap - b.walkGap || b.themeCount - a.themeCount || a.idx - b.idx);
+
+  const otherPool = timeCandidates.length > 0 ? otherTimeCourses : [];
+  const otherSorted = otherPool
+    .map((course, idx) => ({ course, ...buildReason(course, matchesWalking(course, walkingCond)), idx }))
+    .sort((a, b) => b.themeCount - a.themeCount || a.idx - b.idx);
+
+  const result = [...fallbacks, ...otherSorted].map(({ course, reasons }) => ({ course, reasons }));
+  result.isFallback = true;
+  result.exactCount = 0;
+  return result;
 }

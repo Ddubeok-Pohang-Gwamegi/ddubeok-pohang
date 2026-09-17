@@ -16,6 +16,7 @@
     "compare:pedestrian-routing": "node scripts/compare-valhalla-pedestrian.mjs",
     "validate:pedestrian-shadow": "node scripts/validate-pedestrian-shadow.mjs",
     "check:routing": "node scripts/check-routing.mjs",
+    "check:courses": "node scripts/check-courses.mjs",
     "try:route": "node scripts/try-route.mjs",
     "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1",
     "db:start": "supabase start",

@@ -23,6 +23,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { PreferencesProvider } from './state/PreferencesProvider';
 import { AuthProvider } from './state/AuthProvider';
 import { SavedCoursesProvider } from './state/SavedCoursesProvider';
+import { CourseDraftProvider } from './state/CourseDraftProvider';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -90,9 +91,11 @@ function App() {
     <Router>
       <AuthProvider>
         <SavedCoursesProvider>
-          <PreferencesProvider>
-            <SharedCoursesProvider><AppShell /></SharedCoursesProvider>
-          </PreferencesProvider>
+          <CourseDraftProvider>
+            <PreferencesProvider>
+              <SharedCoursesProvider><AppShell /></SharedCoursesProvider>
+            </PreferencesProvider>
+          </CourseDraftProvider>
         </SavedCoursesProvider>
       </AuthProvider>
     </Router>

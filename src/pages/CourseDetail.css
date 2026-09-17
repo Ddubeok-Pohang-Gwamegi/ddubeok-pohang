@@ -329,24 +329,41 @@
   border-radius: 20px;
 }
 
-/* ── 이동 수단 ── */
-.cd-transit-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
+.cd-duration-notice {
+  font-size: 0.74rem;
   color: var(--text-light);
-  background: var(--background-color);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 10px;
+  margin-top: -8px;
+  margin-bottom: 20px;
+  text-align: right;
+  padding: 0 4px;
 }
 
-.cd-transit-cost {
-  margin-left: auto;
-  font-weight: 700;
-  color: var(--text-dark);
+/* ── 다음 장소까지 실제 길찾기 링크 ── */
+.cd-route-link-wrap {
+  margin: 6px 0 16px 0;
+}
+
+.cd-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  text-decoration: none;
+  padding: 6px 12px;
+  background: var(--primary-light, #eff6ff);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-sm, 6px);
+  transition: all 0.2s;
+}
+
+@media (hover: hover) {
+  .cd-route-link:hover {
+    background: #dbeafe;
+    border-color: var(--primary-color);
+    transform: translateX(2px);
+  }
 }
 
 /* ── 하단 고정 바 ── */

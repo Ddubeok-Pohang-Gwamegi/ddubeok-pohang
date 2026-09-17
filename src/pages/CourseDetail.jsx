@@ -1,17 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Clock, CreditCard, Footprints, MapPin, Share2, Navigation, Heart, Bus, PersonStanding, Check, Bookmark } from 'lucide-react';
-import { getCourseById } from '../data/courses';
+import { ArrowLeft, Clock, Footprints, MapPin, Share2, Navigation, Heart, Check, Bookmark } from 'lucide-react';
 import { getSpotById } from '../data/spots';
+import { loadTourSpots } from '../services/tourSpots';
+import { isEditorialCourse } from '../lib/courseIdentity';
+import { getEditorialCover } from '../lib/editorialCourses';
+import { getCourseStayDuration } from '../lib/editorialCourseTime.js';
 import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
 import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './CourseDetail.css';
-
-const TRANSIT_ICON = {
-  bus: <Bus size={14} />,
-  walk: <PersonStanding size={14} />,
-};
 
 const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200';
 const DEFAULT_AVATAR = '/favicon.svg';
@@ -19,12 +17,33 @@ const DEFAULT_AVATAR = '/favicon.svg';
 function CourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { courses, status, refresh, toggleLike, busyIds } = useSharedCourses();
+  const { courses, editorialCourses, status, refresh, toggleLike, busyIds } = useSharedCourses();
   const [toastMessage, setToastMessage] = useState('');
+  const [tourSpots, setTourSpots] = useState([]);
   const { isSaved, saveCourse, removeCourse } = useSavedCourses();
 
-  const course = getCourseById(id) || courses.find((item) => item.id === id);
+  const course = courses.find((item) => String(item.id) === id)
+    || editorialCourses.find((item) => String(item.id) === id || String(item.legacyId) === id);
   const isLiked = Boolean(course?.isLiked);
+
+  // ── 투어 스팟 로드 ──
+  useEffect(() => {
+    if (!course?.steps?.length) return undefined;
+    let cancelled = false;
+    loadTourSpots()
+      .then((payload) => { if (!cancelled) setTourSpots(payload.spots ?? []); })
+      .catch(() => { if (!cancelled) setTourSpots([]); });
+    return () => { cancelled = true; };
+  }, [course?.id, course?.steps?.length]);
+
+  // ── 스팟이 붙은 steps ──
+  const resolvedSteps = useMemo(() => {
+    if (!course?.steps) return [];
+    return course.steps.map((step) => ({
+      ...step,
+      spot: step.spot || tourSpots.find((s) => s.id === step.spotId) || getSpotById(step.spotId),
+    })).filter((s) => s.spot);
+  }, [course?.steps, tourSpots]);
 
   if (!course) {
     return (
@@ -44,22 +63,23 @@ function CourseDetail() {
     ...course,
     title: course.title || '나만의 포항 뚜벅이 코스',
     description: course.description || '직접 담은 장소로 만든 코스입니다.',
-    coverImage: course.coverImage || course.image || DEFAULT_COURSE_IMAGE,
+    coverImage: (isEditorialCourse(course) && getEditorialCover(course, tourSpots))
+      || course.coverImage || course.image || DEFAULT_COURSE_IMAGE,
     tags: Array.isArray(course.tags) ? course.tags : ['뚜벅포항'],
-    difficulty: course.difficulty || '보통',
     duration: course.duration || '정보 없음',
     cost: course.cost || '정보 없음',
     walking: course.walking || '정보 없음',
     steps: Array.isArray(course.steps) ? course.steps : [],
   };
 
-  const isUserCourse = Boolean(course.isShared);
-  const difficultyColor = {
-    '쉬움': '#10b981',
-    '보통': '#f59e0b',
-    '어려움': '#ef4444',
-  }[safeCourse.difficulty] ?? '#64748b';
+  const stayDuration = isEditorialCourse(course)
+    ? getCourseStayDuration(safeCourse).label
+    : safeCourse.duration;
+  const displayDuration = stayDuration
+    ? (stayDuration.startsWith('약 ') ? stayDuration : `약 ${stayDuration}`)
+    : '정보 없음';
 
+  const isUserCourse = Boolean(course.isShared && !isEditorialCourse(course));
   const showToast = (message) => {
     setToastMessage(message);
     setTimeout(() => setToastMessage((current) => (current === message ? '' : current)), 2500);
@@ -92,7 +112,7 @@ function CourseDetail() {
     }
   };
 
-  const routeSteps = safeCourse.steps;
+  const routeSteps = resolvedSteps;
 
   return (
     <div className="course-detail-page">
@@ -110,15 +130,13 @@ function CourseDetail() {
 
       {/* ── 본문 카드 ── */}
       <div className="cd-body">
-        {/* 태그 및 난이도 배지 (body 상단으로 이동) */}
+        {/* 태그 */}
         <div className="cd-hero-badges-inline">
-          {safeCourse.tags.map(tag => (
+          {safeCourse.tags.map((tag) => (
             <span key={tag} className="cd-tag-inline">#{tag}</span>
           ))}
-          <span className="cd-difficulty-badge-inline" style={{ background: difficultyColor }}>
-            {safeCourse.difficulty}
-          </span>
         </div>
+
         {/* 작성자 정보 (유저 코스인 경우) */}
         {isUserCourse && (
           <div className="cd-author-row">
@@ -130,7 +148,9 @@ function CourseDetail() {
             <div className="cd-social-btns">
               <button
                 className={`cd-action-btn ${isLiked ? 'liked' : ''}`}
-                disabled={busyIds.has(course.id)} aria-pressed={isLiked} aria-label="좋아요"
+                disabled={busyIds.has(course.id)}
+                aria-pressed={isLiked}
+                aria-label="좋아요"
                 onClick={async () => { try { await toggleLike(course.id); } catch (reason) { showToast(reason.message); } }}
               >
                 <Heart size={18} className={isLiked ? 'fill-heart' : ''} />
@@ -149,13 +169,8 @@ function CourseDetail() {
         <div className="cd-meta-grid">
           <div className="cd-meta-item">
             <Clock size={18} />
-            <span className="cd-meta-label">소요 시간</span>
-            <span className="cd-meta-value">{safeCourse.duration}</span>
-          </div>
-          <div className="cd-meta-item">
-            <CreditCard size={18} />
-            <span className="cd-meta-label">예상 비용</span>
-            <span className="cd-meta-value">{safeCourse.cost}</span>
+            <span className="cd-meta-label">{isEditorialCourse(course) ? '추천 체류 시간' : '소요 시간'}</span>
+            <span className="cd-meta-value">{displayDuration}</span>
           </div>
           <div className="cd-meta-item">
             <Footprints size={18} />
@@ -163,8 +178,9 @@ function CourseDetail() {
             <span className="cd-meta-value">{safeCourse.walking}</span>
           </div>
         </div>
+        {isEditorialCourse(course) && <p className="cd-duration-notice">※ 장소별 체류시간 기준이며, 이동은 아래 실제 길찾기에서 확인하세요.</p>}
 
-        {/* 절약 배지 (AI 코스인 경우) */}
+        {/* 검증된 절약 정보 */}
         {safeCourse.savedCost && (
           <div className="cd-saving-badge">
             <span>💡</span>
@@ -176,9 +192,10 @@ function CourseDetail() {
         <h2 className="cd-section-title">코스 경로</h2>
         <div className="cd-timeline">
           {routeSteps.map((step, idx) => {
-            const spot = step.spot || getSpotById(step.spotId);
+            const spot = step.spot;
             const isLast = idx === routeSteps.length - 1;
             if (!spot) return null;
+            const nextSpot = !isLast ? routeSteps[idx + 1]?.spot : null;
             return (
               <div key={step.spotId} className="cd-timeline-item">
                 {/* 순서 번호 & 라인 */}
@@ -200,12 +217,15 @@ function CourseDetail() {
                     </div>
                   </Link>
 
-                  {/* 이동 수단 (마지막이 아니면 표시) */}
-                  {!isLast && step.transit && (
-                    <div className="cd-transit-row">
-                      {TRANSIT_ICON[step.transit.type] ?? <MapPin size={14} />}
-                      <span>{step.transit.line ?? (step.transit.type === 'bus' ? '버스' : '도보')} · {step.transit.duration}</span>
-                      {step.transit.cost && <span className="cd-transit-cost">{step.transit.cost}</span>}
+                  {/* 다음 장소까지 실제 길찾기 링크 (이동시간 숫자는 표시하지 않음) */}
+                  {!isLast && nextSpot && (
+                    <div className="cd-route-link-wrap">
+                      <Link
+                        to={`/route?from=${encodeURIComponent(spot.id)}&to=${encodeURIComponent(nextSpot.id)}&at=now&returnTo=${encodeURIComponent(`/course/${course.id}`)}`}
+                        className="cd-route-link"
+                      >
+                        다음 장소까지 실제 길찾기 →
+                      </Link>
                     </div>
                   )}
                 </div>
@@ -229,11 +249,11 @@ function CourseDetail() {
           <Bookmark size={20} />
         </button>
         <Link
-          to={`/map?courseId=${course.id}&mode=navigation`}
+          to={`/map?courseId=${course.id}`}
           className="cd-start-btn"
         >
           <Navigation size={20} />
-          지도에서 길안내 시작
+          지도에서 코스 보기
         </Link>
       </div>
 
