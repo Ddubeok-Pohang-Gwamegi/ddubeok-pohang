@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { SharedCoursesProvider } from './state/SharedCoursesProvider';
 import Home from './pages/Home';
 import Conditions from './pages/Conditions';
 import Courses from './pages/Courses';
@@ -90,7 +91,7 @@ function App() {
       <AuthProvider>
         <SavedCoursesProvider>
           <PreferencesProvider>
-            <AppShell />
+            <SharedCoursesProvider><AppShell /></SharedCoursesProvider>
           </PreferencesProvider>
         </SavedCoursesProvider>
       </AuthProvider>

@@ -16,6 +16,8 @@ import { searchAdditionalPlaces } from '../services/supplementaryApis';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
+import { useLiveLocation } from '../hooks/useLiveLocation';
 import './MapView.css';
 
 // ─── Leaflet 기본 마커 이미지 경로 버그 수정 ───
@@ -97,10 +99,12 @@ function MapView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { saveCourse } = useSavedCourses();
+  const { courses: sharedCourses, status: sharedStatus, refresh: refreshShared } = useSharedCourses();
+  const liveLocation = useLiveLocation();
 
   const courseIdParam = searchParams.get('courseId');
   const isNavigationMode = searchParams.get('mode') === 'navigation';
-  const activeCourse = courseIdParam ? getCourseById(courseIdParam) : null;
+  const activeCourse = courseIdParam ? getCourseById(courseIdParam) || sharedCourses.find((course) => course.id === courseIdParam) : null;
 
   const [activeSpot, setActiveSpot] = useState(null);
   const spotSelectionRequestRef = useRef(0);
@@ -215,7 +219,7 @@ function MapView() {
     } else {
       kakaoMapRef.current?.flyToCenter([36.0350, 129.3600], 13);
     }
-  }, [courseIdParam]);
+  }, [courseIdParam, activeCourse]);
 
   // 코스 선택 시 사용할 스팟 목록과 폴리라인
   const courseSteps = useMemo(
@@ -223,7 +227,7 @@ function MapView() {
       if (activeCourse) {
         return activeCourse.steps.map((step) => ({
           ...step,
-          spot: tourSpots.find((s) => s.id === step.spotId) || getSpotById(step.spotId),
+          spot: step.spot || tourSpots.find((s) => s.id === step.spotId) || getSpotById(step.spotId),
         })).filter((s) => s.spot);
       }
       return customCourse;
@@ -646,6 +650,18 @@ function MapView() {
           </div>
         </div>
 
+        <div className="live-location-controls">
+            <button type="button" onClick={['tracking', 'loading', 'waiting'].includes(liveLocation.status) ? liveLocation.stop : liveLocation.start}>
+              {liveLocation.status === 'loading' ? '위치 확인 취소' : ['tracking', 'waiting'].includes(liveLocation.status) ? '위치 추적 끄기' : '내 위치 실시간 확인'}
+            </button>
+            <span role="status">
+              {liveLocation.status === 'loading' && '위치 권한을 허용해 주세요…'}
+              {liveLocation.position && `내 위치 · 정확도 약 ${Math.round(liveLocation.position.accuracy)}m · ${new Date(liveLocation.position.updatedAt).toLocaleTimeString('ko-KR')} 갱신`}
+              {liveLocation.error}
+            </span>
+            {courseIdParam && !activeCourse && <span role="status">{sharedStatus === 'loading' ? '공유 코스 로딩 중…' : sharedStatus === 'error' ? <button onClick={refreshShared}>공유 코스 다시 불러오기</button> : '코스를 찾을 수 없습니다.'}</span>}
+          </div>
+
         {/* 카카오맵 */}
         <div
           className="map-area"
@@ -821,6 +837,7 @@ function MapView() {
           )}
           <KakaoMap
             ref={kakaoMapRef}
+            userLocation={liveLocation.position}
             markers={mapMarkers}
             polylineCoordinates={isTimelineMode ? polylineCoords : []}
             onMarkerClick={handleMapMarkerClick}

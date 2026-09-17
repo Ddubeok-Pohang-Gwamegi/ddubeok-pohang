@@ -34,9 +34,9 @@ const check = (name, expect, ok, detail) =>
 
 // 4. 비공개 코스는 안 보여야 함
 {
-  const { data, error } = await sb.from('courses').select('*');
-  check('anon → courses 조회', '0건 (게시된 코스 없음)',
-    !error && data?.length === 0, error?.message ?? `${data?.length}건`);
+  const { data, error } = await sb.from('courses').select('status, visibility');
+  check('anon → courses 조회', '공개 또는 링크 공개된 게시 코스만 반환',
+    !error && data?.every(row => row.status === 'published' && ['public', 'unlisted'].includes(row.visibility)), error?.message ?? `${data?.length}건`);
 }
 
 // 5. profiles에 임의 삽입 시도 → 막혀야 함 (INSERT 정책 없음)

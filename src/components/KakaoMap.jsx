@@ -85,6 +85,7 @@ const KakaoMap = forwardRef(function KakaoMap(
     polylineCoordinates = EMPTY_ARRAY,
     paths = EMPTY_ARRAY,
     fitBounds = null,
+    userLocation = null,
     onMarkerClick = NOOP,
   },
   ref,
@@ -206,6 +207,21 @@ const KakaoMap = forwardRef(function KakaoMap(
       kakao.maps.event.removeListener(map, 'idle', handleIdle);
     };
   }, [status]);
+
+  useEffect(() => {
+    if (status !== 'ready' || !userLocation || !mapRef.current) return undefined;
+    const kakao = kakaoRef.current;
+    const map = mapRef.current;
+    const point = new kakao.maps.LatLng(userLocation.lat, userLocation.lng);
+    const marker = new kakao.maps.Marker({ map, position: point, title: '내 현재 위치', zIndex: 100 });
+    const circle = new kakao.maps.Circle({
+      map, center: point, radius: userLocation.accuracy,
+      strokeWeight: 1, strokeColor: '#2563eb', strokeOpacity: 0.5,
+      fillColor: '#3b82f6', fillOpacity: 0.15,
+    });
+    map.panTo(point);
+    return () => { marker.setMap(null); circle.setMap(null); };
+  }, [status, userLocation]);
 
   // ─── 클러스터링 계산 ───
   const getMarkerGroups = useCallback(() => {
