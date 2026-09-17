@@ -5,7 +5,8 @@ const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
 const CLUSTER_DISTANCE_PX = 64;
 const CLUSTER_MIN_SIZE = 2;
 const CLUSTER_ZOOM_STEP = 2;
-const CLUSTER_FOCUS_DURATION_MS = 650;
+const CLUSTER_FOCUS_DURATION_MS = 400;
+const MARKER_FOCUS_DURATION_MS = 300;
 const NOOP = () => {};
 // 호출부가 markers/paths를 안 넘기는 경우의 기본값. 매 렌더 새 배열 리터럴이면
 // 이걸 참조하는 useMemo/useEffect가 매번 재실행된다 — 반드시 모듈 스코프 상수로 둔다.
@@ -98,16 +99,34 @@ const KakaoMap = forwardRef(function KakaoMap(
   const [mapRevision, setMapRevision] = useState(0);
   const lastZoomRef = useRef(null);
   const isClusterFocusingRef = useRef(false);
+  const markerFocusCompleteRef = useRef(null);
 
   // ─── 외부에서 호출 가능한 명령형 API ───
   useImperativeHandle(ref, () => ({
-    /** 스팟 위치로 즉시 이동 + 줌인 */
-    flyTo(lat, lng, level = zoomToLevel(15)) {
-      if (!mapRef.current || !kakaoRef.current) return;
+    /** 현재 확대 수준을 유지하면서 스팟을 새 중심으로 부드럽게 이동 */
+    flyTo(lat, lng, onComplete = NOOP) {
+      if (!mapRef.current || !kakaoRef.current) return false;
       const kakao = kakaoRef.current;
+      const map = mapRef.current;
       const center = new kakao.maps.LatLng(lat, lng);
-      mapRef.current.setCenter(center);
-      mapRef.current.setLevel(level, { animate: true });
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const currentCenter = map.getCenter();
+      const isAlreadyCentered = (
+        Math.abs(currentCenter.getLat() - lat) < 0.000001
+        && Math.abs(currentCenter.getLng() - lng) < 0.000001
+      );
+
+      if (isAlreadyCentered || reduceMotion) {
+        map.setCenter(center);
+        onComplete();
+        return true;
+      }
+
+      markerFocusCompleteRef.current = onComplete;
+      map.jump(center, map.getLevel(), {
+        animate: { duration: MARKER_FOCUS_DURATION_MS },
+      });
+      return true;
     },
     /** 코스 중심 좌표 + 줌 레벨로 이동 */
     flyToCenter(centerArr, zoom = 13) {
@@ -175,6 +194,10 @@ const KakaoMap = forwardRef(function KakaoMap(
       isClusterFocusingRef.current = false;
       lastZoomRef.current = map.getLevel();
       setMapRevision((value) => value + 1);
+
+      const completeMarkerFocus = markerFocusCompleteRef.current;
+      markerFocusCompleteRef.current = null;
+      completeMarkerFocus?.();
     };
 
     kakao.maps.event.addListener(map, 'idle', handleIdle);

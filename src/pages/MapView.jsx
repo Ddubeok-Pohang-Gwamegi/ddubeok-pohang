@@ -298,9 +298,6 @@ function MapView() {
   const handleSpotClick = (spot, stepInfo = null, moveMap = true) => {
     const selectionRequest = spotSelectionRequestRef.current + 1;
     spotSelectionRequestRef.current = selectionRequest;
-    if (moveMap && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
-      kakaoMapRef.current?.flyTo(spot.lat, spot.lng);
-    }
     setShowCourseDropdown(false);
     const openSpot = (enrichment = {}) => {
       if (!isMountedRef.current || spotSelectionRequestRef.current !== selectionRequest) return;
@@ -312,6 +309,12 @@ function MapView() {
       }
       setActiveSpot({ ...enrichedSpot, ...(stepInfo ?? {}) });
     };
+
+    if (moveMap && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+      const movementStarted = kakaoMapRef.current?.flyTo(spot.lat, spot.lng, openSpot);
+      if (!movementStarted) openSpot();
+      return;
+    }
 
     openSpot();
   };
