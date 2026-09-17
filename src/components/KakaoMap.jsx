@@ -4,6 +4,8 @@ import { loadKakaoMaps } from '../lib/kakaoMaps';
 const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
 const CLUSTER_DISTANCE_PX = 64;
 const CLUSTER_MIN_SIZE = 2;
+const CLUSTER_ZOOM_STEP = 2;
+const CLUSTER_FOCUS_DURATION_MS = 650;
 const NOOP = () => {};
 // 호출부가 markers/paths를 안 넘기는 경우의 기본값. 매 렌더 새 배열 리터럴이면
 // 이걸 참조하는 useMemo/useEffect가 매번 재실행된다 — 반드시 모듈 스코프 상수로 둔다.
@@ -95,6 +97,7 @@ const KakaoMap = forwardRef(function KakaoMap(
   const [error, setError] = useState('');
   const [mapRevision, setMapRevision] = useState(0);
   const lastZoomRef = useRef(null);
+  const isClusterFocusingRef = useRef(false);
 
   // ─── 외부에서 호출 가능한 명령형 API ───
   useImperativeHandle(ref, () => ({
@@ -169,6 +172,7 @@ const KakaoMap = forwardRef(function KakaoMap(
     }
 
     const handleIdle = () => {
+      isClusterFocusingRef.current = false;
       lastZoomRef.current = map.getLevel();
       setMapRevision((value) => value + 1);
     };
@@ -238,22 +242,33 @@ const KakaoMap = forwardRef(function KakaoMap(
     return groups;
   }, [validMarkers]);
 
-  // ─── 클러스터 클릭 → 즉시 분해 + 줌인 ───
+  // ─── 클러스터 클릭 → 중심으로 부드럽게 이동·확대 → 완료 후 분해 ───
   const zoomIntoCluster = useCallback((entries, event) => {
     event?.preventDefault();
     event?.stopPropagation();
-    if (!mapRef.current || !kakaoRef.current || entries.length === 0) return;
+    if (
+      !mapRef.current
+      || !kakaoRef.current
+      || entries.length === 0
+      || isClusterFocusingRef.current
+    ) return;
 
     const kakao = kakaoRef.current;
+    const map = mapRef.current;
 
     const centerLat = entries.reduce((sum, item) => sum + parseFloat(item.spot.lat), 0) / entries.length;
     const centerLng = entries.reduce((sum, item) => sum + parseFloat(item.spot.lng), 0) / entries.length;
     const centerLatLng = new kakao.maps.LatLng(centerLat, centerLng);
-    const currentLevel = mapRef.current.getLevel();
+    const currentLevel = map.getLevel();
+    const targetLevel = Math.max(1, currentLevel - CLUSTER_ZOOM_STEP);
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    // 줌인하면 idle 이벤트가 발생하고, 그 때 픽셀 거리 기반으로 자동 재클러스터링됨
-    mapRef.current.setCenter(centerLatLng);
-    mapRef.current.setLevel(Math.max(1, currentLevel - 2), { animate: true });
+    // jump는 중심 이동과 확대를 하나의 애니메이션으로 처리한다. idle 이벤트는
+    // 애니메이션이 끝난 뒤 발생하므로 기존 클러스터가 이동 중에 먼저 사라지지 않는다.
+    isClusterFocusingRef.current = true;
+    map.jump(centerLatLng, targetLevel, {
+      animate: reduceMotion ? false : { duration: CLUSTER_FOCUS_DURATION_MS },
+    });
   }, []);
 
   // ─── 마커/클러스터 오버레이 렌더링 ───
