@@ -1930,3 +1930,23 @@
     display: none;
   }
 }
+.live-location-controls {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+}
+.live-location-controls button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #0055d4;
+  color: white;
+  cursor: pointer;
+}
