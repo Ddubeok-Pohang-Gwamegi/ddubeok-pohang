@@ -10,6 +10,7 @@ const app = read('src/App.jsx');
 const map = read('src/pages/MapView.jsx');
 const profile = read('src/pages/Profile.jsx');
 const terms = read('src/pages/Terms.jsx');
+const legalDocuments = read('src/content/legalDocuments.js');
 
 for (const functionName of [
   'start_exploration_session',
@@ -41,7 +42,8 @@ assert.match(app, /<SpotDiscoveryProvider>/);
 assert.match(map, /spotDiscovery\.start\(\{ spots: tourSpots/);
 assert.match(map, /SpotVisitCandidatePanel/);
 assert.match(profile, /LEVEL_THRESHOLDS/);
-assert.match(terms, /최대 24시간 보관/);
+assert.match(terms, /LOCATION_TERMS/);
+assert.match(legalDocuments, /최대 24시간 보관/);
 assert.doesNotMatch(map, /useLiveLocation/);
 
 console.log('Spot discovery integration contract: OK');

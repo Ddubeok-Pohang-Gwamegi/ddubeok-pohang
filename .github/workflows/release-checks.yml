@@ -32,5 +32,26 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Run release checks
-        run: npm run check:release
+      - name: Run lint
+        run: npm run lint
+
+      - name: Build application
+        run: npm run build
+
+      - name: Check routing
+        run: npm run check:routing
+
+      - name: Check courses
+        run: npm run check:courses
+
+      - name: Check spot discovery
+        run: npm run check:spot-discovery
+
+      - name: Check spot discovery integration
+        run: npm run check:spot-discovery-integration
+
+      - name: Check release readiness
+        run: npm run check:release-readiness
+
+      - name: Check settings render
+        run: npm run check:settings-render
