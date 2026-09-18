@@ -44,6 +44,12 @@ jobs:
       - name: Check courses
         run: npm run check:courses
 
+      - name: Check saved course isolation and persistence
+        run: npm run check:saved-courses
+
+      - name: Check operational telemetry
+        run: npm run check:telemetry
+
       - name: Check spot discovery
         run: npm run check:spot-discovery
 
