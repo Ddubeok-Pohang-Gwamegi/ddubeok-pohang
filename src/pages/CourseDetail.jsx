@@ -205,8 +205,18 @@ function CourseDetail() {
 
                 {/* 스팟 정보 */}
                 <div className="cd-step-content">
-                  <Link to={`/poi/${spot.id}`} className="cd-spot-card">
-                    <img src={spot.image} alt={spot.name} className="cd-spot-img" />
+                  <Link
+                    to={`/poi/${spot.id}?name=${encodeURIComponent(spot.name || '')}${spot.lat != null && spot.lng != null && Number.isFinite(spot.lat) && Number.isFinite(spot.lng) ? `&lat=${spot.lat}&lng=${spot.lng}` : ''}`}
+                    state={{ spot }}
+                    className="cd-spot-card"
+                  >
+                    {spot.image ? (
+                      <img src={spot.image} alt={spot.name} className="cd-spot-img" />
+                    ) : (
+                      <div className="cd-spot-img cd-spot-img-placeholder">
+                        <MapPin size={22} />
+                      </div>
+                    )}
                     <div className="cd-spot-info">
                       <h3>{spot.name}</h3>
                       <p className="cd-spot-address">

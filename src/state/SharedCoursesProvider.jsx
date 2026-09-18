@@ -88,20 +88,62 @@ export function SharedCoursesProvider({ children }) {
   const publish = async (course) => {
     if (!userId) throw new Error('코스를 공개하려면 먼저 로그인해 주세요.');
     const payload = buildSharedCoursePayload(course);
-    const { error: publishError } = await supabase.from('courses').upsert({
+    const { data, error: publishError } = await supabase.from('courses').upsert({
       creator_id: userId, source_key: course.id, name: course.title,
-      description: '직접 담은 장소로 만든 포항 여행 코스입니다.',
+      description: course.description || '직접 담은 장소로 만든 포항 여행 코스입니다.',
       payload, spot_count: payload.steps.length, status: 'published', visibility: 'public',
       published_at: new Date().toISOString(),
-    }, { onConflict: 'creator_id,source_key', ignoreDuplicates: true });
+    }, { onConflict: 'creator_id,source_key' }).select('id').single();
     if (publishError) {
       reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SHARED_COURSES_FAILED);
       throw publishError;
     }
     await refresh();
+    return data;
   };
 
-  return <Context.Provider value={{ courses, editorialCourses, status, error, refresh, toggleLike, busyIds, publish }}>{children}</Context.Provider>;
+  const updatePublication = async (course) => {
+    if (!userId) throw new Error('로그인 후 공개 내용을 수정할 수 있어요.');
+    const payload = buildSharedCoursePayload(course);
+    const { data, error: updateError } = await supabase.from('courses')
+      .update({
+        name: course.title,
+        description: course.description || '직접 담은 장소로 만든 포항 여행 코스입니다.',
+        payload,
+        spot_count: payload.steps.length,
+      })
+      .eq('creator_id', userId)
+      .eq('source_key', course.id)
+      .eq('status', 'published')
+      .eq('visibility', 'public')
+      .select('id');
+    if (updateError) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SHARED_COURSES_FAILED);
+      throw updateError;
+    }
+    if (!data?.length) throw new Error('공개된 코스를 찾을 수 없습니다.');
+    await refresh();
+    return data[0];
+  };
+
+  const unpublish = async (sourceKey) => {
+    if (!userId) throw new Error('로그인 후 공개를 내릴 수 있어요.');
+    const { data, error: updateError } = await supabase.from('courses')
+      .update({ status: 'hidden', visibility: 'private' })
+      .eq('creator_id', userId)
+      .eq('source_key', sourceKey)
+      .eq('status', 'published')
+      .eq('visibility', 'public')
+      .select('id');
+    if (updateError) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SHARED_COURSES_FAILED);
+      throw updateError;
+    }
+    if (!data?.length) throw new Error('공개된 코스를 찾을 수 없습니다.');
+    await refresh();
+  };
+
+  return <Context.Provider value={{ courses, editorialCourses, status, error, refresh, toggleLike, busyIds, publish, updatePublication, unpublish }}>{children}</Context.Provider>;
 }
 
 export function useSharedCourses() { return useContext(Context); }

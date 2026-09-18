@@ -129,10 +129,25 @@ function Courses() {
         )
       )}
 
-      {activeTab === 'user' && <div role="status">
+      {activeTab === 'user' && <div className="user-courses-state" role="status">
         {status === 'loading' && <p>공유 코스를 불러오는 중…</p>}
         {status === 'error' && <p>공유 코스를 불러오지 못했어요. {error} <button onClick={refresh}>다시 시도</button></p>}
-        {status === 'ready' && !userCourses.length && <p>아직 공유된 코스가 없어요. 첫 코스를 공유해 보세요.</p>}
+        {status === 'ready' && !userCourses.length && (
+          <div className="user-course-empty">
+            <p>아직 공유된 코스가 없어요. 내 코스를 공유해 첫 번째 여행 이야기를 남겨보세요.</p>
+            <button className="share-my-course-btn share-my-course-btn-empty" onClick={() => navigate('/profile/my-courses')}>
+              <Plus size={20} /> 내 코스 공유하기
+            </button>
+          </div>
+        )}
+        {status === 'ready' && userCourses.length > 0 && (
+          <div className="user-courses-toolbar">
+            <h2>공유 코스</h2>
+            <button className="share-my-course-btn" onClick={() => navigate('/profile/my-courses')}>
+              <Plus size={18} /> 내 코스 공유하기
+            </button>
+          </div>
+        )}
       </div>}
       {activeTab === 'recommended' && <div role="status">
         {status === 'error' && <p>등록된 코스를 불러오지 못해 기본 추천 코스를 표시합니다. {error} <button onClick={refresh}>다시 시도</button></p>}
@@ -281,14 +296,6 @@ function Courses() {
           })
         )}
       </div>
-
-      {/* 코스 공유하기 FAB (유저 탭에서만 표시) */}
-      {activeTab === 'user' && (
-        <button className="fab-create-course" onClick={() => navigate('/profile/my-courses')}>
-          <Plus size={24} />
-          <span>코스 공유하기</span>
-        </button>
-      )}
 
     </div>
   );

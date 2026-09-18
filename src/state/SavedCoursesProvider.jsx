@@ -193,8 +193,24 @@ export function SavedCoursesProvider({ children }) {
 
   const removeCourse = useCallback(async (id) => {
     const removed = items.find((item) => item.id === id) ?? null;
+    if (!useRemote) {
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      return;
+    }
+
+    // 직접 만든 계정 코스는 연결된 공개 게시물과 하나의 RPC로 함께 지운다.
+    // RPC 내부에서 auth.uid()와 course_key를 모두 검증하므로 다른 사용자의 코스는 삭제할 수 없다.
+    if (removed?.kind === 'custom') {
+      const { error } = await supabase.rpc('delete_my_saved_course_and_publication', { p_course_key: id });
+      if (error) {
+        reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
+        throw error;
+      }
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      return;
+    }
+
     setItems((prev) => prev.filter((item) => item.id !== id));
-    if (!useRemote) return;
 
     const { error } = await supabase
       .from(TABLE)
@@ -208,6 +224,31 @@ export function SavedCoursesProvider({ children }) {
     }
   }, [items, useRemote, userId]);
 
+  // 코스의 장소 구성은 유지한 채 제목·설명·추천 체류시간 등 개인 메타데이터만 갱신한다.
+  // 같은 course_key 행을 UPDATE하므로 편집이 새 코스 추가나 중복 검사로 취급되지 않는다.
+  const updateCourse = useCallback(async (id, changes) => {
+    const existing = items.find((item) => item.id === id);
+    if (!existing) throw new Error('수정할 코스를 찾을 수 없습니다.');
+    if (existing.kind !== 'custom') throw new Error('직접 만든 코스만 수정할 수 있습니다.');
+
+    const next = normalizeSavedCourse({ ...existing, ...changes, id: existing.id, kind: 'custom' });
+    if (!next) throw new Error('코스 정보를 저장할 수 없습니다.');
+
+    setItems((current) => current.map((item) => (item.id === id ? next : item)));
+    if (!useRemote) return next;
+
+    const { error } = await supabase.from(TABLE)
+      .update({ payload: next })
+      .eq('user_id', userId)
+      .eq('course_key', id);
+    if (error) {
+      setItems((current) => current.map((item) => (item.id === id ? existing : item)));
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
+      throw error;
+    }
+    return next;
+  }, [items, useRemote, userId]);
+
   const value = useMemo(() => {
     const savedIds = new Set(items.map((item) => item.id));
     return {
@@ -215,10 +256,11 @@ export function SavedCoursesProvider({ children }) {
       isSaved: (id) => savedIds.has(id),
       saveCourse,
       removeCourse,
+      updateCourse,
       syncing,
       storage: useRemote ? 'account' : 'device',
     };
-  }, [items, saveCourse, removeCourse, syncing, useRemote]);
+  }, [items, saveCourse, removeCourse, updateCourse, syncing, useRemote]);
 
   return <SavedCoursesContext.Provider value={value}>{children}</SavedCoursesContext.Provider>;
 }

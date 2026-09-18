@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { goBackOr } from '../lib/navigation';
 import { ArrowLeft, Footprints, Clock, Sparkles, Check } from 'lucide-react';
 import { defaultConditions } from '../lib/travelPreferences';
 import PreferencesReady from '../components/PreferencesReady';
@@ -64,7 +65,7 @@ function TravelStyleForm() {
   return (
     <div className="sub-page">
       <div className="sub-header">
-        <button className="sub-back-btn" onClick={() => navigate(-1)} aria-label="뒤로가기">
+        <button className="sub-back-btn" onClick={() => goBackOr(navigate, '/profile')} aria-label="뒤로가기">
           <ArrowLeft size={22} />
         </button>
         <h1>여행 스타일 설정</h1>

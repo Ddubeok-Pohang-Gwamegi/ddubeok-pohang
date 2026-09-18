@@ -1031,13 +1031,18 @@ export async function searchKakaoPlaces(queryValue, options = {}) {
     size: String(Math.min(Math.max(Number(options.size) || 15, 1), 15)),
   });
 
-  if (options.lat !== undefined || options.lng !== undefined) {
+  if (options.rect) {
+    params.set('rect', String(options.rect));
+  } else if (options.lat !== undefined && options.lng !== undefined) {
     const lat = requireCoordinate(options.lat, '위도', -90, 90);
     const lng = requireCoordinate(options.lng, '경도', -180, 180);
     params.set('x', String(lng));
     params.set('y', String(lat));
     params.set('radius', String(Math.min(Math.max(Number(options.radius) || 20000, 0), 20000)));
-    params.set('sort', 'distance');
+    if (options.sort) params.set('sort', options.sort);
+  } else {
+    // 기본 포항시 전체 바운딩 박스 (경도 min, 위도 min, 경도 max, 위도 max)
+    params.set('rect', '129.05,35.75,129.65,36.35');
   }
 
   let response;

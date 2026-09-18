@@ -307,6 +307,16 @@
   text-decoration: none;
 }
 
+.saved-course-card.is-openable .saved-course-link {
+  cursor: pointer;
+}
+
+.saved-course-card.is-openable .saved-course-link:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 3px;
+  border-radius: var(--radius-md);
+}
+
 .saved-course-chevron {
   color: #cbd5e1;
   flex-shrink: 0;

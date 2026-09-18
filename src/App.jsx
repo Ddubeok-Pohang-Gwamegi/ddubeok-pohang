@@ -21,6 +21,7 @@ const RouteDetail = lazy(() => import('./pages/RouteDetail'));
 const Profile = lazy(() => import('./pages/Profile'));
 const ProfileEdit = lazy(() => import('./pages/ProfileEdit'));
 const MyCourses = lazy(() => import('./pages/MyCourses'));
+const MyCourseDetail = lazy(() => import('./pages/MyCourseDetail'));
 const TravelStyle = lazy(() => import('./pages/TravelStyle'));
 const AccountSettings = lazy(() => import('./pages/AccountSettings'));
 const Terms = lazy(() => import('./pages/Terms'));
@@ -80,6 +81,7 @@ function AppShell() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/profile/edit" element={<ProfileEdit />} />
             <Route path="/profile/my-courses" element={<MyCourses />} />
+            <Route path="/profile/my-courses/:id" element={<MyCourseDetail />} />
             <Route path="/profile/travel-style" element={<TravelStyle />} />
             <Route path="/profile/notifications" element={<Navigate to="/profile" replace />} />
             <Route path="/profile/account" element={<AccountSettings />} />

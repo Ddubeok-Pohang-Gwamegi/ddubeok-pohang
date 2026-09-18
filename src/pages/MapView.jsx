@@ -3,11 +3,10 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Bus, Footprints, MapPin, ChevronDown, ChevronsUp, ChevronsDown, X, ListOrdered, Edit2, Trash2, AlertTriangle, Navigation, ArrowLeft, ArrowUp, ArrowDown, Search } from 'lucide-react';
 
 import { getSpotById } from '../data/spots';
-import { loadTourSpots, resetTourSpotsCache } from '../services/tourSpots';
+import { loadTourSpots, resetTourSpotsCache, rememberSpot, searchKakaoPlaces } from '../services/tourSpots';
 import { loadTransitGraph } from '../services/transitGraph';
 import { computeAccessibility, buildWeights, planCandidates, WALK_PROFILES } from '../lib/routing/index.js';
 import { formatDuration, formatKrw } from '../lib/routeFormat';
-import { searchAdditionalPlaces } from '../services/supplementaryApis';
 import SpotBottomSheet from '../components/SpotBottomSheet';
 import KakaoMap from '../components/KakaoMap';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
@@ -207,24 +206,12 @@ function MapView() {
     }
     setAdditionalSearchStatus('loading');
     const timerId = window.setTimeout(() => {
-      searchAdditionalPlaces(query, { size: 8 })
+      searchKakaoPlaces(query, { size: 15 })
         .then((payload) => {
-          const places = (payload.places ?? []).map((place) => ({
-            spot: {
-              id: `kakao-${place.placeId}`,
-              contentId: place.placeId,
-              name: place.name,
-              address: place.address,
-              lat: place.lat,
-              lng: place.lng,
-              type: 'general_spot',
-              categoryLabel: place.category || '일반 장소',
-              tags: [],
-              description: '카카오 장소검색 결과',
-              image: '',
-              source: 'kakao',
-            },
-          })).filter(({ spot }) => Number.isFinite(spot.lat) && Number.isFinite(spot.lng));
+          const places = (payload.spots ?? []).map((spot) => {
+            rememberSpot(spot);
+            return { spot };
+          });
           setAdditionalSearchResults(places);
           setAdditionalSearchStatus('ready');
         })
@@ -585,6 +572,7 @@ function MapView() {
 
   const handleSearchSelect = (entry) => {
     if (entry.spot.source === 'kakao') {
+      rememberSpot(entry.spot);
       setTourSpots((current) => current.some((spot) => spot.id === entry.spot.id)
         ? current
         : [...current, entry.spot]);

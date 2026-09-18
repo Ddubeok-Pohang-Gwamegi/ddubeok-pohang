@@ -710,7 +710,8 @@
   border-radius: 12px;
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
-  font-size: 0.75rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
   font-weight: 700;
   color: #64748b;
   cursor: pointer;
@@ -729,26 +730,6 @@
   box-shadow: 0 2px 8px rgba(0, 85, 212, 0.3);
 }
 
-.mock-warning-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  border-radius: var(--radius-md);
-  color: #b91c1c;
-  font-size: 0.8rem;
-  font-weight: 600;
-  margin-bottom: 16px;
-  animation: slideDown 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 .exit-course-btn {
   display: flex;
   align-items: center;
@@ -757,7 +738,8 @@
   border-radius: 20px;
   border: 1px solid var(--border-color);
   background: var(--white);
-  font-size: 0.75rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
   font-weight: 600;
   color: var(--text-light);
   font-family: inherit;
@@ -1378,21 +1360,6 @@
 .move-spot-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
-}
-
-.delete-saved-course-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 7px 10px;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  background: #fff;
-  color: #dc2626;
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .personal-course-shortcuts {

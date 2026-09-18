@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { goBackOr } from '../lib/navigation';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { LOCATION_TERMS, PRIVACY_POLICY, SERVICE_TERMS } from '../content/legalDocuments';
@@ -167,7 +168,7 @@ function Terms() {
   return (
     <div className="sub-page">
       <div className="sub-header">
-        <button type="button" className="sub-back-btn" onClick={() => navigate(-1)} aria-label="뒤로 가기">
+        <button type="button" className="sub-back-btn" onClick={() => goBackOr(navigate, '/profile')} aria-label="뒤로 가기">
           <ArrowLeft size={22} />
         </button>
         <h1>약관 및 개인정보</h1>

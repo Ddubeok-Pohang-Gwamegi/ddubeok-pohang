@@ -3,6 +3,7 @@ import { ArrowLeft, LogOut, Trash2, Globe, AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../state/AuthProvider';
+import { goBackOr } from '../lib/navigation';
 import { clearGuestData } from '../lib/guestData';
 import './ProfileSubPage.css';
 
@@ -71,7 +72,7 @@ function AccountSettings() {
   return (
     <div className="sub-page">
       <div className="sub-header">
-        <button className="sub-back-btn" onClick={() => navigate(-1)}>
+        <button className="sub-back-btn" onClick={() => goBackOr(navigate, '/profile')}>
           <ArrowLeft size={22} />
         </button>
         <h1>계정 및 보안</h1>

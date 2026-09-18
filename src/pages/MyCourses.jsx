@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, Trash2, Globe, CheckCircle, ChevronRight, Cloud, Smartphone } from 'lucide-react';
+import { ArrowLeft, MapPin, Trash2, CheckCircle, ChevronRight, Cloud, Smartphone } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../state/AuthProvider';
 import { useSavedCourses } from '../state/SavedCoursesProvider';
 import './ProfileSubPage.css';
 
 import { useSharedCourses } from '../state/SharedCoursesProvider';
-import { sameCourseStops } from '../lib/courseIdentity';
+import { goBackOr } from '../lib/navigation';
 const CUSTOM_COVER = 'linear-gradient(135deg, #0055d4, #0099ff)';
 
 function getCover(course) {
@@ -20,11 +20,12 @@ function getCover(course) {
 function MyCourses() {
   const navigate = useNavigate();
   const { isLoggedIn, user } = useAuth();
-  const { courses, publish } = useSharedCourses();
+  const { courses, refresh: refreshSharedCourses } = useSharedCourses();
   const { savedCourses, removeCourse, storage, syncing } = useSavedCourses();
-  const publishedCourses = courses.filter((course) => course.creatorId === user?.id);
-  const isPublished = (course) => publishedCourses.some((published) => sameCourseStops(published, course));
-  const [publishing, setPublishing] = useState(false);
+  const publishedCourseFor = (course) => courses.find((published) => (
+    published.creatorId === user?.id && published.sourceKey === course.id
+  )) ?? null;
+  const isPublished = (course) => Boolean(publishedCourseFor(course));
 
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
@@ -35,44 +36,26 @@ function MyCourses() {
     onConfirm: () => {}
   });
 
-  const handleDelete = (course) => {
+  const handleDelete = (course, event) => {
+    event?.stopPropagation();
     const isBookmark = course.kind === 'course';
     setModalConfig({
       isOpen: true,
       title: isBookmark ? '저장 취소' : '코스 삭제',
       desc: isBookmark
         ? '저장 목록에서 뺄까요? 코스 추천 화면에서 언제든 다시 담을 수 있어요.'
-        : '개인 저장 목록에서 이 코스를 삭제할까요? 이미 공개한 게시물은 삭제되지 않습니다.',
+        : isPublished(course)
+          ? '이 코스를 삭제하면 커뮤니티에 공개한 코스도 함께 삭제됩니다.\n받은 좋아요와 공개 정보도 함께 삭제되며 복구할 수 없습니다.'
+          : '이 코스를 삭제할까요? 삭제한 코스는 복구할 수 없습니다.',
       confirmText: isBookmark ? '빼기' : '삭제하기',
       isDanger: true,
       onConfirm: async () => {
         try {
           await removeCourse(course.id);
+          if (!isBookmark) await refreshSharedCourses();
         } catch (error) {
           alert(`삭제하지 못했습니다.\n${error.message}`);
         }
-      }
-    });
-  };
-
-  const handlePublish = (course) => {
-    if (isPublished(course) || publishing) return;
-    if (!isLoggedIn) { navigate('/profile/account'); return; }
-
-    setModalConfig({
-      isOpen: true,
-      title: '코스 공개하기',
-      desc: '이 코스를 커뮤니티에 공개하시겠습니까? 다른 유저들이 볼 수 있게 됩니다.',
-      confirmText: '공개하기',
-      isDanger: false,
-      onConfirm: async () => {
-        setPublishing(true);
-        try {
-          await publish(course);
-          alert('코스가 공개되었습니다!');
-        } catch (reason) {
-          alert(`코스 공개에 실패했습니다.\n${reason.message}`);
-        } finally { setPublishing(false); }
       }
     });
   };
@@ -88,10 +71,21 @@ function MyCourses() {
     </>
   );
 
+  const openSavedCourse = (course) => {
+    const publication = publishedCourseFor(course);
+    navigate(publication
+      ? `/course/${encodeURIComponent(publication.id)}`
+      : `/profile/my-courses/${encodeURIComponent(course.id)}`);
+  };
+
+  const goBack = () => {
+    goBackOr(navigate, '/profile');
+  };
+
   return (
     <div className="sub-page">
       <div className="sub-header">
-        <button className="sub-back-btn" onClick={() => navigate(-1)}>
+        <button className="sub-back-btn" onClick={goBack} aria-label="뒤로가기">
           <ArrowLeft size={22} />
         </button>
         <h1>내가 담은 코스</h1>
@@ -136,33 +130,39 @@ function MyCourses() {
                           <CheckCircle size={14} /> 공개 완료
                         </span>
                       ) : (
-                        <button className="publish-btn" disabled={publishing} onClick={() => handlePublish(course)}>
-                          <Globe size={14} /> 커뮤니티에 공개하기
-                        </button>
-                      )}
-                      {!isBookmark && (
-                        <button type="button" className="publish-btn" onClick={() => navigate(`/map?savedCourseId=${encodeURIComponent(course.id)}`)}>
-                          <MapPin size={14} /> 지도에서 보기
-                        </button>
+                        <span className="saved-kind-badge">직접 만든 코스</span>
                       )}
                     </div>
                   </div>
-                  {isBookmark && <ChevronRight size={18} className="saved-course-chevron" />}
+                  <ChevronRight size={18} className="saved-course-chevron" />
                 </>
               );
 
               return (
-                <div key={course.id} className="saved-course-card">
+                <div key={course.id} className={`saved-course-card ${isBookmark ? '' : 'is-openable'}`}>
                   {isBookmark ? (
                     <Link to={`/course/${course.courseId}`} className="saved-course-link">
                       {content}
                     </Link>
                   ) : (
-                    <div className="saved-course-link">{content}</div>
+                    <div
+                      className="saved-course-link"
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => openSavedCourse(course)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openSavedCourse(course);
+                        }
+                      }}
+                    >
+                      {content}
+                    </div>
                   )}
                   <button
                     className="saved-course-delete"
-                    onClick={() => handleDelete(course)}
+                    onClick={(event) => handleDelete(course, event)}
                     aria-label={isBookmark ? '저장 취소' : '코스 삭제'}
                   >
                     <Trash2 size={16} />

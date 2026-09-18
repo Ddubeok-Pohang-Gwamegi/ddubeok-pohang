@@ -1,5 +1,6 @@
 import { getVerifiedOpenLicenseImage } from '../data/verifiedOpenLicenseImages';
 import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
+import { searchAdditionalPlaces } from './supplementaryApis';
 
 let listRequest;
 let fallbackDetailsRequest;
@@ -160,4 +161,130 @@ export async function loadTourSpotDetail(contentId, options = {}) {
     ...detailPayload,
     spot: await enrichTourSpotImages(spot),
   };
+}
+
+const spotCache = new Map();
+const SESSION_CACHE_KEY = 'ddubeok.spot-cache.v1';
+
+export function rememberSpot(spot) {
+  if (!spot?.id) return spot;
+  spotCache.set(String(spot.id), spot);
+  if (spot.contentId) spotCache.set(String(spot.contentId), spot);
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const existing = JSON.parse(window.sessionStorage.getItem(SESSION_CACHE_KEY) || '{}');
+      existing[String(spot.id)] = spot;
+      if (spot.contentId) existing[String(spot.contentId)] = spot;
+      window.sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(existing));
+    }
+  } catch {
+    // sessionStorage가 비활성화된 환경에서도 메모리 맵은 유지
+  }
+  return spot;
+}
+
+export function getRememberedSpot(id) {
+  if (!id) return null;
+  const key = String(id);
+  if (spotCache.has(key)) return spotCache.get(key);
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const existing = JSON.parse(window.sessionStorage.getItem(SESSION_CACHE_KEY) || '{}');
+      if (existing[key]) {
+        spotCache.set(key, existing[key]);
+        return existing[key];
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function normalizeCategoryLabel(categoryName) {
+  if (!categoryName || typeof categoryName !== 'string') return '일반 장소';
+  const parts = categoryName.split('>').map((s) => s.trim()).filter(Boolean);
+  if (parts.length > 0) {
+    return parts[parts.length - 1];
+  }
+  return categoryName.trim() || '일반 장소';
+}
+
+export function normalizeKakaoSpot(place) {
+  if (!place) return null;
+  const rawId = String(place.placeId ?? place.place_id ?? place.id ?? '').replace(/^kakao-/, '');
+  const id = `kakao-${rawId}`;
+  const categoryRaw = place.category ?? place.category_name ?? place.category_group_name ?? '';
+  const categoryLabel = place.categoryLabel ?? normalizeCategoryLabel(categoryRaw);
+  const roadAddress = place.roadAddress ?? place.road_address_name ?? '';
+  const landAddress = place.landAddress ?? place.address_name ?? '';
+  const address = roadAddress || place.address || landAddress || '';
+  const phone = place.phone ?? '';
+  const placeUrl = place.placeUrl ?? place.place_url ?? '';
+  const lat = Number(place.lat ?? place.y);
+  const lng = Number(place.lng ?? place.x);
+
+  return {
+    id,
+    contentId: rawId,
+    kakaoPlaceId: rawId,
+    detailContentId: null,
+    name: place.name ?? place.place_name ?? '',
+    address,
+    roadAddress,
+    landAddress,
+    lat,
+    lng,
+    type: 'general_spot',
+    category: categoryRaw,
+    categoryLabel,
+    tags: [],
+    description: '',
+    phone,
+    telephone: phone,
+    placeUrl,
+    image: place.image ?? '',
+    source: 'kakao',
+  };
+}
+
+export async function searchKakaoPlaces(query, options = {}) {
+  const payload = await searchAdditionalPlaces(query, options);
+  const spots = (payload.places ?? [])
+    .map(normalizeKakaoSpot)
+    .filter((spot) => spot && Number.isFinite(spot.lat) && Number.isFinite(spot.lng));
+  return {
+    ...payload,
+    spots,
+  };
+}
+
+export function mergeSpotDetail(baseSpot, detail) {
+  if (!baseSpot && !detail) return null;
+  if (!baseSpot) return detail;
+  if (!detail) return baseSpot;
+
+  const merged = { ...baseSpot };
+  for (const [key, value] of Object.entries(detail)) {
+    if (value !== undefined && value !== null && value !== '') {
+      if (Array.isArray(value)) {
+        if (value.length > 0) merged[key] = value;
+      } else if (typeof value === 'object') {
+        merged[key] = { ...(merged[key] ?? {}), ...value };
+      } else {
+        merged[key] = value;
+      }
+    }
+  }
+
+  merged.id = baseSpot.id ?? merged.id;
+  merged.name = merged.name || baseSpot.name || '';
+  merged.lat = Number.isFinite(merged.lat) ? merged.lat : baseSpot.lat;
+  merged.lng = Number.isFinite(merged.lng) ? merged.lng : baseSpot.lng;
+  merged.categoryLabel = merged.categoryLabel || baseSpot.categoryLabel || '일반 장소';
+  merged.phone = merged.telephone || merged.phone || baseSpot.phone || baseSpot.telephone || '';
+  merged.telephone = merged.phone;
+  merged.placeUrl = merged.placeUrl || baseSpot.placeUrl || '';
+
+  return merged;
 }

@@ -59,7 +59,7 @@ function PlaceSearchField({
     }
     setRemoteStatus('loading');
     debounceRef.current = window.setTimeout(() => {
-      searchAdditionalPlaces(trimmed, { size: 6 })
+      searchAdditionalPlaces(trimmed, { size: 12 })
         .then((payload) => {
           setRemoteResults(payload.places ?? []);
           setRemoteStatus('ready');

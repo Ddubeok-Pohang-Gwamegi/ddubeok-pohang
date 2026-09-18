@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, UserCircle } from 'lucide-react';
 import { useAuth } from '../state/AuthProvider';
+import { goBackOr } from '../lib/navigation';
 import './ProfileSubPage.css';
 
 function NicknameForm() {
@@ -30,7 +31,7 @@ function NicknameForm() {
   return (
     <form className="sub-page" onSubmit={save}>
       <div className="sub-header">
-        <button type="button" className="sub-back-btn" onClick={() => navigate(-1)} aria-label="뒤로가기"><ArrowLeft size={22} /></button>
+        <button type="button" className="sub-back-btn" onClick={() => goBackOr(navigate, '/profile')} aria-label="뒤로가기"><ArrowLeft size={22} /></button>
         <h1>프로필 편집</h1>
         <button type="submit" className="sub-action-btn" disabled={pending}>{pending ? '저장 중…' : '저장'}</button>
       </div>

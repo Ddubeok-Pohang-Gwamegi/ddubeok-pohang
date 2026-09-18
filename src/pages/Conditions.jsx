@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Clock, Footprints } from 'lucide-react';
 import PreferencesReady from '../components/PreferencesReady';
 import { usePreferences } from '../state/PreferencesProvider';
+import { goBackOr } from '../lib/navigation';
 import './Conditions.css';
 
 function ConditionsForm() {
@@ -47,7 +48,7 @@ function ConditionsForm() {
         setIsTransitioning(false);
       }, 300);
     } else {
-      navigate(-1);
+      goBackOr(navigate, '/');
     }
   };
 

@@ -11,28 +11,10 @@ export const OPERATIONAL_EVENTS = Object.freeze({
   TRANSIT_GRAPH_LOAD_FAILED: 'transit_graph_load_failed',
 });
 
-const EVENT_VALUES = new Set(Object.values(OPERATIONAL_EVENTS));
-const recentEvents = new Map();
-const REPORT_COOLDOWN_MS = 60_000;
-
 /**
- * 운영 장애 횟수만 집계한다. 오류 객체, 좌표, 계정 정보, URL은 받거나 보내지 않는다.
- * 같은 탭에서 같은 이벤트가 연속 발생하면 1분에 한 번만 보고한다.
+ * Hobby 배포의 서버리스 함수 한도를 넘지 않도록 운영 오류 집계는 전송하지 않는다.
+ * 호출부의 기존 오류 처리·fallback에는 영향을 주지 않는다.
  */
-export function reportOperationalEvent(event) {
-  if (!EVENT_VALUES.has(event) || typeof fetch !== 'function') return;
-
-  const now = Date.now();
-  if (now - (recentEvents.get(event) ?? 0) < REPORT_COOLDOWN_MS) return;
-  recentEvents.set(event, now);
-
-  fetch('/api/operational-event', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event }),
-    credentials: 'omit',
-    keepalive: true,
-  }).catch(() => {
-    // Telemetry must never interrupt the user flow or recursively report itself.
-  });
+export function reportOperationalEvent(_event) {
+  // 의도적인 no-op: 사용자 흐름을 위한 오류 처리와 분리된 보조 관측 기능이다.
 }

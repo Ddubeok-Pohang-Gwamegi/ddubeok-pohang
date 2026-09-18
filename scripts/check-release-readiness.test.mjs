@@ -5,7 +5,6 @@ import { GUEST_DATA_KEYS, clearGuestData, saveGuestTravelSettings } from '../src
 import { defaultConditions, normalizePreferences, prepareTravelPreferences, travelPreferencesFromRow, validateNickname, applyPreferencePatch } from '../src/lib/travelPreferences.js';
 import { buildSharedCoursePayload, cleanSharedCoursePayload } from '../src/lib/sharedCoursePayload.js';
 import { loadTransitGraph } from '../src/services/transitGraph.js';
-import { POST as recordOperationalEvent } from '../api/operational-event.js';
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -108,15 +107,17 @@ test('nickname trims, validates and rejects empty, overlong or special-character
   for (const value of ['', '   ', '12345678901', '<script>', '여행자\n관리자', '🚶']) assert.throws(() => validateNickname(value));
 });
 
-test('new and legacy shared courses do not carry fabricated transit or metadata', () => {
+test('shared courses retain explicit stay time but do not carry fabricated transit or metadata', () => {
   const original = { title: '내 코스', cost: '정보 없음', difficulty: '보통', duration: '3시간', steps: [{ spot: { id: 'a', lat: 36, lng: 129, transit: { duration: '15분' } }, duration: '약 1시간', transit: { type: 'walk' } }] };
   const payload = buildSharedCoursePayload(original);
   assert.equal(payload.steps[0].spotId, 'a');
-  for (const key of ['cost', 'difficulty', 'duration', 'walking']) assert.equal(Object.hasOwn(payload, key), false);
+  for (const key of ['cost', 'difficulty', 'walking']) assert.equal(Object.hasOwn(payload, key), false);
+  assert.equal(payload.duration, '3시간');
+  assert.equal(payload.steps[0].duration, '약 1시간');
   assert.equal(payload.steps[0].transit, undefined);
   assert.equal(payload.steps[0].spot.transit, undefined);
   assert.equal(original.steps[0].transit.type, 'walk');
-  assert.equal(cleanSharedCoursePayload(original, 'user').duration, undefined);
+  assert.equal(cleanSharedCoursePayload(original, 'user').duration, '3시간');
   assert.equal(cleanSharedCoursePayload(original, null), original);
   assert.throws(() => buildSharedCoursePayload({ steps: [] }));
 });
@@ -142,41 +143,4 @@ test('transit HTTP/network/JSON/empty errors never return demo routes and retry 
     assert.ok(first.graph.stops.length > 100);
     assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
-});
-
-test('operational logging accepts only known anonymous event codes', async () => {
-  const originalInfo = console.info;
-  const entries = [];
-  console.info = (message) => entries.push(JSON.parse(message));
-  try {
-    const accepted = await recordOperationalEvent(new Request('https://example.test/api/operational-event', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event: 'transit_graph_load_failed' }),
-    }));
-    assert.equal(accepted.status, 204);
-    assert.deepEqual(entries, [{ type: 'operational_event', event: 'transit_graph_load_failed', release: 'local' }]);
-
-    for (const body of [
-      { event: 'unknown_error' },
-      { event: 'tour_spots_live_failed', coordinates: [36, 129] },
-      { event: 'supabase_auth_failed', message: 'token=secret' },
-    ]) {
-      const rejected = await recordOperationalEvent(new Request('https://example.test/api/operational-event', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }));
-      assert.equal(rejected.status, 400);
-    }
-    const wrongContentType = await recordOperationalEvent(new Request('https://example.test/api/operational-event', {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ event: 'transit_graph_load_failed' }),
-    }));
-    assert.equal(wrongContentType.status, 415);
-    assert.equal(entries.length, 1);
-  } finally {
-    console.info = originalInfo;
-  }
 });

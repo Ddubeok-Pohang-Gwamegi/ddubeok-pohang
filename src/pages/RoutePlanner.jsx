@@ -27,6 +27,7 @@ import {
 import { currentTimeString, resolveDepartureTime, timeStringToSeconds } from '../lib/routeFormat';
 import { loadRealtimeArrivalsForPlans, shouldUseRealtime } from '../services/transitRealtime';
 import { createPedestrianLookup } from '../services/pedestrianLookup';
+import { goBackOr } from '../lib/navigation';
 import { loadHaeparangOverlapScores, loadKakaoWalkingRoute } from '../services/supplementaryApis';
 import './RoutePlanner.css';
 
@@ -412,12 +413,10 @@ function RoutePlanner() {
 
   const handleBack = () => {
     const returnTo = searchParams.get('returnTo');
-    if (returnTo) {
-      navigate(returnTo);
-    } else if (window.history.length > 1) {
-      navigate(-1);
+    if (returnTo?.startsWith('/') && !returnTo.startsWith('//')) {
+      navigate(returnTo, { replace: true });
     } else {
-      navigate('/map');
+      goBackOr(navigate, '/map');
     }
   };
 

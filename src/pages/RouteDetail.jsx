@@ -439,7 +439,7 @@ function RouteDetail() {
   const backToPlanner = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('plan');
-    navigate(`/route?${nextParams.toString()}`);
+    navigate(`/route?${nextParams.toString()}`, { replace: true });
   };
 
   if (graphState.status === 'error') {

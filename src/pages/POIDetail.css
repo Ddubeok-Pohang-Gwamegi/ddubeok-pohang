@@ -911,3 +911,82 @@
     gap: 10px;
   }
 }
+
+/* ── 사진 없는 일반 장소용 상단 컴팩트 헤더 ── */
+.poi-compact-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.compact-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: var(--text-dark, #0f172a);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.compact-back-btn:hover {
+  background: #e2e8f0;
+}
+
+.compact-header-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-dark, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 65%;
+  text-align: center;
+}
+
+.compact-header-spacer {
+  width: 40px;
+}
+
+/* ── 전화번호 및 카카오맵 외부 링크 ── */
+.poi-phone-link {
+  color: var(--text-dark, #0f172a);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.poi-phone-link:hover {
+  color: var(--primary-color, #0055d4);
+  text-decoration: underline;
+}
+
+.poi-external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 8px);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: var(--primary-color, #0055d4);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.poi-external-link:hover {
+  background: #dbeafe;
+  border-color: var(--primary-color, #0055d4);
+}

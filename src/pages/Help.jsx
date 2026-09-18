@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { goBackOr } from '../lib/navigation';
 import { ArrowLeft } from 'lucide-react';
 import './ProfileSubPage.css';
 
@@ -15,7 +16,7 @@ function Help() {
   return (
     <div className="sub-page">
       <div className="sub-header">
-        <button className="sub-back-btn" onClick={() => navigate(-1)}>
+        <button className="sub-back-btn" onClick={() => goBackOr(navigate, '/profile')}>
           <ArrowLeft size={22} />
         </button>
         <h1>도움말</h1>
