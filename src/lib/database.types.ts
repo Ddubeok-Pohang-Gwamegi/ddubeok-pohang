@@ -348,6 +348,142 @@ export type Database = {
           },
         ]
       }
+      exploration_location_samples: {
+        Row: {
+          accuracy_m: number
+          batch_request_id: string
+          expires_at: string
+          heading_degrees: number | null
+          id: number
+          latitude: number
+          longitude: number
+          observed_at: string
+          received_at: string
+          sample_index: number
+          session_id: string
+          speed_mps: number | null
+        }
+        Insert: {
+          accuracy_m: number
+          batch_request_id: string
+          expires_at: string
+          heading_degrees?: number | null
+          id?: never
+          latitude: number
+          longitude: number
+          observed_at: string
+          received_at?: string
+          sample_index: number
+          session_id: string
+          speed_mps?: number | null
+        }
+        Update: {
+          accuracy_m?: number
+          batch_request_id?: string
+          expires_at?: string
+          heading_degrees?: number | null
+          id?: never
+          latitude?: number
+          longitude?: number
+          observed_at?: string
+          received_at?: string
+          sample_index?: number
+          session_id?: string
+          speed_mps?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exploration_location_samples_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "exploration_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exploration_requests: {
+        Row: {
+          action: string
+          created_at: string
+          request_id: string
+          response: Json
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          request_id: string
+          response: Json
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          request_id?: string
+          response?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exploration_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exploration_sessions: {
+        Row: {
+          course_id: string | null
+          created_request_id: string
+          expires_at: string
+          id: string
+          started_at: string
+          status: string
+          stopped_at: string | null
+          tracking_consent_at: string
+          user_id: string
+        }
+        Insert: {
+          course_id?: string | null
+          created_request_id: string
+          expires_at?: string
+          id?: string
+          started_at?: string
+          status?: string
+          stopped_at?: string | null
+          tracking_consent_at?: string
+          user_id: string
+        }
+        Update: {
+          course_id?: string | null
+          created_request_id?: string
+          expires_at?: string
+          id?: string
+          started_at?: string
+          status?: string
+          stopped_at?: string | null
+          tracking_consent_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exploration_sessions_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exploration_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -577,12 +713,76 @@ export type Database = {
         }
         Relationships: []
       }
+      spot_visit_candidates: {
+        Row: {
+          best_accuracy_m: number
+          confidence: string
+          confirmed_at: string | null
+          created_at: string
+          detection_type: string
+          id: string
+          nearest_distance_m: number
+          observed_from: string
+          observed_to: string
+          session_id: string
+          spot_id: string
+          status: string
+          worst_accuracy_m: number
+        }
+        Insert: {
+          best_accuracy_m: number
+          confidence: string
+          confirmed_at?: string | null
+          created_at?: string
+          detection_type: string
+          id?: string
+          nearest_distance_m: number
+          observed_from: string
+          observed_to: string
+          session_id: string
+          spot_id: string
+          status?: string
+          worst_accuracy_m: number
+        }
+        Update: {
+          best_accuracy_m?: number
+          confidence?: string
+          confirmed_at?: string | null
+          created_at?: string
+          detection_type?: string
+          id?: string
+          nearest_distance_m?: number
+          observed_from?: string
+          observed_to?: string
+          session_id?: string
+          spot_id?: string
+          status?: string
+          worst_accuracy_m?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spot_visit_candidates_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "exploration_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spot_visit_candidates_spot_id_fkey"
+            columns: ["spot_id"]
+            isOneToOne: false
+            referencedRelation: "spots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spots: {
         Row: {
           access_description: string | null
           accessibility_grade: string | null
           address: string | null
           category: string | null
+          client_spot_id: string | null
           created_at: string
           ddubeok_score: number | null
           description: string | null
@@ -605,12 +805,17 @@ export type Database = {
           tags: string[]
           thumbnail_url: string | null
           updated_at: string
+          verification_latitude: number | null
+          verification_longitude: number | null
+          visit_eligible: boolean
+          visit_radius_m: number | null
         }
         Insert: {
           access_description?: string | null
           accessibility_grade?: string | null
           address?: string | null
           category?: string | null
+          client_spot_id?: string | null
           created_at?: string
           ddubeok_score?: number | null
           description?: string | null
@@ -633,12 +838,17 @@ export type Database = {
           tags?: string[]
           thumbnail_url?: string | null
           updated_at?: string
+          verification_latitude?: number | null
+          verification_longitude?: number | null
+          visit_eligible?: boolean
+          visit_radius_m?: number | null
         }
         Update: {
           access_description?: string | null
           accessibility_grade?: string | null
           address?: string | null
           category?: string | null
+          client_spot_id?: string | null
           created_at?: string
           ddubeok_score?: number | null
           description?: string | null
@@ -661,6 +871,10 @@ export type Database = {
           tags?: string[]
           thumbnail_url?: string | null
           updated_at?: string
+          verification_latitude?: number | null
+          verification_longitude?: number | null
+          visit_eligible?: boolean
+          visit_radius_m?: number | null
         }
         Relationships: [
           {
@@ -763,30 +977,55 @@ export type Database = {
       }
       user_spot_visits: {
         Row: {
+          confirmation_request_id: string | null
+          earned_xp: number
+          exploration_session_id: string | null
           first_visited_at: string
+          gps_accuracy_m: number | null
           id: string
           last_visited_at: string
+          nearest_distance_m: number | null
           spot_id: string
           user_id: string
+          verification_method: string | null
           visit_count: number
         }
         Insert: {
+          confirmation_request_id?: string | null
+          earned_xp?: number
+          exploration_session_id?: string | null
           first_visited_at?: string
+          gps_accuracy_m?: number | null
           id?: string
           last_visited_at?: string
+          nearest_distance_m?: number | null
           spot_id: string
           user_id: string
+          verification_method?: string | null
           visit_count?: number
         }
         Update: {
+          confirmation_request_id?: string | null
+          earned_xp?: number
+          exploration_session_id?: string | null
           first_visited_at?: string
+          gps_accuracy_m?: number | null
           id?: string
           last_visited_at?: string
+          nearest_distance_m?: number | null
           spot_id?: string
           user_id?: string
+          verification_method?: string | null
           visit_count?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "user_spot_visits_exploration_session_id_fkey"
+            columns: ["exploration_session_id"]
+            isOneToOne: false
+            referencedRelation: "exploration_sessions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "user_spot_visits_spot_id_fkey"
             columns: ["spot_id"]
@@ -813,8 +1052,8 @@ export type Database = {
           travel_time_preference: number | null
           updated_at: string
           user_id: string
-          walking_preference: string | null
           walk_speed: string
+          walking_preference: string | null
         }
         Insert: {
           budget_mode?: string | null
@@ -825,8 +1064,8 @@ export type Database = {
           travel_time_preference?: number | null
           updated_at?: string
           user_id: string
-          walking_preference?: string | null
           walk_speed?: string
+          walking_preference?: string | null
         }
         Update: {
           budget_mode?: string | null
@@ -837,8 +1076,8 @@ export type Database = {
           travel_time_preference?: number | null
           updated_at?: string
           user_id?: string
-          walking_preference?: string | null
           walk_speed?: string
+          walking_preference?: string | null
         }
         Relationships: [
           {
@@ -855,8 +1094,11 @@ export type Database = {
           amount: number
           course_id: string | null
           created_at: string
+          event_key: string | null
           id: string
+          metadata: Json
           reason: string
+          request_id: string | null
           spot_id: string | null
           user_id: string
         }
@@ -864,8 +1106,11 @@ export type Database = {
           amount: number
           course_id?: string | null
           created_at?: string
+          event_key?: string | null
           id?: string
+          metadata?: Json
           reason: string
+          request_id?: string | null
           spot_id?: string | null
           user_id: string
         }
@@ -873,8 +1118,11 @@ export type Database = {
           amount?: number
           course_id?: string | null
           created_at?: string
+          event_key?: string | null
           id?: string
+          metadata?: Json
           reason?: string
+          request_id?: string | null
           spot_id?: string | null
           user_id?: string
         }
@@ -907,6 +1155,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      append_exploration_samples: {
+        Args: { p_request_id: string; p_samples: Json; p_session_id: string }
+        Returns: Json
+      }
+      cleanup_expired_exploration_data: { Args: never; Returns: number }
+      confirm_spot_visits: {
+        Args: {
+          p_request_id: string
+          p_selected_spot_ids: string[]
+          p_session_id: string
+        }
+        Returns: Json
+      }
       course_like_counts: {
         Args: { course_ids: string[] }
         Returns: {
@@ -914,21 +1175,66 @@ export type Database = {
           like_count: number
         }[]
       }
+      delete_my_saved_course_and_publication: {
+        Args: { p_course_key: string }
+        Returns: undefined
+      }
+      delete_my_saved_course_and_publication_for_user: {
+        Args: { p_course_key: string; p_expected_user_id: string }
+        Returns: undefined
+      }
+      get_exploration_candidates: {
+        Args: { p_session_id: string }
+        Returns: Json
+      }
+      get_exploration_summary: { Args: never; Returns: Json }
       has_role: { Args: { target_role: string }; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
       save_my_travel_preferences: {
         Args: {
-          p_expected_user_id: string
-          p_walking_preference: string
-          p_taxi_preference: string
           p_budget_mode: string
-          p_walk_speed: string
-          p_travel_time_preference: number
+          p_expected_user_id: string
           p_preferred_moods: string[]
+          p_taxi_preference: string
+          p_travel_time_preference: number
+          p_walk_speed: string
+          p_walking_preference: string
         }
         Returns: Json
       }
-      set_my_nickname: { Args: { p_expected_user_id: string; p_nickname: string }; Returns: Json }
+      set_my_nickname: {
+        Args: { p_expected_user_id: string; p_nickname: string }
+        Returns: Json
+      }
+      spot_discovery_level: { Args: { total_xp: number }; Returns: number }
+      spot_distance_m: {
+        Args: {
+          latitude_a: number
+          latitude_b: number
+          longitude_a: number
+          longitude_b: number
+        }
+        Returns: number
+      }
+      spot_segment_distance_m: {
+        Args: {
+          end_latitude: number
+          end_longitude: number
+          spot_latitude: number
+          spot_longitude: number
+          start_latitude: number
+          start_longitude: number
+        }
+        Returns: number
+      }
+      start_exploration_session: {
+        Args: { p_course_id?: string; p_request_id: string }
+        Returns: Json
+      }
+      stop_exploration_session: {
+        Args: { p_request_id: string; p_session_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
