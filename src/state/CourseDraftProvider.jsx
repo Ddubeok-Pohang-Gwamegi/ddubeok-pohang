@@ -26,7 +26,7 @@ function normalizeSteps(steps) {
     spot: { ...step.spot, tags: Array.isArray(step.spot.tags) ? step.spot.tags : [] },
     spotId: step.spot.id,
     order: index + 1,
-    duration: step.duration || '약 1시간',
+    duration: step.duration || '',
     transit: null,
   }));
 }

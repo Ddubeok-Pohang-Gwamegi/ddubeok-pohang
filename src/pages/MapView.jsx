@@ -380,7 +380,7 @@ function MapView() {
       title,
       savedAt: new Date().toISOString().slice(0, 10),
       spots: customCourse.length,
-      duration: `${customCourse.length}시간`,
+      duration: '',
       coverColor: 'linear-gradient(135deg, #0055d4, #0099ff)',
       steps: customCourse.map((step) => ({
         ...step,
