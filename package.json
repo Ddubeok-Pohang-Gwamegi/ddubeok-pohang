@@ -3,10 +3,14 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12 <23"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "check:release": "npm run lint && npm run build && npm run check:routing && npm run check:courses && npm run check:spot-discovery && npm run check:spot-discovery-integration && npm run check:release-readiness && npm run check:settings-render",
     "preview": "vite preview",
     "research:kto-images": "node scripts/collect-open-license-spot-images.mjs",
     "research:commons": "node scripts/fetch-wikimedia-commons-images.mjs",
