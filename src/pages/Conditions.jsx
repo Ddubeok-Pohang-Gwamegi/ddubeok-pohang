@@ -1,24 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Clock, Footprints } from 'lucide-react';
-import { readCourseConditions, saveCourseConditions } from '../lib/courseRecommendation';
+import PreferencesReady from '../components/PreferencesReady';
 import { usePreferences } from '../state/PreferencesProvider';
 import './Conditions.css';
 
-// 조건 화면 라벨 → PreferencesProvider enum (/route 경로 추천도 같은 성향을 쓰도록)
-const WALKING_TO_PREFERENCE = {
-  '많이 걷기': 'high',
-  '적당히 걷기': 'moderate',
-  '최소 걷기': 'low',
-};
-
-function Conditions() {
+function ConditionsForm() {
   const navigate = useNavigate();
-  const { preferences, updatePreferences } = usePreferences();
+  const { courseConditions, saveTravelStyle, saving, storage } = usePreferences();
+  const [saveError, setSaveError] = useState('');
   const [step, setStep] = useState(1);
   const [isTransitioning, setIsTransitioning] = useState(false);
   // 이전에 답한 조건이 있으면 채워 두어 "조건 바꾸기"로 돌아왔을 때 처음부터 고르지 않게 한다.
-  const [conditions, setConditions] = useState(() => readCourseConditions() ?? {
+  const [conditions, setConditions] = useState(() => courseConditions ?? {
     duration: '',
     walkingPreference: '',
     taxiPreference: false,
@@ -27,7 +21,8 @@ function Conditions() {
 
   const totalSteps = 3;
 
-  const handleNextStep = () => {
+  const handleNextStep = async () => {
+    if (isTransitioning || saving) return;
     if (step < totalSteps) {
       setIsTransitioning(true);
       setTimeout(() => {
@@ -36,14 +31,11 @@ function Conditions() {
         setIsTransitioning(false);
       }, 300);
     } else {
-      saveCourseConditions(conditions);
-      updatePreferences({
-        walkingPreference: WALKING_TO_PREFERENCE[conditions.walkingPreference],
-        taxiMode: conditions.taxiPreference
-          ? 'allowed'
-          : preferences.taxiMode === 'allowed' ? 'discouraged' : preferences.taxiMode,
-      });
-      navigate('/courses');
+      setSaveError('');
+      try {
+        await saveTravelStyle(conditions);
+        navigate('/courses');
+      } catch (error) { setSaveError(error.message); }
     }
   };
 
@@ -59,13 +51,10 @@ function Conditions() {
     }
   };
 
-  // 자동 다음 단계 넘어가기 (옵션 1개 선택 시)
+  // 선택 후 다음 버튼으로 이동해 빠른 연속 탭의 중복 전환을 방지한다.
   const handleSingleSelect = (key, value) => {
     setConditions(prev => ({ ...prev, [key]: value }));
-    // 체크박스가 있는 이동 방식 단계는 자동으로 넘어가지 않는다.
-    if (step === 1) {
-      setTimeout(handleNextStep, 400);
-    }
+    // Advance explicitly with Next so rapid taps cannot queue duplicate transitions.
   };
 
   const toggleAtmosphere = (tag) => {
@@ -81,7 +70,7 @@ function Conditions() {
     <div className="conditions-page">
       {/* 상단 네비게이션 */}
       <div className="wizard-nav">
-        <button className="wizard-back-btn" onClick={handlePrevStep}>
+        <button className="wizard-back-btn" onClick={handlePrevStep} disabled={saving || isTransitioning}>
           <ChevronLeft size={24} />
         </button>
         <div className="wizard-progress">
@@ -98,7 +87,7 @@ function Conditions() {
       </div>
       
       {/* 콘텐츠 영역 */}
-      <div className="wizard-content-wrapper">
+      <fieldset className="wizard-content-wrapper" disabled={saving || isTransitioning}>
         <div className={`wizard-step-container ${isTransitioning ? 'fade-out' : 'fade-in'}`}>
           
           {step === 1 && (
@@ -202,20 +191,23 @@ function Conditions() {
             </div>
           )}
         </div>
-      </div>
+      </fieldset>
 
       {/* 하단 버튼 (수동 진행 시 노출) */}
       <div className="wizard-footer">
+        {saveError && <p role="alert" className="settings-error">{saveError}</p>}
+        {step === totalSteps && <p>{storage === 'account' ? '선호 정보를 계정에 저장하고 추천합니다.' : '선호 정보를 이 기기에 저장하고 추천합니다.'}</p>}
         <button 
           className="btn btn-primary btn-full wizard-next-btn" 
           onClick={handleNextStep}
           disabled={
+            saving || isTransitioning ||
             (step === 1 && !conditions.duration) ||
             (step === 2 && !conditions.walkingPreference) ||
             (step === 3 && conditions.atmosphere.length === 0)
           }
         >
-          {step === totalSteps ? '내 맞춤 코스 보기' : '다음'}
+          {saving ? '저장 중…' : step === totalSteps ? '내 맞춤 코스 보기' : '다음'}
         </button>
       </div>
     </div>
@@ -225,4 +217,6 @@ function Conditions() {
 // 아이콘 컴포넌트 헬퍼 (lucide-react 대체)
 function CalendarIcon() { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>; }
 
-export default Conditions;
+export default function Conditions() {
+  return <PreferencesReady><ConditionsForm /></PreferencesReady>;
+}

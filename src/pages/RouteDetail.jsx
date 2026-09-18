@@ -75,6 +75,7 @@ function RouteDetail() {
 
   const [tourSpots, setTourSpots] = useState([]);
   const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
+  const [graphAttempt, setGraphAttempt] = useState(0);
   const [realtimeState, setRealtimeState] = useState(null);
   const [vehicleState, setVehicleState] = useState(null);
   const [kakaoWalkingRoutes, setKakaoWalkingRoutes] = useState({});
@@ -86,12 +87,13 @@ function RouteDetail() {
 
   useEffect(() => {
     let cancelled = false;
+    setGraphState({ status: 'loading', graph: null, isDemo: false });
     loadTourSpots().then((payload) => { if (!cancelled) setTourSpots(payload.spots ?? []); }).catch(() => {});
     loadTransitGraph()
       .then(({ graph, isDemo }) => { if (!cancelled) setGraphState({ status: 'ready', graph, isDemo }); })
       .catch(() => { if (!cancelled) setGraphState({ status: 'error', graph: null, isDemo: false }); });
     return () => { cancelled = true; };
-  }, []);
+  }, [graphAttempt]);
 
   const origin = useMemo(
     () => decodePlace(searchParams.get('from'), searchParams.get('fromName'), tourSpots),
@@ -389,6 +391,18 @@ function RouteDetail() {
     navigate(`/route?${nextParams.toString()}`);
   };
 
+  if (graphState.status === 'error') {
+    return (
+      <div className="route-detail-page">
+        <div className="route-planner-empty" role="alert">
+          <p>길찾기 데이터를 불러오지 못했습니다. 연결 상태를 확인해 주세요.</p>
+          <button type="button" className="btn btn-outline" onClick={() => setGraphAttempt((value) => value + 1)}>다시 시도</button>
+          <button type="button" className="btn btn-outline" onClick={backToPlanner}>길찾기로 돌아가기</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!origin || !destination) {
     return (
       <div className="route-detail-page">
@@ -403,7 +417,7 @@ function RouteDetail() {
     );
   }
 
-  if (graphState.status === 'loading' || tourSpots.length === 0) {
+  if (graphState.status === 'loading') {
     return (
       <div className="route-detail-page">
         <p className="route-planner-empty">불러오는 중이에요…</p>
@@ -482,10 +496,6 @@ function RouteDetail() {
         <span>도보 {Math.round(card.walkMeters)}m</span>
         <ConfidenceBadge legs={card.legs} />
       </div>
-
-      {graphState.isDemo && (
-        <p className="route-demo-banner">⚠️ 실제 노선망이 아직 없어 데모 노선망으로 안내하고 있어요.</p>
-      )}
 
       {card.taxiAdvantage && (
         <div className="route-card-note note-taxi route-detail-note">

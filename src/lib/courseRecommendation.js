@@ -27,7 +27,6 @@ const WALKING_LEVEL = {
   '최소 걷기': 1,
 };
 
-const HALF_DAY_HOURS = 4;
 
 export function readCourseConditions() {
   try {

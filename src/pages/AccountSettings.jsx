@@ -3,6 +3,7 @@ import { ArrowLeft, LogOut, Trash2, Globe, AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../state/AuthProvider';
+import { clearGuestData } from '../lib/guestData';
 import './ProfileSubPage.css';
 
 function AccountSettings() {
@@ -56,7 +57,13 @@ function AccountSettings() {
       confirmText: '초기화',
       isDanger: true,
       onConfirm: () => {
-        alert('데이터가 성공적으로 초기화되었습니다.');
+        try {
+          clearGuestData(window.localStorage);
+          // Remount all providers so stale in-memory data cannot be written back.
+          window.location.replace('/profile');
+        } catch {
+          alert('데이터를 초기화하지 못했습니다. 브라우저의 저장 공간 접근 설정을 확인해 주세요.');
+        }
       }
     });
   };
@@ -132,10 +139,6 @@ function AccountSettings() {
               <button className="danger-btn" onClick={handleSignOut}>
                 <LogOut size={16} />
                 로그아웃
-              </button>
-              <button className="danger-btn delete">
-                <Trash2 size={16} />
-                계정 탈퇴
               </button>
             </div>
           </>

@@ -28,12 +28,15 @@ function getDistrictTopSpots(spots, districtKeyword) {
     .slice(0, 10);
 }
 
-function PopularSpotsSection({ title, spots, status }) {
+function PopularSpotsSection({ title, spots, status, source }) {
   return (
     <section className="recommendation-section popular-spots-section">
       <h2>⭐ {title} 인기 스팟 Top 10</h2>
       {status === 'loading' && <p className="section-loading">데이터를 불러오는 중입니다.</p>}
       {status === 'error' && <p className="section-loading">데이터를 불러오지 못했습니다.</p>}
+      {status === 'ready' && source === 'fallback' && (
+        <p className="section-loading" role="status">저장된 관광 정보를 표시하고 있어요.</p>
+      )}
       <div className="spot-carousel">
         {spots.map((spot, idx) => {
           const imageUrl = getSpotImage(spot);
@@ -73,6 +76,7 @@ function Home() {
   const [tourSpots, setTourSpots] = useState([]);
   const [allTourSpots, setAllTourSpots] = useState([]);
   const [tourSpotsStatus, setTourSpotsStatus] = useState('loading');
+  const [tourSpotsSource, setTourSpotsSource] = useState('live');
 
   const scrollCourse = (direction) => {
     if (direction === 'left') {
@@ -96,6 +100,7 @@ function Home() {
         setTourSpots(rankedSpots);
         setAllTourSpots(payload.spots ?? []);
         setTourSpotsStatus('ready');
+        setTourSpotsSource(payload.source === 'fallback' ? 'fallback' : 'live');
 
       })
       .catch(() => {
@@ -187,8 +192,8 @@ function Home() {
         </div>
       </section>
 
-      <PopularSpotsSection title="북구" spots={northTopSpots} status={tourSpotsStatus} />
-      <PopularSpotsSection title="남구" spots={southTopSpots} status={tourSpotsStatus} />
+      <PopularSpotsSection title="북구" spots={northTopSpots} status={tourSpotsStatus} source={tourSpotsSource} />
+      <PopularSpotsSection title="남구" spots={southTopSpots} status={tourSpotsStatus} source={tourSpotsSource} />
     </div>
   );
 }

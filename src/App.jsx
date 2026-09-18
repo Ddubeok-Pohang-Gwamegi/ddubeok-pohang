@@ -1,23 +1,7 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { useLayoutEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { SharedCoursesProvider } from './state/SharedCoursesProvider';
-import Home from './pages/Home';
-import Conditions from './pages/Conditions';
-import Courses from './pages/Courses';
-import CourseDetail from './pages/CourseDetail';
-import MapView from './pages/MapView';
-import POIDetail from './pages/POIDetail';
-import RoutePlanner from './pages/RoutePlanner';
-import RouteDetail from './pages/RouteDetail';
-import Profile from './pages/Profile';
-import ProfileEdit from './pages/ProfileEdit';
-import MyCourses from './pages/MyCourses';
-import TravelStyle from './pages/TravelStyle';
-import Notifications from './pages/Notifications';
-import AccountSettings from './pages/AccountSettings';
-import Terms from './pages/Terms';
-import Help from './pages/Help';
 import BottomNav from './components/BottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PreferencesProvider } from './state/PreferencesProvider';
@@ -25,6 +9,26 @@ import { AuthProvider } from './state/AuthProvider';
 import { SavedCoursesProvider } from './state/SavedCoursesProvider';
 import { CourseDraftProvider } from './state/CourseDraftProvider';
 import { SpotDiscoveryProvider } from './state/SpotDiscoveryProvider';
+
+const Home = lazy(() => import('./pages/Home'));
+const Conditions = lazy(() => import('./pages/Conditions'));
+const Courses = lazy(() => import('./pages/Courses'));
+const CourseDetail = lazy(() => import('./pages/CourseDetail'));
+const MapView = lazy(() => import('./pages/MapView'));
+const POIDetail = lazy(() => import('./pages/POIDetail'));
+const RoutePlanner = lazy(() => import('./pages/RoutePlanner'));
+const RouteDetail = lazy(() => import('./pages/RouteDetail'));
+const Profile = lazy(() => import('./pages/Profile'));
+const ProfileEdit = lazy(() => import('./pages/ProfileEdit'));
+const MyCourses = lazy(() => import('./pages/MyCourses'));
+const TravelStyle = lazy(() => import('./pages/TravelStyle'));
+const AccountSettings = lazy(() => import('./pages/AccountSettings'));
+const Terms = lazy(() => import('./pages/Terms'));
+const Help = lazy(() => import('./pages/Help'));
+
+function PageLoading() {
+  return <div className="page-loading" role="status">화면을 불러오는 중이에요…</div>;
+}
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -60,6 +64,7 @@ function AppShell() {
       <ScrollToTop />
       <main className="main-content">
         <ErrorBoundary resetKey={routeKey}>
+          <Suspense fallback={<PageLoading />}>
           <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/conditions" element={<Conditions />} />
@@ -75,11 +80,12 @@ function AppShell() {
             <Route path="/profile/edit" element={<ProfileEdit />} />
             <Route path="/profile/my-courses" element={<MyCourses />} />
             <Route path="/profile/travel-style" element={<TravelStyle />} />
-            <Route path="/profile/notifications" element={<Notifications />} />
+            <Route path="/profile/notifications" element={<Navigate to="/profile" replace />} />
             <Route path="/profile/account" element={<AccountSettings />} />
             <Route path="/profile/terms" element={<Terms />} />
             <Route path="/profile/help" element={<Help />} />
           </Routes>
+          </Suspense>
         </ErrorBoundary>
       </main>
       <BottomNav />

@@ -27,9 +27,7 @@ function normalizeSteps(steps) {
     spotId: step.spot.id,
     order: index + 1,
     duration: step.duration || '약 1시간',
-    transit: index === 0
-      ? null
-      : step.transit || { type: 'walk', line: '도보 이동', duration: '15분', cost: '무료', stopName: '다음 장소 방향' },
+    transit: null,
   }));
 }
 

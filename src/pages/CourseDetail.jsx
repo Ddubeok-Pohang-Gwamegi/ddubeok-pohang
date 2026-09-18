@@ -11,7 +11,7 @@ import { useSavedCourses } from '../state/SavedCoursesProvider';
 import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './CourseDetail.css';
 
-const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200';
+const DEFAULT_COURSE_IMAGE = '/images/course-placeholder.svg';
 const DEFAULT_AVATAR = '/favicon.svg';
 
 function CourseDetail() {
@@ -66,9 +66,8 @@ function CourseDetail() {
     coverImage: (isEditorialCourse(course) && getEditorialCover(course, tourSpots))
       || course.coverImage || course.image || DEFAULT_COURSE_IMAGE,
     tags: Array.isArray(course.tags) ? course.tags : ['뚜벅포항'],
-    duration: course.duration || '정보 없음',
-    cost: course.cost || '정보 없음',
-    walking: course.walking || '정보 없음',
+    duration: course.duration || '',
+    walking: course.walking || '',
     steps: Array.isArray(course.steps) ? course.steps : [],
   };
 
@@ -77,7 +76,7 @@ function CourseDetail() {
     : safeCourse.duration;
   const displayDuration = stayDuration
     ? (stayDuration.startsWith('약 ') ? stayDuration : `약 ${stayDuration}`)
-    : '정보 없음';
+    : '소요 시간 미등록';
 
   const isUserCourse = Boolean(course.isShared && !isEditorialCourse(course));
   const showToast = (message) => {
@@ -172,11 +171,11 @@ function CourseDetail() {
             <span className="cd-meta-label">{isEditorialCourse(course) ? '추천 체류 시간' : '소요 시간'}</span>
             <span className="cd-meta-value">{displayDuration}</span>
           </div>
-          <div className="cd-meta-item">
+          {safeCourse.walking && <div className="cd-meta-item">
             <Footprints size={18} />
-            <span className="cd-meta-label">도보 난이도</span>
+            <span className="cd-meta-label">걷기 안내</span>
             <span className="cd-meta-value">{safeCourse.walking}</span>
-          </div>
+          </div>}
         </div>
         {isEditorialCourse(course) && <p className="cd-duration-notice">※ 장소별 체류시간 기준이며, 이동은 아래 실제 길찾기에서 확인하세요.</p>}
 

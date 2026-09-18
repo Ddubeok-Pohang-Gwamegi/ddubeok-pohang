@@ -5,7 +5,6 @@ import {
   ChevronRight,
   BookMarked,
   Sliders,
-  Bell,
   Shield,
   FileText,
   HelpCircle,
@@ -60,15 +59,6 @@ function Profile() {
       color: '#fff0ec',
       iconColor: 'var(--secondary-color)',
     },
-    {
-      id: 'notifications',
-      icon: <Bell size={20} />,
-      label: '알림 설정',
-      desc: '앱 알림 및 소식 관리',
-      path: '/profile/notifications',
-      color: '#fef9ee',
-      iconColor: '#d97706',
-    },
   ];
 
   const accountMenus = [
@@ -87,7 +77,7 @@ function Profile() {
     {
       id: 'help',
       icon: <HelpCircle size={20} />,
-      label: '도움말 및 피드백',
+      label: '도움말',
       path: '/profile/help',
     },
   ];

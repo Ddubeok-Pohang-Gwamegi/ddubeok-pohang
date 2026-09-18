@@ -8,13 +8,13 @@ const TERMS = [
     id: 'service',
     title: '서비스 이용약관',
     required: true,
-    content: `제1조 (목적)\n이 약관은 뚜벅포항 서비스(이하 "서비스")의 이용 조건 및 절차, 회사와 이용자의 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.\n\n제2조 (정의)\n"서비스"란 회사가 제공하는 뚜벅이 여행 코스 추천 서비스를 의미합니다.\n\n[이하 실제 약관 내용으로 대체 예정]`,
+    content: `제1조 (목적)\n이 약관은 뚜벅포항 서비스(이하 "서비스")의 이용 조건 및 절차, 회사와 이용자의 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.\n\n제2조 (정의)\n"서비스"란 회사가 제공하는 뚜벅이 여행 코스 추천 서비스를 의미합니다.\n\n이 문서는 검토 중인 초안입니다. 운영 주체와 이용 조건이 확정되면 정식 약관을 안내합니다.`,
   },
   {
     id: 'privacy',
     title: '개인정보처리방침',
     required: true,
-    content: `뚜벅포항은 이용자의 개인정보를 중요시하며, 정보통신망 이용촉진 및 정보보호에 관한 법률을 준수합니다.\n\n1. 수집하는 개인정보 항목\n이메일, 닉네임, 서비스 이용 기록 등\n\n[이하 실제 방침으로 대체 예정]`,
+    content: `뚜벅포항은 이용자의 개인정보를 중요시하며, 정보통신망 이용촉진 및 정보보호에 관한 법률을 준수합니다.\n\n1. 수집하는 개인정보 항목\n이메일, 닉네임, 서비스 이용 기록 등\n\n이 문서는 검토 중인 초안입니다. 개인정보 보호 담당자, 문의처, 보유 기간 등은 정식 방침 확정 시 안내합니다.`,
   },
   {
     id: 'location',
@@ -26,7 +26,7 @@ const TERMS = [
 
 장기 보관하는 정보는 인증된 스팟, 인증 시각, 최소 검증 정보와 지급된 경험치 내역입니다. 사용자는 지도에서 언제든 스팟 발견을 중지할 수 있습니다. 브라우저의 백그라운드 또는 화면 잠금 상태에서는 위치 수집이 지속되지 않을 수 있습니다.
 
-[이하 실제 약관으로 대체 예정]`,
+이 문서는 검토 중인 초안입니다. 위치정보 관련 운영 절차를 확인한 후 정식 약관을 안내합니다.`,
   },
   {
     id: 'photo-sources',
@@ -163,12 +163,6 @@ https://commons.wikimedia.org/wiki/File:Guryongpo_Japanese_House_Street_20240113
 Creative Commons 라이선스
 https://creativecommons.org/share-your-work/cclicenses/`,
   },
-  {
-    id: 'marketing',
-    title: '마케팅 정보 수신 동의',
-    required: false,
-    content: `이벤트, 할인 등 마케팅 정보를 이메일 또는 앱 푸시로 받는 것에 동의합니다.`,
-  },
 ];
 
 function Terms() {
@@ -187,7 +181,7 @@ function Terms() {
 
       <div className="sub-content">
         <p className="sub-page-desc">
-          서비스 이용과 관련된 약관 및 개인정보처리방침입니다.
+          현재 서비스는 프로토타입입니다. 아래 약관·개인정보 문서는 검토 중인 초안이며, 동의를 받는 화면이 아닙니다.
         </p>
         <div className="terms-list">
           {TERMS.map((term) => (
@@ -198,12 +192,7 @@ function Terms() {
               >
                 <div className="terms-title-row">
                   <span className="terms-title">{term.title}</span>
-                  {term.required && (
-                    <span className="terms-required">필수</span>
-                  )}
-                  {!term.required && (
-                    <span className="terms-optional">선택</span>
-                  )}
+                  <span className="terms-optional">{term.id === 'photo-sources' ? '출처 안내' : '검토 중인 초안'}</span>
                 </div>
                 <ChevronDown
                   size={18}

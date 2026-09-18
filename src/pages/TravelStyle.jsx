@@ -1,35 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Footprints, Clock, Sparkles, Check } from 'lucide-react';
-import { readCourseConditions, saveCourseConditions } from '../lib/courseRecommendation';
+import { defaultConditions } from '../lib/travelPreferences';
+import PreferencesReady from '../components/PreferencesReady';
 import { usePreferences } from '../state/PreferencesProvider';
 import './ProfileSubPage.css';
 
-const WALKING_TO_PREFERENCE = {
-  '많이 걷기': 'high',
-  '적당히 걷기': 'moderate',
-  '최소 걷기': 'low',
-};
-
-const PREFERENCE_TO_WALKING = {
-  high: '많이 걷기',
-  moderate: '적당히 걷기',
-  low: '최소 걷기',
-};
-
-function TravelStyle() {
+function TravelStyleForm() {
   const navigate = useNavigate();
-  const { preferences, updatePreferences } = usePreferences();
+  const { preferences, courseConditions, saveTravelStyle, saving, storage } = usePreferences();
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [error, setError] = useState('');
 
   // 저장되어 있던 코스 조건 또는 전역 선호도를 기본값으로 로드
   const [form, setForm] = useState(() => {
-    const saved = readCourseConditions();
+    const saved = courseConditions ?? defaultConditions(preferences);
     return {
       duration: saved?.duration || '여유롭게 즐기기 (약 4~6시간)',
       walkingPreference:
         saved?.walkingPreference ||
-        PREFERENCE_TO_WALKING[preferences.walkingPreference] ||
         '적당히 걷기',
       taxiPreference: saved?.taxiPreference ?? (preferences.taxiMode === 'allowed'),
       atmosphere: saved?.atmosphere?.length
@@ -63,25 +52,13 @@ function TravelStyle() {
     });
   };
 
-  const handleSave = () => {
-    // 1. 코스 추천 조건 localStorage 저장 (Conditions.jsx와 동일 스토리지)
-    saveCourseConditions({
-      duration: form.duration,
-      walkingPreference: form.walkingPreference,
-      taxiPreference: form.taxiPreference,
-      atmosphere: form.atmosphere,
-    });
-
-    // 2. PreferencesProvider (전역 상태 및 길찾기 엔진) 반영
-    updatePreferences({
-      walkingPreference: WALKING_TO_PREFERENCE[form.walkingPreference] || 'moderate',
-      taxiMode: form.taxiPreference ? 'allowed' : 'discouraged',
-    });
-
-    setSavedSuccess(true);
-    setTimeout(() => {
-      navigate(-1);
-    }, 600);
+  const handleSave = async () => {
+    setError('');
+    setSavedSuccess(false);
+    try {
+      await saveTravelStyle(form);
+      setSavedSuccess(true);
+    } catch (reason) { setError(reason.message); }
   };
 
   return (
@@ -94,6 +71,7 @@ function TravelStyle() {
         <button
           className="sub-action-btn"
           onClick={handleSave}
+          disabled={saving}
           style={savedSuccess ? { color: '#087f5b', fontWeight: 800 } : {}}
         >
           {savedSuccess ? (
@@ -101,15 +79,20 @@ function TravelStyle() {
               <Check size={16} /> 저장됨
             </span>
           ) : (
-            '저장'
+            saving ? '저장 중…' : '저장'
           )}
         </button>
       </div>
 
       <div className="sub-content">
+        {error && <p role="alert" className="settings-error">{error}</p>}
+        {savedSuccess && <p role="status">{storage === 'account' ? '계정에 저장했습니다.' : '이 기기에 저장했습니다.'}</p>}
         <p className="sub-page-desc">
           여기서 설정한 값이 맞춤 코스 추천과 길찾기의 기본 조건으로 적용됩니다.
+          {storage === 'account' ? ' 저장하면 다른 기기에서도 사용할 수 있습니다.' : ' 이 브라우저에 저장됩니다.'}
         </p>
+
+        <fieldset className="settings-fields" disabled={saving} onChange={() => setSavedSuccess(false)} onClick={() => setSavedSuccess(false)}>
 
         {/* 선호 여행 시간 */}
         <div className="style-section">
@@ -198,9 +181,12 @@ function TravelStyle() {
             ))}
           </div>
         </div>
+        </fieldset>
       </div>
     </div>
   );
 }
 
-export default TravelStyle;
+export default function TravelStyle() {
+  return <PreferencesReady><TravelStyleForm /></PreferencesReady>;
+}

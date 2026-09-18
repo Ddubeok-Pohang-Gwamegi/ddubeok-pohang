@@ -94,6 +94,9 @@
 
 /* ── 콘텐츠 래퍼 ── */
 .wizard-content-wrapper {
+  border: 0;
+  margin: 0;
+  min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
   padding: 10px 24px 160px;

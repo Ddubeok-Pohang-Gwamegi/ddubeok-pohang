@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Clock, Footprints, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone, Navigation } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Plus, Check, X, Bus, RefreshCw, ImageOff, ExternalLink, Phone, Navigation } from 'lucide-react';
 import { getSpotById } from '../data/spots';
 import { applyVerifiedOpenLicenseImages, enrichTourSpotImages, loadTourSpotDetail, loadTourSpots, requiresOriginalImageAspect } from '../services/tourSpots';
 import {
@@ -299,19 +299,9 @@ function POIDetail() {
     : `📍 ${safeSpot.categoryLabel ?? '관광 스팟'}`;
   const typeBadgeClass = safeSpot.type === 'bus_stop' ? 'badge-bus' : 'badge-spot';
   const isApiSpot = safeSpot.type === 'api_spot';
-  const prototypeGallery = [
-    safeSpot.image,
-    'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&q=80&w=800',
-    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=800',
-    'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80&w=800',
-    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800',
-    'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80&w=800',
-  ];
   const galleryImages = safeSpot.gallery.length
     ? safeSpot.gallery
-    : isApiSpot
-      ? [safeSpot.image].filter(Boolean)
-      : prototypeGallery;
+    : [safeSpot.image].filter(Boolean);
   const infoUrl = /^https?:\/\//i.test(safeSpot.homepage ?? '') ? safeSpot.homepage : safeSpot.placeUrl;
   const hasOperationInfo = Object.values(safeSpot.operation).some(Boolean);
   const preserveImageAspect = requiresOriginalImageAspect(safeSpot);
@@ -538,38 +528,13 @@ function POIDetail() {
         )}
 
         {/* 뚜벅이 접근성 */}
-        {!isApiSpot && <div className="poi-section access-section">
+        {!isApiSpot && safeSpot.accessDesc && <div className="poi-section access-section">
           <div className="access-header">
-            <h2>뚜벅이 접근성</h2>
-            <div className="access-rating">
-              {[...Array(3)].map((_, i) => (
-                <Footprints 
-                  key={i} 
-                  size={18} 
-                  className={i < (safeSpot.accessibilityRating || 2) ? 'active' : 'inactive'} 
-                />
-              ))}
-            </div>
+            <h2>접근성 참고 정보</h2>
           </div>
-          <p className="poi-desc">{safeSpot.accessDesc || '접근성 정보가 준비 중입니다.'}</p>
+          <p className="poi-desc">{safeSpot.accessDesc}</p>
+          <p className="poi-desc">등록된 참고 정보입니다. 현재 이동 경로는 길찾기에서 확인해 주세요.</p>
         </div>}
-
-        {/* 다음 이동 수단 */}
-        {safeSpot.transit && (
-          <div className="poi-section transit-section">
-            <h2>다음 이동 수단</h2>
-            <div className={`transit-card transit-${safeSpot.transit.type}`}>
-              <div className="transit-card-header">
-                <strong>{safeSpot.transit.line}</strong>
-                <span className="transit-card-cost">{safeSpot.transit.cost}</span>
-              </div>
-              <p className="transit-card-detail">
-                소요 시간: {safeSpot.transit.duration}
-              </p>
-              <p className="transit-card-stop">{safeSpot.transit.stopName}</p>
-            </div>
-          </div>
-        )}
 
         {/* 길찾기 진입점 — 의도가 가장 강한 곳이라 최상단에 둔다 */}
         <button

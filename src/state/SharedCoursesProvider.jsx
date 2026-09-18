@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from '../lib/supabase';
 import { getEditorialCourses } from '../lib/editorialCourses';
 import { useAuth } from './AuthProvider';
+import { buildSharedCoursePayload, cleanSharedCoursePayload } from '../lib/sharedCoursePayload';
 
 const Context = createContext(null);
 
 export function SharedCoursesProvider({ children }) {
-  const { user } = useAuth();
+  const { user, displayName } = useAuth();
   const userId = user?.id;
   const [courses, setCourses] = useState([]);
   const editorialCourses = useMemo(() => getEditorialCourses(courses), [courses]);
@@ -38,7 +39,7 @@ export function SharedCoursesProvider({ children }) {
       const liked = new Set(mine.data.map((row) => row.course_id));
       const totals = new Map(counts.data.map((row) => [row.course_id, Number(row.like_count)]));
       setCourses(data.map((row) => ({
-        ...row.payload, id: row.id, title: row.name, description: row.description,
+        ...cleanSharedCoursePayload(row.payload, row.creator_id), id: row.id, title: row.name, description: row.description,
         creatorId: row.creator_id, sourceKey: row.source_key, isShared: true,
         author: row.creator_id ? row.profiles?.nickname || '뚜벅이 여행자' : '뚜벅포항',
         authorAvatar: null,
@@ -54,7 +55,11 @@ export function SharedCoursesProvider({ children }) {
     }
   }, [userId]);
 
-  useEffect(() => { refresh(); return () => { generation.current++; }; }, [refresh]);
+  useEffect(() => {
+    refresh();
+    const requestGeneration = generation;
+    return () => { requestGeneration.current += 1; };
+  }, [refresh, displayName]);
 
   const toggleLike = async (id) => {
     if (!userId) throw new Error('좋아요를 누르려면 먼저 로그인해 주세요.');
@@ -77,21 +82,11 @@ export function SharedCoursesProvider({ children }) {
 
   const publish = async (course) => {
     if (!userId) throw new Error('코스를 공개하려면 먼저 로그인해 주세요.');
-    if (!course.steps?.length) throw new Error('장소가 있는 코스만 공개할 수 있어요.');
-    const steps = course.steps.map((step, index) => ({
-      ...step, spotId: step.spotId || step.spot?.id, order: index + 1,
-    }));
-    const first = steps[0].spot;
-    const payload = {
-      title: course.title, steps, tags: ['유저코스'], spotsCount: steps.length,
-      duration: course.duration || '정보 없음', cost: '정보 없음',
-      walking: '정보 없음', difficulty: '보통', coverImage: first?.image || '',
-      mapCenter: first ? [first.lat, first.lng] : [36.035, 129.36], mapZoom: 13,
-    };
+    const payload = buildSharedCoursePayload(course);
     const { error: publishError } = await supabase.from('courses').upsert({
       creator_id: userId, source_key: course.id, name: course.title,
       description: '직접 담은 장소로 만든 포항 여행 코스입니다.',
-      payload, spot_count: steps.length, status: 'published', visibility: 'public',
+      payload, spot_count: payload.steps.length, status: 'published', visibility: 'public',
       published_at: new Date().toISOString(),
     }, { onConflict: 'creator_id,source_key', ignoreDuplicates: true });
     if (publishError) throw publishError;

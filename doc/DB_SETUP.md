@@ -195,6 +195,11 @@ https://ilkslxdtiaadcxqtfwdp.supabase.co/auth/v1/callback
 
 ## 6. 참고
 
+- 2026-09-18 P0·P1 반영: [release-readiness.md](./release-readiness.md)
+- 닉네임·선호 저장은 `20260918002000_profile_and_preferences.sql`의 RPC를 사용한다.
+  선호 저장 성공과 온보딩 완료를 원자적으로 처리하며, 클라이언트의 직접 완료 플래그 갱신은 허용하지 않는다.
+- 신규 설정 검증 SQL: `supabase/tests/profile_and_preferences.sql` (운영 연결 가능한 환경에서 실행, 시험 데이터 롤백).
+
 - 스키마 설계 배경: `../뚜벅포항 Supabase 데이터 스키마 기획안.md`
 - RLS 동작 확인: `npm run check:rls` (`scripts/check-rls.mjs`)
 - 외부 API 연결·배포: [API_SETUP.md](./API_SETUP.md)

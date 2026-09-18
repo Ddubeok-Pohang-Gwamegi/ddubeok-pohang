@@ -258,3 +258,10 @@ h1, h2, h3, h4, h5, h6 {
 
   /* 하단 내비게이션 공간은 전역 safe-area 변수로 동일하게 유지합니다. */
 }
+.page-loading {
+  min-height: 45vh;
+  display: grid;
+  place-items: center;
+  color: var(--text-light);
+  font-size: 0.95rem;
+}

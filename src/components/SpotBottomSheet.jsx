@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus, Navigation } from 'lucide-react';
+import { X, MapPin, Clock, ArrowRight, Plus, Navigation } from 'lucide-react';
 import { requiresOriginalImageAspect } from '../services/tourSpots';
 import './SpotBottomSheet.css';
 
@@ -8,7 +8,6 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
 
   if (!spot) return null;
 
-  const isLastSpot = !spot.transit;
   const detailUrl = `/poi/${spot.contentId ?? spot.id}`;
   const routeParams = new URLSearchParams();
   if (Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
@@ -16,9 +15,6 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
   }
   routeParams.set('toName', spot.name ?? '');
   const routeUrl = `/route?${routeParams.toString()}`;
-  const typeLabel = spot.type === 'bus_stop'
-    ? '🚌 버스 정류장'
-    : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
@@ -68,7 +64,7 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
 
           {/* 태그 */}
           <div className="sheet-tags">
-            {spot.tags.map((tag) => (
+            {(Array.isArray(spot.tags) ? spot.tags : []).map((tag) => (
               <span key={tag} className="sheet-tag">
                 #{tag}
               </span>
@@ -98,29 +94,6 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
               <Plus size={18} />
               <span>내 코스에 담기</span>
             </button>
-          )}
-
-          {/* 다음 이동 수단 */}
-          {!isLastSpot && (
-            <div className={`sheet-transit transit-${spot.transit.type}`}>
-              <div className="transit-icon">
-                {spot.transit.type === 'bus' ? (
-                  <Bus size={18} />
-                ) : (
-                  <Footprints size={18} />
-                )}
-              </div>
-              <div className="transit-detail">
-                <p className="transit-label">다음 이동</p>
-                <p className="transit-name">
-                  <strong>{spot.transit.line}</strong> ({spot.transit.duration})
-                </p>
-                <p className="transit-stop">{spot.transit.stopName}</p>
-              </div>
-              <div className="transit-cost-badge">
-                {spot.transit.cost}
-              </div>
-            </div>
           )}
 
           <div className="sheet-action-row">

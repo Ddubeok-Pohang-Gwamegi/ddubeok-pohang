@@ -805,6 +805,7 @@ export type Database = {
       }
       user_travel_preferences: {
         Row: {
+          budget_mode: string | null
           budget_preference: number | null
           created_at: string
           preferred_moods: string[]
@@ -813,8 +814,10 @@ export type Database = {
           updated_at: string
           user_id: string
           walking_preference: string | null
+          walk_speed: string
         }
         Insert: {
+          budget_mode?: string | null
           budget_preference?: number | null
           created_at?: string
           preferred_moods?: string[]
@@ -823,8 +826,10 @@ export type Database = {
           updated_at?: string
           user_id: string
           walking_preference?: string | null
+          walk_speed?: string
         }
         Update: {
+          budget_mode?: string | null
           budget_preference?: number | null
           created_at?: string
           preferred_moods?: string[]
@@ -833,6 +838,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           walking_preference?: string | null
+          walk_speed?: string
         }
         Relationships: [
           {
@@ -910,6 +916,19 @@ export type Database = {
       }
       has_role: { Args: { target_role: string }; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
+      save_my_travel_preferences: {
+        Args: {
+          p_expected_user_id: string
+          p_walking_preference: string
+          p_taxi_preference: string
+          p_budget_mode: string
+          p_walk_speed: string
+          p_travel_time_preference: number
+          p_preferred_moods: string[]
+        }
+        Returns: Json
+      }
+      set_my_nickname: { Args: { p_expected_user_id: string; p_nickname: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

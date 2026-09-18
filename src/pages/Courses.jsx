@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, Clock, Footprints, ChevronRight, Heart, Plus, Bookmark, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { getSpotById } from '../data/spots';
 import { loadTourSpots } from '../services/tourSpots';
-import { readCourseConditions, recommendCourses } from '../lib/courseRecommendation';
+import { recommendCourses } from '../lib/courseRecommendation';
+import { usePreferences } from '../state/PreferencesProvider';
 import { getEditorialCover } from '../lib/editorialCourses';
 import { getCourseStayDuration } from '../lib/editorialCourseTime.js';
 import { buildCourseBookmark, courseBookmarkId } from '../lib/savedCourseItems';
@@ -12,7 +13,7 @@ import { useSavedCourses } from '../state/SavedCoursesProvider';
 import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './Courses.css';
 
-const DEFAULT_COURSE_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=800';
+const DEFAULT_COURSE_IMAGE = '/images/course-placeholder.svg';
 const DEFAULT_AVATAR = '/favicon.svg';
 
 function getCourseTags(course) {
@@ -29,7 +30,7 @@ function Courses() {
   const { courses, editorialCourses, status, error, refresh, toggleLike: persistLike, busyIds } = useSharedCourses();
   const [tourSpots, setTourSpots] = useState([]);
   const { isSaved, saveCourse, removeCourse } = useSavedCourses();
-  const [conditions] = useState(readCourseConditions);
+  const { courseConditions: conditions } = usePreferences();
 
   const userCourses = useMemo(() => courses.filter((course) => !isEditorialCourse(course)), [courses]);
   const recommendations = useMemo(() => (
@@ -212,12 +213,12 @@ function Courses() {
                   <div className="course-details">
                     <div className="detail-item">
                       <Clock size={16} />
-                      <span>체류 {isEditorialCourse(course) ? getCourseStayDuration(course).label : course.duration}</span>
+                      <span>{isEditorialCourse(course) ? `체류 ${getCourseStayDuration(course).label}` : course.duration || '소요 시간 미등록'}</span>
                     </div>
-                    <div className="detail-item">
+                    {course.walking && <div className="detail-item">
                       <Footprints size={16} />
                       <span>{course.walking}</span>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               </Link>

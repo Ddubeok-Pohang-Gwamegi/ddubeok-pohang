@@ -54,7 +54,7 @@ function decodePlace(raw, nameRaw, tourSpots) {
 function RoutePlanner() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { preferences, updatePreferences } = usePreferences();
+  const { preferences, updatePreferences, status: preferencesStatus, storage: preferencesStorage, error: preferencesError, retry: retryPreferences } = usePreferences();
   const geolocation = useGeolocation();
 
   const [initialDeparture] = useState(() => resolveDepartureTime(searchParams.get('at')));
@@ -64,6 +64,7 @@ function RoutePlanner() {
   const [departureMode, setDepartureMode] = useState(initialDeparture.mode);
   const [departTime, setDepartTime] = useState(initialDeparture.value);
   const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
+  const [graphAttempt, setGraphAttempt] = useState(0);
   const [planState, setPlanState] = useState({ status: 'idle', cards: [] });
   const [showPrefsPanel, setShowPrefsPanel] = useState(false);
   const [initializedFromUrl, setInitializedFromUrl] = useState(false);
@@ -77,12 +78,13 @@ function RoutePlanner() {
   // ── 초기 로드: 관광지 목록(스팟ID 복원용) + 노선망 그래프 ──
   useEffect(() => {
     let cancelled = false;
+    setGraphState({ status: 'loading', graph: null, isDemo: false });
     loadTourSpots().then((payload) => { if (!cancelled) setTourSpots(payload.spots ?? []); }).catch(() => {});
     loadTransitGraph()
       .then(({ graph, isDemo }) => { if (!cancelled) setGraphState({ status: 'ready', graph, isDemo }); })
       .catch(() => { if (!cancelled) setGraphState({ status: 'error', graph: null, isDemo: false }); });
     return () => { cancelled = true; };
-  }, []);
+  }, [graphAttempt]);
 
   // ── URL(from/to/at)에서 최초 1회 상태 복원 ──
   useEffect(() => {
@@ -437,7 +439,10 @@ function RoutePlanner() {
         </div>
 
         {showPrefsPanel && (
-          <div className="route-prefs-panel">
+          <fieldset className="route-prefs-panel" disabled={preferencesStatus === 'loading'} style={{ margin: 0, minWidth: 0, border: 0 }}>
+            {preferencesStatus === 'loading' && <p role="status">계정의 여행 스타일을 불러오는 중이에요…</p>}
+            {preferencesError && <p role="alert">{preferencesError} <button type="button" onClick={retryPreferences}>다시 시도</button></p>}
+            {preferencesStorage === 'account' && <p>여기서 바꾼 조건은 이번 이용에 적용됩니다. 기본 설정은 여행 스타일에서 저장해 주세요.</p>}
             <div className="route-prefs-row">
               <span className="route-prefs-row-label">걷기 선호</span>
               <div className="route-prefs-chip-group">
@@ -490,7 +495,7 @@ function RoutePlanner() {
                 onChange={(walkSpeed) => updatePreferences({ walkSpeed })}
               />
             </div>
-          </div>
+          </fieldset>
         )}
       </div>
 
@@ -501,13 +506,14 @@ function RoutePlanner() {
       )}
 
       <div className="route-planner-results">
-        {graphState.isDemo && origin && destination && (
-          <p className="route-demo-banner">
-            ⚠️ 실제 노선망이 아직 없어 데모 노선망으로 안내하고 있어요 (노선망 크롤링 대기 중).
-          </p>
-        )}
-
-        {!origin || !destination ? (
+        {graphState.status === 'error' ? (
+          <div className="route-planner-empty" role="alert">
+            <p>길찾기 데이터를 불러오지 못했습니다. 연결 상태를 확인해 주세요.</p>
+            <button type="button" className="btn btn-outline" onClick={() => setGraphAttempt((value) => value + 1)}>다시 시도</button>
+          </div>
+        ) : graphState.status === 'loading' ? (
+          <p className="route-planner-empty" role="status">길찾기 데이터를 불러오는 중이에요…</p>
+        ) : !origin || !destination ? (
           <p className="route-planner-empty">출발지와 도착지를 입력하면 경로를 찾아드려요.</p>
         ) : planState.status === 'empty' ? (
           <p className="route-planner-empty">이 조건으로는 경로를 찾지 못했어요. 걷기 선호나 택시 허용을 바꿔보세요.</p>

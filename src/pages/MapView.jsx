@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
-import { Bus, Footprints, MapPin, ChevronDown, ChevronsUp, ChevronsDown, X, ListOrdered, Edit2, Trash2, AlertTriangle, Navigation, ArrowLeft, ArrowUp, ArrowDown, Plus, Search } from 'lucide-react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { Bus, Footprints, MapPin, ChevronDown, ChevronsUp, ChevronsDown, X, ListOrdered, Edit2, Trash2, AlertTriangle, Navigation, ArrowLeft, ArrowUp, ArrowDown, Search } from 'lucide-react';
 
-import { ALL_SPOTS, getSpotById } from '../data/spots';
+import { getSpotById } from '../data/spots';
 import { loadTourSpots, resetTourSpotsCache } from '../services/tourSpots';
 import { loadTransitGraph } from '../services/transitGraph';
 import { computeAccessibility, buildWeights, planCandidates, WALK_PROFILES } from '../lib/routing/index.js';
@@ -23,14 +19,6 @@ import { useAuth } from '../state/AuthProvider';
 import { useSpotDiscovery } from '../state/spotDiscoveryContext';
 import SpotVisitCandidatePanel from '../features/spotDiscovery/components/SpotVisitCandidatePanel';
 import './MapView.css';
-
-// ─── Leaflet 기본 마커 이미지 경로 버그 수정 ───
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-});
 
 const CATEGORY_FILTERS = [
   { id: 'all', label: '전체', variants: ['hub', 'general', 'food', 'leisure', 'lodging', 'support'] },
@@ -80,45 +68,6 @@ function getMarkerPresentation(spot) {
   if (spot.spotRole === 'general_spot') return { variant: 'general', symbol: '📍' };
   return { variant: 'support', symbol: 'ℹ️' };
 }
-// ─── 커스텀 마커 아이콘 ───
-function createMarkerIcon(label, type, isActive, isCourseMode) {
-  const activeClass = isActive ? 'active' : '';
-  const dimClass = isCourseMode && !isActive ? 'dimmed' : '';
-
-  const html = `
-    <div class="custom-marker ${activeClass} ${dimClass} marker-${type}">
-      <div class="marker-pulse ${isActive ? 'pulse-active' : ''}"></div>
-      <div class="marker-body">
-        <span class="marker-order">${type === 'bus_stop' || type === 'transport_hub' ? '🚌' : type === 'food' ? '🍽️' : type === 'lodging' ? '🛏️' : type === 'leisure_facility' ? '🎢' : label}</span>
-      </div>
-      <div class="marker-tip"></div>
-    </div>
-  `;
-
-  return L.divIcon({
-    html,
-    className: '',
-    iconSize: [40, 48],
-    iconAnchor: [20, 48],
-    popupAnchor: [0, -48],
-  });
-}
-
-// ─── 지도 flyTo 헬퍼 ───
-function MapFlyTo({ target }) {
-  const map = useMap();
-  useEffect(() => {
-    if (target) {
-      if (target.center) {
-        map.flyTo(target.center, target.zoom ?? 13, { duration: 1.2 });
-      } else {
-        map.flyTo([target.lat, target.lng], 15, { duration: 1.0 });
-      }
-    }
-  }, [target, map]);
-  return null;
-}
-
 // ─── 메인 컴포넌트 ───
 function MapView() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -187,6 +136,7 @@ function MapView() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [tourSpots, setTourSpots] = useState([]);
   const [tourStatus, setTourStatus] = useState('loading');
+  const [tourSource, setTourSource] = useState('live');
   const [tourLoadRetry, setTourLoadRetry] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -234,6 +184,7 @@ function MapView() {
         const spots = payload.spots ?? [];
         setTourSpots(spots);
         setTourStatus(spots.length > 0 ? 'ready' : 'error');
+        setTourSource(payload.source === 'fallback' ? 'fallback' : 'live');
       })
       .catch(() => {
         if (cancelled) return;
@@ -331,7 +282,7 @@ function MapView() {
     return map;
   }, [transitGraph, courseSteps]);
 
-  // ── 구간별 실제 도보/택시/버스 비교 (TODO(mock) 대체) ──
+  // ── 구간별 실제 도보/택시/버스 비교 ──
   // 이전 정류장이 아니라 "코스의 이전 스팟"을 기준으로, 실제 라우팅 코어로 계산한다.
   useEffect(() => {
     if (!transitGraph || courseSteps.length < 2) {
@@ -375,15 +326,7 @@ function MapView() {
     () => courseSteps.map((s) => [s.spot.lat, s.spot.lng]),
     [courseSteps],
   );
-  const polylineOptions = {
-    color: '#0055d4',
-    weight: 3.5,
-    dashArray: '8, 6',
-    opacity: 0.75,
-  };
-
-  const handleSpotClick = (spot, stepInfo = null, moveMap = true) => {
-
+  const handleSpotClick = useCallback((spot, stepInfo = null, moveMap = true) => {
     const selectionRequest = spotSelectionRequestRef.current + 1;
     spotSelectionRequestRef.current = selectionRequest;
     setShowCourseDropdown(false);
@@ -405,7 +348,7 @@ function MapView() {
     }
 
     openSpot();
-  };
+  }, []);
 
   const handleCourseSelect = (courseId) => {
     if (courseId === null) {
@@ -739,6 +682,18 @@ function MapView() {
             )}
           </div>
         </div>
+
+        {tourStatus === 'ready' && tourSource === 'fallback' && (
+          <p className="map-data-source" role="status">저장된 관광 정보를 표시하고 있어요.</p>
+        )}
+        {tourStatus === 'error' && (
+          <div className="map-data-source is-error" role="alert">
+            <span>관광지 정보를 불러오지 못했습니다.</span>
+            <button type="button" onClick={() => setTourLoadRetry((value) => value + 1)}>
+              다시 시도
+            </button>
+          </div>
+        )}
 
         <div className={`live-location-controls ${spotDiscovery.isActive ? 'is-tracking' : ''}`}>
           <button
@@ -1152,7 +1107,7 @@ function MapView() {
                   </div>
 
                   {/* 이동 수단 */}
-                  {stepInfo.transit && (
+                  {stepInfo.transit && selectedCourse?.type !== 'saved' && (
                     <div className={`timeline-transit ${stepInfo.transit.type}`}>
                       {stepInfo.transit.type === 'bus' ? (
                         <Bus size={20} />
@@ -1160,6 +1115,7 @@ function MapView() {
                         <Footprints size={20} />
                       )}
                       <div className="transit-info">
+                        <p>코스 작성 시 등록된 이동 정보 · 실제 길찾기로 확인해 주세요.</p>
                         <p>
                           <strong>{stepInfo.transit.line}</strong> ({stepInfo.transit.duration})
                         </p>
