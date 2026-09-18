@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { normalizeSavedCourse, todayString } from '../lib/savedCourseItems';
 import { customCourseKey, sameCourseStops } from '../lib/courseIdentity';
 import { useAuth } from './AuthProvider';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
 
 // 이전 버전(MapView 직접 저장)과 같은 키를 써서 기존 비회원 데이터를 그대로 이어받는다.
 const STORAGE_KEY = 'savedCourses';
@@ -69,6 +70,7 @@ export function SavedCoursesProvider({ children }) {
         .select('course_key, payload').eq('user_id', userId);
       if (cancelled) return;
       if (existingResult.error) {
+        reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
         console.warn('[saved-courses] 계정 코스를 불러오지 못했습니다:', existingResult.error.message);
         setSyncing(false);
         return;
@@ -101,6 +103,7 @@ export function SavedCoursesProvider({ children }) {
           });
         if (cancelled) return;
         if (error) {
+          reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
           console.warn(
             isMissingTable(error)
               ? '[saved-courses] saved_courses 테이블이 없어 기기에 저장합니다. 마이그레이션을 적용하세요.'
@@ -120,6 +123,7 @@ export function SavedCoursesProvider({ children }) {
       setSyncing(false);
 
       if (error) {
+        reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
         console.warn('[saved-courses] 저장한 코스를 불러오지 못했습니다:', error.message);
         return;
       }
@@ -157,7 +161,10 @@ export function SavedCoursesProvider({ children }) {
       if (useRemote) {
         const { data, error } = await supabase.from(TABLE)
           .select('course_key, payload').eq('user_id', userId);
-        if (error) throw error;
+        if (error) {
+          reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
+          throw error;
+        }
         if (data.some((row) => sameCourseStops(row.payload, item))) {
           throw new Error('같은 장소와 방문 순서의 코스가 이미 저장돼 있습니다.');
         }
@@ -173,7 +180,10 @@ export function SavedCoursesProvider({ children }) {
       .from(TABLE)
       .upsert(toRow(userId, item), { onConflict: 'user_id,course_key', ignoreDuplicates: true })
       .select('course_key');
-    if (error) throw error;
+    if (error) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
+      throw error;
+    }
     if (item.kind === 'custom' && !data?.length) {
       throw new Error('같은 장소와 방문 순서의 코스가 이미 저장돼 있습니다.');
     }
@@ -193,6 +203,7 @@ export function SavedCoursesProvider({ children }) {
       .eq('course_key', id);
     if (error) {
       if (removed) setItems((prev) => [removed, ...prev]);
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SAVED_COURSES_FAILED);
       throw error;
     }
   }, [items, useRemote, userId]);

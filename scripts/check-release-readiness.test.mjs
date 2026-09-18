@@ -5,6 +5,7 @@ import { GUEST_DATA_KEYS, clearGuestData, saveGuestTravelSettings } from '../src
 import { defaultConditions, normalizePreferences, prepareTravelPreferences, travelPreferencesFromRow, validateNickname, applyPreferencePatch } from '../src/lib/travelPreferences.js';
 import { buildSharedCoursePayload, cleanSharedCoursePayload } from '../src/lib/sharedCoursePayload.js';
 import { loadTransitGraph } from '../src/services/transitGraph.js';
+import { POST as recordOperationalEvent } from '../api/operational-event.js';
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -141,4 +142,41 @@ test('transit HTTP/network/JSON/empty errors never return demo routes and retry 
     assert.ok(first.graph.stops.length > 100);
     assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('operational logging accepts only known anonymous event codes', async () => {
+  const originalInfo = console.info;
+  const entries = [];
+  console.info = (message) => entries.push(JSON.parse(message));
+  try {
+    const accepted = await recordOperationalEvent(new Request('https://example.test/api/operational-event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'transit_graph_load_failed' }),
+    }));
+    assert.equal(accepted.status, 204);
+    assert.deepEqual(entries, [{ type: 'operational_event', event: 'transit_graph_load_failed', release: 'local' }]);
+
+    for (const body of [
+      { event: 'unknown_error' },
+      { event: 'tour_spots_live_failed', coordinates: [36, 129] },
+      { event: 'supabase_auth_failed', message: 'token=secret' },
+    ]) {
+      const rejected = await recordOperationalEvent(new Request('https://example.test/api/operational-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }));
+      assert.equal(rejected.status, 400);
+    }
+    const wrongContentType = await recordOperationalEvent(new Request('https://example.test/api/operational-event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ event: 'transit_graph_load_failed' }),
+    }));
+    assert.equal(wrongContentType.status, 415);
+    assert.equal(entries.length, 1);
+  } finally {
+    console.info = originalInfo;
+  }
 });

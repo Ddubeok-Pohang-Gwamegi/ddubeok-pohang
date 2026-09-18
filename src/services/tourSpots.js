@@ -1,4 +1,5 @@
 import { getVerifiedOpenLicenseImage } from '../data/verifiedOpenLicenseImages';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
 
 let listRequest;
 let fallbackDetailsRequest;
@@ -89,6 +90,7 @@ async function requestTourSpots() {
     const payload = await fetchJson('/api/tour-spots');
     return validateList(payload);
   } catch (apiError) {
+    reportOperationalEvent(OPERATIONAL_EVENTS.TOUR_SPOTS_LIVE_FAILED);
     console.warn('[tourSpots] Live API failed, falling back to static JSON:', apiError.message);
   }
 
@@ -97,6 +99,7 @@ async function requestTourSpots() {
     const payload = await fetchJson('/data/pohang-tour-spots.json');
     return { ...validateList(payload), source: 'fallback' };
   } catch (fallbackError) {
+    reportOperationalEvent(OPERATIONAL_EVENTS.TOUR_SPOTS_FALLBACK_FAILED);
     console.error('[tourSpots] Fallback JSON also failed:', fallbackError.message);
     throw fallbackError;
   }
@@ -138,6 +141,7 @@ export async function loadTourSpotDetail(contentId, options = {}) {
     if (!payload?.spot) throw new Error('Invalid tour spot detail response');
     detailPayload = payload;
   } catch {
+    reportOperationalEvent(OPERATIONAL_EVENTS.TOUR_SPOT_DETAIL_LIVE_FAILED);
     const fallback = await loadFallbackDetails();
     const spot = fallback?.details?.[String(contentId)];
     if (!spot) throw new Error('Tour spot detail not found');

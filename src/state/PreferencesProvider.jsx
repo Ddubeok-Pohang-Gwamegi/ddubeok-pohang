@@ -4,6 +4,7 @@ import { useAuth } from './AuthProvider';
 import { readCourseConditions } from '../lib/courseRecommendation';
 import { saveGuestTravelSettings } from '../lib/guestData';
 import { DEFAULT_PREFERENCES, normalizePreferences, prepareTravelPreferences, travelPreferencesFromRow, applyPreferencePatch } from '../lib/travelPreferences';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
 export { normalizePreferences, PREFERENCE_OPTIONS } from '../lib/travelPreferences';
 
 const STORAGE_KEY = 'ddubeok.preferences.v1';
@@ -43,7 +44,11 @@ function ScopedPreferences({ children, userId, authLoading }) {
         setSettings(travelPreferencesFromRow(data) ?? readGuest());
         setStatus('ready');
       } catch {
-        if (!cancelled) { setError('여행 스타일을 불러오지 못했습니다. 다시 시도해 주세요.'); setStatus('error'); }
+        if (!cancelled) {
+          reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_PREFERENCES_FAILED);
+          setError('여행 스타일을 불러오지 못했습니다. 다시 시도해 주세요.');
+          setStatus('error');
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -70,7 +75,10 @@ function ScopedPreferences({ children, userId, authLoading }) {
       if (userId) {
         if (!supabase) throw new Error('계정에 저장할 수 없습니다. 잠시 후 다시 시도해 주세요.');
         const { error: saveError } = await supabase.rpc('save_my_travel_preferences', { ...next.args, p_expected_user_id: userId });
-        if (saveError) throw new Error('계정에 저장하지 못했습니다. 입력값을 유지했으니 다시 시도해 주세요.', { cause: saveError });
+        if (saveError) {
+          reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_PREFERENCES_FAILED);
+          throw new Error('계정에 저장하지 못했습니다. 입력값을 유지했으니 다시 시도해 주세요.', { cause: saveError });
+        }
       } else {
         try {
           saveGuestTravelSettings(window.localStorage, next);

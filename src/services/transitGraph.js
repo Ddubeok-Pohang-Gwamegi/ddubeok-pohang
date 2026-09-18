@@ -6,6 +6,7 @@
  * 없거나 손상됐으면 오류를 반환한다. 데모 그래프는 테스트에서만 사용한다.
  */
 import { hydrateGraph } from '../lib/routing/graph.js';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry.js';
 
 let graphRequest;
 
@@ -24,6 +25,7 @@ async function requestGraph() {
     }
     return { graph: hydrateGraph(raw), isDemo: false };
   } catch (error) {
+    reportOperationalEvent(OPERATIONAL_EVENTS.TRANSIT_GRAPH_LOAD_FAILED);
     throw new Error('길찾기 데이터를 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.', { cause: error });
   } finally {
     clearTimeout(timeout);

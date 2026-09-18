@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { getEditorialCourses } from '../lib/editorialCourses';
 import { useAuth } from './AuthProvider';
 import { buildSharedCoursePayload, cleanSharedCoursePayload } from '../lib/sharedCoursePayload';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
 
 const Context = createContext(null);
 
@@ -49,6 +50,7 @@ export function SharedCoursesProvider({ children }) {
       setStatus('ready');
     } catch (reason) {
       if (version !== generation.current) return;
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SHARED_COURSES_FAILED);
       setCourses([]);
       setError(reason.message);
       setStatus('error');
@@ -72,7 +74,10 @@ export function SharedCoursesProvider({ children }) {
       const result = course.isLiked
         ? await supabase.from('course_likes').delete().eq('course_id', id).eq('user_id', userId)
         : await supabase.from('course_likes').upsert({ course_id: id, user_id: userId }, { onConflict: 'course_id,user_id', ignoreDuplicates: true });
-      if (result.error) throw result.error;
+      if (result.error) {
+        reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SHARED_COURSES_FAILED);
+        throw result.error;
+      }
       await refresh();
     } finally {
       locks.current.delete(id);
@@ -89,7 +94,10 @@ export function SharedCoursesProvider({ children }) {
       payload, spot_count: payload.steps.length, status: 'published', visibility: 'public',
       published_at: new Date().toISOString(),
     }, { onConflict: 'creator_id,source_key', ignoreDuplicates: true });
-    if (publishError) throw publishError;
+    if (publishError) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_SHARED_COURSES_FAILED);
+      throw publishError;
+    }
     await refresh();
   };
 

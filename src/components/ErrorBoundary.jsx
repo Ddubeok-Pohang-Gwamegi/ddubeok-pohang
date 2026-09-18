@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -19,6 +20,7 @@ class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    reportOperationalEvent(OPERATIONAL_EVENTS.APP_RENDER_FAILED);
     console.error('App render failed', error, errorInfo);
   }
 

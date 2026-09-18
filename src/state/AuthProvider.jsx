@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { validateNickname } from '../lib/travelPreferences';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
 
 const AuthContext = createContext(null);
 
@@ -32,6 +33,7 @@ export function AuthProvider({ children }) {
       setSession(initial.session);
       setLoading(false);
     }).catch(() => {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_AUTH_FAILED);
       if (active && !receivedAuthEvent) setLoading(false);
     });
     return () => { active = false; data.subscription.unsubscribe(); };
@@ -61,6 +63,7 @@ export function AuthProvider({ children }) {
       return data ?? null;
     } catch (error) {
       if (requestId === profileRequestRef.current) {
+        reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_PROFILE_FAILED);
         console.warn('[auth] 프로필 조회 실패:', error.message);
         setProfileStatus('error');
       }
@@ -84,7 +87,10 @@ export function AuthProvider({ children }) {
     const nickname = validateNickname(value);
     const version = ++profileRequestRef.current;
     const { data, error } = await supabase.rpc('set_my_nickname', { p_expected_user_id: userId, p_nickname: nickname });
-    if (error) throw new Error('닉네임을 저장하지 못했습니다. 다시 시도해 주세요.', { cause: error });
+    if (error) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_PROFILE_FAILED);
+      throw new Error('닉네임을 저장하지 못했습니다. 다시 시도해 주세요.', { cause: error });
+    }
     if (version !== profileRequestRef.current || data?.id !== userId) {
       throw new Error('계정 정보가 변경되었습니다. 새로고침 후 저장 결과를 확인해 주세요.');
     }
@@ -103,13 +109,19 @@ export function AuthProvider({ children }) {
         queryParams: { prompt: 'select_account' },
       },
     });
-    if (error) throw error;
+    if (error) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_AUTH_FAILED);
+      throw error;
+    }
   }, []);
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    if (error) {
+      reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_AUTH_FAILED);
+      throw error;
+    }
   }, []);
 
   const value = useMemo(() => {
