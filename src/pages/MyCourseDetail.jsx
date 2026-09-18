@@ -7,6 +7,7 @@ import { useSavedCourses } from '../state/SavedCoursesProvider';
 import { useSharedCourses } from '../state/SharedCoursesProvider';
 import { buildPublicationSnapshot, hasPublicationSnapshotChanged } from '../lib/sharedCoursePayload';
 import { goBackOr } from '../lib/navigation';
+import './ProfileSubPage.css';
 import './MyCourseDetail.css';
 
 const DEFAULT_DESCRIPTION = '직접 담은 장소로 만든 포항 여행 코스입니다.';
@@ -15,7 +16,7 @@ function MyCourseDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isLoggedIn, user } = useAuth();
-  const { savedCourses, updateCourse, removeCourse } = useSavedCourses();
+  const { savedCourses, updateCourse, removeCourse, syncing, error: storageError, retry } = useSavedCourses();
   const { courses, publish, updatePublication, unpublish } = useSharedCourses();
   const course = savedCourses.find((item) => item.kind === 'custom' && String(item.id) === String(id));
   const publication = useMemo(() => courses.find((item) => (
@@ -48,7 +49,11 @@ function MyCourseDetail() {
           <button className="sub-back-btn" onClick={goBack} aria-label="내가 담은 코스로 돌아가기"><ArrowLeft size={22} /></button>
           <h1>내 코스 상세</h1><div />
         </div>
-        <div className="my-course-empty"><p>코스를 찾을 수 없어요.</p><button onClick={() => navigate('/profile/my-courses', { replace: true })}>내가 담은 코스로 돌아가기</button></div>
+        <div className="my-course-empty">
+          <p role={storageError ? 'alert' : 'status'}>{syncing ? '저장한 코스를 불러오는 중이에요…' : storageError ? '저장한 코스를 불러오지 못했어요.' : '코스를 찾을 수 없어요.'}</p>
+          {storageError && <button onClick={retry}>다시 불러오기</button>}
+          <button onClick={() => navigate('/profile/my-courses', { replace: true })}>내가 담은 코스로 돌아가기</button>
+        </div>
       </div>
     );
   }

@@ -21,7 +21,7 @@ function MyCourses() {
   const navigate = useNavigate();
   const { isLoggedIn, user } = useAuth();
   const { courses, refresh: refreshSharedCourses } = useSharedCourses();
-  const { savedCourses, removeCourse, storage, syncing } = useSavedCourses();
+  const { savedCourses, removeCourse, storage, syncing, error: storageError, retry } = useSavedCourses();
   const publishedCourseFor = (course) => courses.find((published) => (
     published.creatorId === user?.id && published.sourceKey === course.id
   )) ?? null;
@@ -95,7 +95,13 @@ function MyCourses() {
       <div className="sub-content">
         <p className={`saved-storage-note ${storage}`}>{storageNote}</p>
 
-        {savedCourses.length === 0 ? (
+        {storageError ? (
+          <div className="empty-state" role="alert">
+            <p>저장한 코스를 불러오지 못했어요.</p>
+            <p>{storageError}</p>
+            <button className="empty-cta" onClick={retry}>다시 불러오기</button>
+          </div>
+        ) : syncing ? <p role="status">저장한 코스를 불러오는 중이에요…</p> : savedCourses.length === 0 ? (
           <div className="empty-state">
             <p className="empty-icon">📍</p>
             <p className="empty-title">아직 담은 코스가 없어요</p>
