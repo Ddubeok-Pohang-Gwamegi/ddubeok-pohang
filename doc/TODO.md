@@ -1,5 +1,7 @@
 # 뚜벅포항 길찾기 — 구현 TODO
 
+> 이 목록은 과거 구현 단계의 기록입니다. 선호 연동·경관 특징 등 후속 구현을 모두 반영하지 않습니다. 현재 우선순위와 검증 결과는 [2026-09-19 점검 결과](./release-status-2026-09-19.md)를 확인하세요.
+
 > 기준 문서: `history.md`, `plan.md`, 아키텍처 아티팩트 https://claude.ai/code/artifact/7b431db2-d666-4b04-af8f-a7fd6e5a6c76
 > 현재 상태(2026-08-13 갱신): 실노선 그래프 + Phase 3 UI + Phase 4 실시간 도착·차량 위치 연동 완료, 91개 테스트 통과. 세부 구현은 [realtime-bus.md](./realtime-bus.md) 참고.
 

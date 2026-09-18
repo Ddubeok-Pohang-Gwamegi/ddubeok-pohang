@@ -8,8 +8,11 @@
 - 설치: `npm ci`
 - 개발 서버: `npm run dev`
 - 배포 전 전체 검사: `npm run check:release`
+- 기본 Node가 24라면: `npm exec --yes --package=node@22 -- node scripts/check-release.mjs`
 
 ## 프로젝트 문서
+
+- [최신 점검 및 남은 작업 (2026-09-19)](./doc/release-status-2026-09-19.md)
 
 - [실시간 포항 버스 연동 구현 기록](./doc/realtime-bus.md)
 - [API 연결·Vercel 배포 안내](./doc/API_SETUP.md)

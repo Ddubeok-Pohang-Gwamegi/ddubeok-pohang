@@ -4,6 +4,8 @@
 
 ## 환경 설정과 검증
 
+- [release-status-2026-09-19.md](./release-status-2026-09-19.md): 최신 코드 보완·운영 DB 검증·남은 작업
+
 - [API_SETUP.md](./API_SETUP.md): API 연결과 배포 설정
 - [DB_SETUP.md](./DB_SETUP.md): Supabase 설정
 - [release-operations.md](./release-operations.md): 배포·운영 확인 절차
