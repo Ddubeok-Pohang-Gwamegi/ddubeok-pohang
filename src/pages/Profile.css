@@ -218,11 +218,15 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 14px 16px;
   background: var(--white);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   height: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 .traveler-badge.clickable {
@@ -234,6 +238,23 @@
   box-shadow: var(--shadow-md);
   border-color: rgba(0, 85, 212, 0.2);
   }
+}
+
+.traveler-badge.disabled {
+  cursor: not-allowed;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  opacity: 0.72;
+}
+
+.traveler-badge.disabled .badge-icon {
+  filter: grayscale(1);
+}
+
+.traveler-badge.disabled .badge-title strong,
+.traveler-badge.disabled .badge-xp-next,
+.traveler-badge.disabled .badge-stars {
+  color: var(--text-light);
 }
 
 .badge-icon {

@@ -58,11 +58,12 @@ function ScrollToTop() {
 function AppShell() {
   const location = useLocation();
   const routeKey = `${location.pathname}${location.search}`;
+  const isRouteDetail = location.pathname.startsWith('/route/plan/');
 
   return (
     <div className="app-container">
       <ScrollToTop />
-      <main className="main-content">
+      <main className={`main-content ${isRouteDetail ? 'without-bottom-nav' : ''}`}>
         <ErrorBoundary resetKey={routeKey}>
           <Suspense fallback={<PageLoading />}>
           <Routes location={location}>
@@ -88,7 +89,7 @@ function AppShell() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <BottomNav />
+      {!isRouteDetail && <BottomNav />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { LOCATION_TERMS, PRIVACY_POLICY, SERVICE_TERMS } from '../content/legalDocuments';
 import './ProfileSubPage.css';
 
 const TERMS = [
@@ -8,25 +9,19 @@ const TERMS = [
     id: 'service',
     title: '서비스 이용약관',
     required: true,
-    content: `제1조 (목적)\n이 약관은 뚜벅포항 서비스(이하 "서비스")의 이용 조건 및 절차, 회사와 이용자의 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.\n\n제2조 (정의)\n"서비스"란 회사가 제공하는 뚜벅이 여행 코스 추천 서비스를 의미합니다.\n\n이 문서는 검토 중인 초안입니다. 운영 주체와 이용 조건이 확정되면 정식 약관을 안내합니다.`,
+    content: SERVICE_TERMS,
   },
   {
     id: 'privacy',
     title: '개인정보처리방침',
     required: true,
-    content: `뚜벅포항은 이용자의 개인정보를 중요시하며, 정보통신망 이용촉진 및 정보보호에 관한 법률을 준수합니다.\n\n1. 수집하는 개인정보 항목\n이메일, 닉네임, 서비스 이용 기록 등\n\n이 문서는 검토 중인 초안입니다. 개인정보 보호 담당자, 문의처, 보유 기간 등은 정식 방침 확정 시 안내합니다.`,
+    content: PRIVACY_POLICY,
   },
   {
     id: 'location',
     title: '위치정보 이용약관',
     required: false,
-    content: `위치정보는 현재 위치 표시, 주변 스팟 안내, 이동 경로상의 방문 인증 후보 확인에 활용됩니다.
-
-스팟 발견 기능은 로그인 사용자가 지도에서 직접 시작한 동안에만 위치를 수집합니다. 인증 검증을 위해 위도·경도, 정확도, 관측 시각 등의 원시 위치 기록을 서버에 임시 저장할 수 있으며, 인증 완료 후 삭제하거나 완료되지 않은 세션은 최대 24시간 보관합니다.
-
-장기 보관하는 정보는 인증된 스팟, 인증 시각, 최소 검증 정보와 지급된 경험치 내역입니다. 사용자는 지도에서 언제든 스팟 발견을 중지할 수 있습니다. 브라우저의 백그라운드 또는 화면 잠금 상태에서는 위치 수집이 지속되지 않을 수 있습니다.
-
-이 문서는 검토 중인 초안입니다. 위치정보 관련 운영 절차를 확인한 후 정식 약관을 안내합니다.`,
+    content: LOCATION_TERMS,
   },
   {
     id: 'photo-sources',
@@ -172,7 +167,7 @@ function Terms() {
   return (
     <div className="sub-page">
       <div className="sub-header">
-        <button className="sub-back-btn" onClick={() => navigate(-1)}>
+        <button type="button" className="sub-back-btn" onClick={() => navigate(-1)} aria-label="뒤로 가기">
           <ArrowLeft size={22} />
         </button>
         <h1>약관 및 개인정보</h1>
@@ -181,18 +176,21 @@ function Terms() {
 
       <div className="sub-content">
         <p className="sub-page-desc">
-          현재 서비스는 프로토타입입니다. 아래 약관·개인정보 문서는 검토 중인 초안이며, 동의를 받는 화면이 아닙니다.
+          이 프로젝트는 공모전 제출용 프로토타입으로 현재 실제 운영 중인 서비스가 아닙니다. 정식 서비스로 전환할 경우 운영자·연락처·서버 운영 정보를 확정하고 문서를 보완합니다.
         </p>
         <div className="terms-list">
           {TERMS.map((term) => (
             <div key={term.id} className="terms-item">
               <button
+                type="button"
                 className="terms-header"
                 onClick={() => setOpenId(openId === term.id ? null : term.id)}
+                aria-expanded={openId === term.id}
+                aria-controls={`terms-content-${term.id}`}
               >
                 <div className="terms-title-row">
                   <span className="terms-title">{term.title}</span>
-                  <span className="terms-optional">{term.id === 'photo-sources' ? '출처 안내' : '검토 중인 초안'}</span>
+                  <span className="terms-optional">{term.id === 'photo-sources' ? '출처 안내' : '정식 운영 전 보완'}</span>
                 </div>
                 <ChevronDown
                   size={18}
@@ -200,7 +198,7 @@ function Terms() {
                 />
               </button>
               {openId === term.id && (
-                <div className="terms-content">
+                <div id={`terms-content-${term.id}`} className="terms-content">
                   <p>{term.content}</p>
                 </div>
               )}

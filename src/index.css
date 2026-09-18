@@ -146,6 +146,10 @@ button:disabled,
   overscroll-behavior-y: contain; /* 내부 스크롤 시 바운스 제한 */
 }
 
+.main-content.without-bottom-nav {
+  padding-bottom: 0;
+}
+
 /* Buttons */
 .btn {
   display: inline-block;

@@ -7,12 +7,44 @@
   --route-good: #147257;
 }
 
+.route-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--header-control-size);
+  height: var(--header-control-size);
+  flex: none;
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-dark);
+}
+
+.route-planner-empty {
+  text-align: center;
+  color: var(--text-light);
+  font-size: 14px;
+  padding: 40px 16px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── ConfidenceBadge ───────────────────────────────────────── */
 .confidence-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-light);
 }
@@ -49,10 +81,11 @@
   background: var(--white);
   color: var(--text-dark);
   cursor: pointer;
+  min-height: 54px;
   transition: border-color .15s ease, background .15s ease;
 }
 .walk-speed-option strong { font-size: 14px; }
-.walk-speed-option span { font-size: 11px; color: var(--text-light); }
+.walk-speed-option span { font-size: 12px; color: var(--text-light); }
 .walk-speed-option.active {
   border-color: var(--primary-color);
   background: var(--primary-light);
@@ -69,45 +102,36 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 16px 18px;
-  cursor: pointer;
   box-shadow: var(--shadow-sm);
   transition: box-shadow .15s ease, border-color .15s ease;
   font-family: inherit;
 }
 .route-option-card:hover,
-.route-option-card:focus-visible {
+.route-option-card:focus-within {
   box-shadow: var(--shadow-md);
   border-color: var(--primary-color);
 }
-.route-option-card:focus-visible {
-  outline: 3px solid rgba(0, 85, 212, 0.4);
-  outline-offset: 2px;
-}
 .route-card-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .route-card-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
   background: var(--primary-light);
   color: var(--primary-color);
 }
+.route-card-label.is-fastest { color: #b93815; background: #fff0eb; }
+.route-card-label.is-cheapest { color: #147257; background: #e9f8f1; }
+.route-card-label.is-low-walk { color: #6d28d9; background: #f3efff; }
 .route-card-headline { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .route-card-duration { font-size: 20px; font-weight: 800; color: var(--text-dark); }
 .route-card-arrive { font-size: 13.5px; color: var(--text-light); }
-.route-card-bus-routes {
-  margin: -2px 0 10px;
-  color: var(--text-dark);
-  font-size: 14px;
-  font-weight: 700;
-}
-
 .mode-strip {
   display: flex;
-  height: 22px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 999px;
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .mode-strip-seg { display: block; min-width: 2px; }
 .mode-strip-walk { background: var(--route-walk); }
@@ -116,27 +140,25 @@
 }
 .mode-strip-bus { background: var(--route-bus); }
 .mode-strip-taxi { background: var(--route-taxi); }
-.mode-strip-legend {
+.route-card-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: -2px 0 10px;
-  color: var(--text-light);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.mode-strip-legend-item {
-  display: inline-flex;
   align-items: center;
   gap: 5px;
+  margin-bottom: 10px;
+  color: var(--text-light);
+  font-size: 13px;
+  font-weight: 600;
+}
+.route-card-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
 }
-.mode-strip-legend-swatch {
-  display: inline-block;
-  width: 18px;
-  height: 7px;
-  border-radius: 2px;
-  flex-shrink: 0;
+.route-card-step-arrow {
+  color: var(--border-color);
+  margin-right: 1px;
 }
 
 .route-card-meta {
@@ -165,18 +187,42 @@
 }
 .route-card-note.note-taxi { background: color-mix(in srgb, var(--route-taxi) 10%, transparent); color: #9a3412; }
 .route-card-note.note-warning { background: color-mix(in srgb, #d97706 10%, transparent); color: #92400e; }
+.route-card-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--border-color);
+  color: var(--primary-color);
+  font-size: 13px;
+  font-weight: 700;
+}
 
 /* ── RouteLegList ──────────────────────────────────────────── */
 .route-leg-list { list-style: none; margin: 0; padding: 0; }
 .route-leg {
+  position: relative;
   display: grid;
   grid-template-columns: 32px 1fr;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px dashed var(--border-color);
 }
-.route-leg:last-child { border-bottom: none; }
+.route-leg:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 42px;
+  bottom: -12px;
+  left: 15px;
+  width: 2px;
+  background: var(--border-color);
+}
 .route-leg-icon {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -189,11 +235,20 @@
 .route-leg-icon-bus { background: var(--primary-light); color: var(--route-bus); }
 .route-leg-icon-taxi { background: color-mix(in srgb, var(--route-taxi) 15%, transparent); color: var(--route-taxi); }
 .route-leg-body p { margin: 0; font-size: 14.5px; color: var(--text-dark); }
-.route-leg-sub { display: block; font-size: 12.5px; color: var(--text-light); margin-top: 2px; }
-.route-leg-sub-inline { font-size: 12.5px; color: var(--text-light); }
-.route-leg-warning { display: block; font-size: 12.5px; color: #b45309; margin-top: 4px; }
+.route-leg-sub { display: block; font-size: 13px; color: var(--text-light); margin-top: 2px; }
+.route-leg-sub-inline { font-size: 13px; color: var(--text-light); }
+.route-leg-warning { display: block; font-size: 13px; color: #b45309; margin-top: 4px; }
 .route-leg-wait-breakdown { color: var(--primary-color); font-weight: 650; margin-top: 4px; }
 .scenic-tag { font-size: 12.5px; color: var(--route-good); }
+.route-leg-kicker {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-light);
+  font-size: 11px;
+  font-weight: 800;
+}
+.route-leg-origin .route-leg-icon { background: #e9f8f1; color: var(--route-good); }
+.route-leg-destination .route-leg-icon { background: #fff0ed; color: #dc2626; }
 
 /* ── PlaceSearchField ──────────────────────────────────────── */
 .place-search-field { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -220,6 +275,13 @@
   background: transparent;
 }
 .place-search-clear { background: none; border: none; color: var(--text-light); cursor: pointer; display: flex; }
+.place-search-clear {
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
 .place-search-current-location {
   align-self: flex-start;
   display: inline-flex;
@@ -231,7 +293,8 @@
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  padding: 2px 0;
+  min-height: 44px;
+  padding: 8px 4px;
 }
 .place-search-current-location:disabled { opacity: .6; cursor: default; }
 .place-search-dropdown {
@@ -261,7 +324,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px;
+  min-height: 48px;
+  padding: 9px 10px;
   border: none;
   background: none;
   text-align: left;
@@ -269,15 +333,51 @@
   cursor: pointer;
   color: var(--text-light);
 }
-.place-search-result:hover { background: var(--background-color); }
+.place-search-result:hover,
+.place-search-result.active { background: var(--background-color); }
 .place-search-result strong { display: block; font-size: 13.5px; color: var(--text-dark); }
 .place-search-result small { display: block; font-size: 11.5px; color: var(--text-light); }
+.place-search-result > span { min-width: 0; }
+.place-search-result strong,
+.place-search-result small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .place-search-status { padding: 10px 8px; font-size: 12.5px; color: var(--text-light); margin: 0; }
+.place-search-status.is-error { color: #b42318; }
 
 /* ── 출발지/도착지 지도 마커 (KakaoMap 공용 .custom-marker 클래스 확장) ───── */
 .custom-marker.marker-variant-route-origin { --marker-color: #147257; }
 .custom-marker.marker-variant-route-destination { --marker-color: #dc2626; }
 .custom-marker.marker-variant-live-bus { --marker-color: #0055d4; }
+.custom-marker.marker-variant-route-board { --marker-color: #7c3aed; }
+.custom-marker.marker-variant-route-alight { --marker-color: #b45309; }
+
+.route-planner-map .custom-marker.active .marker-body,
+.route-detail-map .custom-marker.active .marker-body {
+  background: var(--marker-color);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--marker-color) 45%, transparent);
+  transform: none;
+}
+.route-planner-map .custom-marker.active .marker-tip,
+.route-detail-map .custom-marker.active .marker-tip { border-top-color: var(--marker-color); }
+.route-planner-map .custom-marker.marker-origin .marker-name-label,
+.route-planner-map .custom-marker.marker-destination .marker-name-label,
+.route-detail-map .custom-marker.marker-origin .marker-name-label,
+.route-detail-map .custom-marker.marker-destination .marker-name-label {
+  color: #fff;
+  background: var(--marker-color);
+  border-color: var(--marker-color);
+}
+.route-detail-map .custom-marker.marker-route-stop .marker-name-label,
+.route-detail-map .custom-marker.marker-bus .marker-name-label { display: none; }
+@media (hover: hover) {
+  .route-detail-map .custom-marker.marker-route-stop:hover .marker-name-label,
+  .route-detail-map .custom-marker.marker-bus:hover .marker-name-label { display: block; }
+}
+.route-detail-map .custom-marker.marker-route-stop:focus-visible .marker-name-label,
+.route-detail-map .custom-marker.marker-bus:focus-visible .marker-name-label { display: block; }
 
 .route-realtime-status {
   margin: 0 0 10px;

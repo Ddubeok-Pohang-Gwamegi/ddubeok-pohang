@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { loadKakaoMaps } from '../lib/kakaoMaps';
+import './KakaoMap.css';
 
 const DEFAULT_CENTER = { lat: 36.035, lng: 129.36 };
 const CLUSTER_DISTANCE_PX = 64;
@@ -75,7 +76,7 @@ function createClusterElement({ count, title, onClick }) {
 }
 
 function canCluster(entry) {
-  return !entry.active && entry.variant !== 'course';
+  return entry.clusterable !== false && !entry.active && entry.variant !== 'course';
 }
 
 // ─── forwardRef로 감싸서 ref.flyTo() 노출 ───
@@ -87,6 +88,7 @@ const KakaoMap = forwardRef(function KakaoMap(
     fitBounds = null,
     userLocation = null,
     onMarkerClick = NOOP,
+    ariaLabel = '포항 관광 지도',
   },
   ref,
 ) {
@@ -408,7 +410,7 @@ const KakaoMap = forwardRef(function KakaoMap(
   }, [fitBounds, status]);
   return (
     <>
-      <div ref={containerRef} className="kakao-map-container" aria-label="포항 관광 지도" />
+      <div ref={containerRef} className="kakao-map-container" aria-label={ariaLabel} />
       {status !== 'ready' && (
         <div className={`map-status map-status-${status}`}>
           {status === 'error' ? error : '카카오맵을 불러오는 중입니다.'}

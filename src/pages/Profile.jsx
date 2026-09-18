@@ -9,6 +9,7 @@ import {
   FileText,
   HelpCircle,
   LogIn,
+  LockKeyhole,
 } from 'lucide-react';
 import { useAuth } from '../state/AuthProvider';
 import { useSpotDiscovery } from '../state/spotDiscoveryContext';
@@ -125,37 +126,51 @@ function Profile() {
           </div>
         )}
 
-        {/* 로그인 사용자에게만 스팟 발견 레벨을 표시한다. */}
-        {isLoggedIn && (
-          <div className="traveler-badge-section">
-            <div
-              className="traveler-badge clickable"
-              onClick={() => {
-                refreshSummary();
-                setShowLevelModal(true);
-              }}
-            >
-              <div className="badge-icon">{currentLevel.icon}</div>
-              <div className="badge-info">
-                <p className="badge-title">뚜벅이 레벨: <strong>{currentLevel.name}</strong></p>
-                <p className="badge-desc">
-                  인증 스팟 {summary?.uniqueVisitedSpotCount ?? 0}곳 · {totalXp.toLocaleString('ko-KR')} XP
-                </p>
-                <div className="badge-xp-track" aria-label={`레벨 진행률 ${Math.round(xpSummary.progress * 100)}%`}>
-                  <span style={{ width: `${xpSummary.progress * 100}%` }} />
-                </div>
-                <p className="badge-xp-next">
-                  {xpSummary.isMaxLevel
-                    ? '최고 레벨 · 경험치는 계속 누적됩니다'
-                    : `다음 레벨까지 ${Math.ceil(xpSummary.xpToNextLevel / 20)}곳`}
-                </p>
-              </div>
-              <div className="badge-stars">
-                <ChevronRight size={20} color="#cbd5e1" />
-              </div>
+        {/* 비로그인 상태에도 레벨 기능을 발견할 수 있도록 잠긴 카드를 유지한다. */}
+        <div className="traveler-badge-section">
+          <button
+            type="button"
+            className={`traveler-badge ${isLoggedIn ? 'clickable' : 'disabled'}`}
+            disabled={!isLoggedIn}
+            onClick={() => {
+              refreshSummary();
+              setShowLevelModal(true);
+            }}
+          >
+            <div className="badge-icon" aria-hidden="true">{currentLevel.icon}</div>
+            <div className="badge-info">
+              <p className="badge-title">
+                뚜벅이 레벨{isLoggedIn && <>: <strong>{currentLevel.name}</strong></>}
+              </p>
+              {isLoggedIn ? (
+                <>
+                  <p className="badge-desc">
+                    인증 스팟 {summary?.uniqueVisitedSpotCount ?? 0}곳 · {totalXp.toLocaleString('ko-KR')} XP
+                  </p>
+                  <div className="badge-xp-track" aria-label={`레벨 진행률 ${Math.round(xpSummary.progress * 100)}%`}>
+                    <span style={{ width: `${xpSummary.progress * 100}%` }} />
+                  </div>
+                  <p className="badge-xp-next">
+                    {xpSummary.isMaxLevel
+                      ? '최고 레벨 · 경험치는 계속 누적됩니다'
+                      : `다음 레벨까지 ${Math.ceil(xpSummary.xpToNextLevel / 20)}곳`}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="badge-desc">로그인하면 스팟 방문 XP와 레벨을 이용할 수 있어요.</p>
+                  <div className="badge-xp-track" aria-hidden="true"><span style={{ width: 0 }} /></div>
+                  <p className="badge-xp-next">로그인 후 이용 가능</p>
+                </>
+              )}
             </div>
-          </div>
-        )}
+            <div className="badge-stars" aria-hidden="true">
+              {isLoggedIn
+                ? <ChevronRight size={20} color="#cbd5e1" />
+                : <LockKeyhole size={18} />}
+            </div>
+          </button>
+        </div>
       </div>
 
       {/* 주요 메뉴 */}

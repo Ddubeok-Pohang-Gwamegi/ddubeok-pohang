@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpDown, ChevronDown, Clock, Info } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, ChevronDown, Clock, Info, Map as MapIcon, X } from 'lucide-react';
 
 import KakaoMap from '../components/KakaoMap';
 import RouteOptionCard from '../components/route/RouteOptionCard';
@@ -51,6 +51,22 @@ function decodePlace(raw, nameRaw, tourSpots) {
   return spot ? { lat: spot.lat, lng: spot.lng, name: spot.name, spotId: spot.id } : null;
 }
 
+function keepVisibleCardOrder(previousCards, nextCards) {
+  if (!Array.isArray(previousCards) || previousCards.length === 0) return nextCards;
+  const order = new Map(previousCards.map((card, index) => [planSignature(card), index]));
+  const stable = [...nextCards].sort((a, b) => {
+    const aOrder = order.get(planSignature(a));
+    const bOrder = order.get(planSignature(b));
+    if (aOrder === undefined && bOrder === undefined) return 0;
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    return aOrder - bOrder;
+  });
+  const recommendedIndex = stable.findIndex((card) => card.labels?.includes('추천'));
+  if (recommendedIndex <= 0) return stable;
+  return [stable[recommendedIndex], ...stable.filter((_, index) => index !== recommendedIndex)];
+}
+
 function RoutePlanner() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -67,6 +83,7 @@ function RoutePlanner() {
   const [graphAttempt, setGraphAttempt] = useState(0);
   const [planState, setPlanState] = useState({ status: 'idle', cards: [] });
   const [showPrefsPanel, setShowPrefsPanel] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [initializedFromUrl, setInitializedFromUrl] = useState(false);
   const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
   const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
@@ -114,14 +131,31 @@ function RoutePlanner() {
   }, [searchParams, setSearchParams]);
 
   const departureUrlValue = departureMode === 'now' ? 'now' : departTime;
-  const handleOriginSelect = (place) => { setOrigin(place); syncUrl(place, destination, departureUrlValue); };
-  const handleDestinationSelect = (place) => { setDestination(place); syncUrl(origin, place, departureUrlValue); };
+  const handleOriginSelect = (place) => {
+    setOrigin(place);
+    if (!place) setShowMap(false);
+    syncUrl(place, destination, departureUrlValue);
+  };
+  const handleDestinationSelect = (place) => {
+    setDestination(place);
+    if (!place) setShowMap(false);
+    syncUrl(origin, place, departureUrlValue);
+  };
   const handleDepartTimeChange = (value) => {
-    const current = currentTimeString();
-    const nextMode = value === current ? 'now' : 'scheduled';
-    setDepartureMode(nextMode);
+    setDepartureMode('scheduled');
     setDepartTime(value);
-    syncUrl(origin, destination, nextMode === 'now' ? 'now' : value);
+    syncUrl(origin, destination, value);
+  };
+  const handleDepartureModeChange = (mode) => {
+    if (mode === 'now') {
+      const current = currentTimeString();
+      setDepartureMode('now');
+      setDepartTime(current);
+      syncUrl(origin, destination, 'now');
+      return;
+    }
+    setDepartureMode('scheduled');
+    syncUrl(origin, destination, departTime);
   };
   const handleSwap = () => {
     setOrigin(destination);
@@ -214,6 +248,7 @@ function RoutePlanner() {
       status: initial.cards.length > 0 ? 'ready' : 'empty',
       cards: initial.cards,
       realtime: realtimeEligible ? 'loading' : 'hidden',
+      refining: true,
       observedAtMs: null,
     });
 
@@ -314,8 +349,11 @@ function RoutePlanner() {
         setPlanState((current) => ({
           ...current,
           status: next.cards.length > 0 ? 'ready' : 'empty',
-          cards: next.cards,
+          cards: keepVisibleCardOrder(current.cards, next.cards),
+          refining: false,
         }));
+      } else {
+        setPlanState((current) => ({ ...current, refining: false }));
       }
       requestHaeparangScores(latestPlans);
     });
@@ -335,12 +373,13 @@ function RoutePlanner() {
           realtimeBaseSeconds,
         });
         const next = makeCards(refined);
-        setPlanState({
+        setPlanState((current) => ({
+          ...current,
           status: next.cards.length > 0 ? 'ready' : 'empty',
-          cards: next.cards,
+          cards: keepVisibleCardOrder(current.cards, next.cards),
           realtime: 'live',
           observedAtMs,
-        });
+        }));
       })
       .catch(() => {
         if (!cancelled) setPlanState((current) => ({ ...current, realtime: 'unavailable' }));
@@ -354,13 +393,13 @@ function RoutePlanner() {
     if (origin) {
       markers.push({
         spot: { id: '__origin', lat: origin.lat, lng: origin.lng, name: origin.name, type: 'origin' },
-        stepInfo: null, label: '출', variant: 'route-origin', active: true, dimmed: false,
+        stepInfo: null, label: '출', variant: 'route-origin', active: false, dimmed: false, clusterable: false,
       });
     }
     if (destination) {
       markers.push({
         spot: { id: '__destination', lat: destination.lat, lng: destination.lng, name: destination.name, type: 'destination' },
-        stepInfo: null, label: '도', variant: 'route-destination', active: true, dimmed: false,
+        stepInfo: null, label: '도', variant: 'route-destination', active: false, dimmed: false, clusterable: false,
       });
     }
     return markers;
@@ -380,6 +419,20 @@ function RoutePlanner() {
     } else {
       navigate('/map');
     }
+  };
+
+  const openRouteCard = (card, index) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('plan', planSignature(card));
+    navigate(`/route/plan/${index}?${nextParams.toString()}`, {
+      state: {
+        routeSnapshot: {
+          card,
+          realtime: planState.realtime,
+          observedAtMs: planState.observedAtMs,
+        },
+      },
+    });
   };
 
   return (
@@ -418,14 +471,37 @@ function RoutePlanner() {
         )}
 
         <div className="route-planner-controls">
-          <label className="route-time-field">
-            <Clock size={15} />
-            <input
-              type="time"
-              value={departTime}
-              onChange={(event) => handleDepartTimeChange(event.target.value)}
-            />
-          </label>
+          <div className="route-departure-control">
+            <span className="route-control-label"><Clock size={14} aria-hidden="true" /> 출발</span>
+            <div className="route-departure-modes" aria-label="출발 시각 방식">
+              <button
+                type="button"
+                className={`route-departure-mode ${departureMode === 'now' ? 'active' : ''}`}
+                onClick={() => handleDepartureModeChange('now')}
+                aria-pressed={departureMode === 'now'}
+              >
+                지금 출발
+              </button>
+              <button
+                type="button"
+                className={`route-departure-mode ${departureMode === 'scheduled' ? 'active' : ''}`}
+                onClick={() => handleDepartureModeChange('scheduled')}
+                aria-pressed={departureMode === 'scheduled'}
+              >
+                시간 지정
+              </button>
+            </div>
+            {departureMode === 'scheduled' && (
+              <label className="route-time-field">
+                <span className="sr-only">출발 시각</span>
+                <input
+                  type="time"
+                  value={departTime}
+                  onChange={(event) => handleDepartTimeChange(event.target.value)}
+                />
+              </label>
+            )}
+          </div>
 
           <button
             type="button"
@@ -499,13 +575,11 @@ function RoutePlanner() {
         )}
       </div>
 
-      {origin && destination && (
-        <div className="route-planner-map">
-          <KakaoMap markers={mapMarkers} fitBounds={fitBounds} />
-        </div>
-      )}
-
-      <div className="route-planner-results">
+      <div className="route-planner-content">
+        <section className="route-planner-results" aria-labelledby="route-results-title">
+          <h2 id="route-results-title" className={origin && destination ? 'route-planner-results-title' : 'sr-only'}>
+            {origin && destination ? '추천 경로' : '길찾기 결과'}
+          </h2>
         {graphState.status === 'error' ? (
           <div className="route-planner-empty" role="alert">
             <p>길찾기 데이터를 불러오지 못했습니다. 연결 상태를 확인해 주세요.</p>
@@ -519,37 +593,63 @@ function RoutePlanner() {
           <p className="route-planner-empty">이 조건으로는 경로를 찾지 못했어요. 걷기 선호나 택시 허용을 바꿔보세요.</p>
         ) : (
           <>
-            {planState.realtime === 'loading' && (
-              <p className="route-realtime-status">실시간 버스 도착정보 반영 중…</p>
+            {(planState.refining || planState.realtime === 'loading') && (
+              <p className="route-realtime-status" role="status" aria-live="polite">
+                경로와 실시간 정보를 정밀하게 확인 중…
+              </p>
             )}
-            {planState.realtime === 'live' && (
-              <p className="route-realtime-status is-live">● 실시간 버스 도착정보 반영</p>
+            {!planState.refining && planState.realtime === 'live' && (
+              <p className="route-realtime-status is-live" role="status">● 실시간 버스 도착정보 반영</p>
             )}
-            {planState.realtime === 'unavailable' && (
-              <p className="route-realtime-status">실시간 정보가 없어 배차 기준으로 안내합니다.</p>
+            {!planState.refining && planState.realtime === 'unavailable' && (
+              <p className="route-realtime-status" role="status">실시간 정보가 없어 배차 기준으로 안내합니다.</p>
             )}
-            {planState.cards.map((card, index) => (
+            {planState.cards[0] && (
+              <RouteOptionCard
+                key={planSignature(planState.cards[0])}
+                card={planState.cards[0]}
+                onClick={() => openRouteCard(planState.cards[0], 0)}
+              />
+            )}
+            <button
+              type="button"
+              className="route-map-toggle"
+              onClick={() => setShowMap((value) => !value)}
+              aria-expanded={showMap}
+              aria-controls="route-map-panel"
+            >
+              <MapIcon size={17} aria-hidden="true" />
+              {showMap ? '지도 접기' : '지도에서 보기'}
+            </button>
+          </>
+        )}
+        </section>
+
+        {origin && destination && (
+          <section id="route-map-panel" className={`route-planner-map-panel ${showMap ? 'is-open' : ''}`} aria-labelledby="route-map-title">
+            <div className="route-planner-map-heading">
+              <h2 id="route-map-title" className="route-planner-map-title">출발지와 도착지</h2>
+              <button type="button" className="route-map-close" onClick={() => setShowMap(false)} aria-label="지도 접기">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="route-planner-map">
+              <KakaoMap markers={mapMarkers} fitBounds={fitBounds} ariaLabel={`${origin.name}에서 ${destination.name}까지의 길찾기 지도`} />
+            </div>
+          </section>
+        )}
+
+        {planState.status === 'ready' && planState.cards.length > 1 && (
+          <section className="route-planner-alternatives" aria-labelledby="route-alternatives-title">
+            <h2 id="route-alternatives-title" className="route-planner-results-title">다른 경로</h2>
+            {planState.cards.slice(1).map((card, offset) => (
               <RouteOptionCard
                 key={planSignature(card)}
                 card={card}
-                onClick={() => {
-                  const nextParams = new URLSearchParams(searchParams);
-                  nextParams.set('plan', planSignature(card));
-                  navigate(`/route/plan/${index}?${nextParams.toString()}`, {
-                    // 상세 화면은 URL만으로도 재계산 가능해야 하지만, 목록에서 바로 들어온
-                    // 경우에는 같은 실시간 스냅샷을 먼저 보여 대기시간이 달라지지 않게 한다.
-                    state: {
-                      routeSnapshot: {
-                        card,
-                        realtime: planState.realtime,
-                        observedAtMs: planState.observedAtMs,
-                      },
-                    },
-                  });
-                }}
+                onClick={() => openRouteCard(card, offset + 1)}
               />
             ))}
-          </>
+          </section>
         )}
       </div>
     </div>

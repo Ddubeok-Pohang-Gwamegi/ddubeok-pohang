@@ -1,4 +1,4 @@
-import { AlertTriangle, Lightbulb } from 'lucide-react';
+import { AlertTriangle, Bus, Car, ChevronRight, Clock3, Footprints, Lightbulb } from 'lucide-react';
 import ConfidenceBadge from './ConfidenceBadge';
 import FarePill from './FarePill';
 import { formatClock, formatDuration } from '../../lib/routeFormat';
@@ -6,29 +6,25 @@ import { firstBoardingTiming } from '../../lib/routing/boardingDisplay';
 import './route.css';
 
 const MODE_LABEL = { walk: '도보', wait: '대기', bus: '버스', taxi: '택시' };
-const MODE_ORDER = ['walk', 'wait', 'bus', 'taxi'];
 const remainingMinutes = (seconds) => Math.max(0, Math.ceil(seconds / 60));
-
-function busRouteSummary(legs) {
-  return legs
-    .filter((leg) => leg.mode === 'bus')
-    .map((leg) => String(leg.routeNumber || leg.routeId || '버스').trim())
-    .filter((route, index, routes) => route && route !== routes[index - 1])
-    .map((route) => `${route}번`)
-    .join(' → ');
-}
+const MODE_ICON = { walk: Footprints, wait: Clock3, bus: Bus, taxi: Car };
+const LABEL_CLASS = {
+  추천: 'is-recommended',
+  '가장 빠름': 'is-fastest',
+  '가장 저렴': 'is-cheapest',
+  '도보 최소': 'is-low-walk',
+};
 
 /**
- * 시간 비율을 그대로 폭으로 옮긴 막대.
- * 어떤 문장보다 트레이드오프(도보냐 대기냐 버스냐 택시냐)를 빠르게 전달한다.
+ * 실제 이동수단 순서와 시간 비율을 한 묶음으로 보여준다.
  */
-function ModeStrip({ legs }) {
+function JourneySummary({ legs }) {
   const totalSeconds = legs.reduce((sum, leg) => sum + (leg.seconds || 0), 0);
   if (totalSeconds <= 0) return null;
 
   return (
-    <>
-      <div className="mode-strip" role="img" aria-label="구간별 소요시간 비율">
+    <div className="route-card-journey" aria-label="이동 순서">
+      <div className="mode-strip" aria-hidden="true">
         {legs.filter((leg) => leg.seconds > 0).map((leg, index) => (
           <span
             key={index}
@@ -38,27 +34,33 @@ function ModeStrip({ legs }) {
           />
         ))}
       </div>
-      <div className="mode-strip-legend" aria-label="경로 구간 색상 안내">
-        {MODE_ORDER.map((mode) => (
-          <span key={mode} className="mode-strip-legend-item">
-            <span className={`mode-strip-legend-swatch mode-strip-${mode}`} aria-hidden="true" />
-            {MODE_LABEL[mode]}
-          </span>
-        ))}
+      <div className="route-card-steps">
+        {legs.filter((leg) => leg.seconds > 0).map((leg, index) => {
+          const Icon = MODE_ICON[leg.mode] ?? Footprints;
+          const label = leg.mode === 'bus'
+            ? `${leg.routeNumber ? `${leg.routeNumber}번` : '버스'} ${formatDuration(leg.seconds)}`
+            : `${MODE_LABEL[leg.mode]} ${formatDuration(leg.seconds)}`;
+          return (
+            <span key={`${leg.mode}-${index}`} className={`route-card-step route-card-step-${leg.mode}`}>
+              {index > 0 && <ChevronRight size={12} className="route-card-step-arrow" aria-hidden="true" />}
+              <Icon size={14} aria-hidden="true" />
+              {label}
+            </span>
+          );
+        })}
       </div>
-    </>
+    </div>
   );
 }
 
 function RouteOptionCard({ card, onClick }) {
   const boardingTiming = firstBoardingTiming(card.legs);
-  const busRoutes = busRouteSummary(card.legs);
   return (
-    <button type="button" className="route-option-card" onClick={onClick}>
+    <article className="route-option-card">
       {card.labels.length > 0 && (
         <div className="route-card-labels">
           {card.labels.map((label) => (
-            <span key={label} className="route-card-label">{label}</span>
+            <span key={label} className={`route-card-label ${LABEL_CLASS[label] ?? ''}`}>{label}</span>
           ))}
         </div>
       )}
@@ -69,9 +71,7 @@ function RouteOptionCard({ card, onClick }) {
         <FarePill krw={card.fareKrw} />
       </div>
 
-      {busRoutes && <div className="route-card-bus-routes">🚌 {busRoutes}</div>}
-
-      <ModeStrip legs={card.legs} />
+      <JourneySummary legs={card.legs} />
 
       <div className="route-card-meta">
         <span>도보 {Math.round(card.walkMeters)}m</span>
@@ -86,13 +86,6 @@ function RouteOptionCard({ card, onClick }) {
         </div>
       )}
 
-      {card.taxiAdvantage && (
-        <div className="route-card-note note-taxi">
-          <Lightbulb size={14} aria-hidden="true" />
-          버스 {card.taxiAdvantage.transitMinutes}분 vs 택시 {card.taxiAdvantage.taxiMinutes}분 —
-          {' '}{card.taxiAdvantage.extraKrw.toLocaleString('ko-KR')}원 더 내고 {card.taxiAdvantage.savedMinutes}분 절약
-        </div>
-      )}
       {card.walkLimitFallback ? (
         <div className="route-card-note note-warning">
           <AlertTriangle size={14} aria-hidden="true" />
@@ -104,7 +97,16 @@ function RouteOptionCard({ card, onClick }) {
           설정한 걷기 한도를 넘는 구간이 있어요
         </div>
       )}
-    </button>
+      {!card.walkLimitFallback && !card.exceedsWalkLimit && card.taxiAdvantage && (
+        <div className="route-card-note note-taxi">
+          <Lightbulb size={14} aria-hidden="true" />
+          {card.taxiAdvantage.extraKrw.toLocaleString('ko-KR')}원 추가 시 택시로 {card.taxiAdvantage.savedMinutes}분 절약
+        </div>
+      )}
+      <button type="button" className="route-card-open" onClick={onClick}>
+        경로 상세 보기 <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </article>
   );
 }
 

@@ -34,9 +34,18 @@ try {
   assert.match(help, /이 기기에 저장할 수 있어요/);
   assert.doesNotMatch(help, /별점 남기기|1:1 문의하기/);
   const terms = await render('Terms');
-  assert.match(terms, /검토 중인 초안/);
+  assert.match(terms, /서비스 이용약관/);
+  assert.match(terms, /개인정보처리방침/);
+  assert.match(terms, /위치정보 이용약관/);
+  assert.match(terms, /공모전 제출용 프로토타입/);
+  assert.match(terms, /정식 운영 전 보완/);
+  assert.doesNotMatch(terms, /검토 중인 초안|실제 내용으로 대체 예정/);
   assert.doesNotMatch(terms, /마케팅 정보 수신 동의|terms-required/);
-  console.log('PASS: guest style, conditions, profile guard, reset menu, help and draft terms render (no browser/DB verification).');
+  const legalDocuments = await server.ssrLoadModule('/src/content/legalDocuments.js');
+  assert.match(legalDocuments.SERVICE_TERMS, /경험치와 레벨/);
+  assert.match(legalDocuments.PRIVACY_POLICY, /스팟 발견과 방문 인증/);
+  assert.match(legalDocuments.LOCATION_TERMS, /완료되지 않은 세션은 최대 24시간/);
+  console.log('PASS: guest style, conditions, profile guard, reset menu, help and legal documents render (no browser/DB verification).');
 } finally {
   await server.close();
 }
