@@ -25,6 +25,7 @@ function localVercelApi() {
                 method,
                 headers: req.headers,
                 body: ['GET', 'HEAD'].includes(method) ? undefined : req,
+                ...(['GET', 'HEAD'].includes(method) ? {} : { duplex: 'half' }),
               });
               
               const webRes = await handler[method](webReq);

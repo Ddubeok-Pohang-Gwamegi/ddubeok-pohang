@@ -11,10 +11,26 @@ export const OPERATIONAL_EVENTS = Object.freeze({
   TRANSIT_GRAPH_LOAD_FAILED: 'transit_graph_load_failed',
 });
 
-/**
- * Hobby 배포의 서버리스 함수 한도를 넘지 않도록 운영 오류 집계는 전송하지 않는다.
- * 호출부의 기존 오류 처리·fallback에는 영향을 주지 않는다.
- */
-export function reportOperationalEvent(_event) {
-  // 의도적인 no-op: 사용자 흐름을 위한 오류 처리와 분리된 보조 관측 기능이다.
+const allowed = new Set(Object.values(OPERATIONAL_EVENTS));
+
+export function createOperationalReporter({ send, now = Date.now }) {
+  const lastSent = new Map();
+  return (event) => {
+    if (!allowed.has(event)) return;
+    const time = now();
+    if (lastSent.has(event) && time - lastSent.get(event) < 60_000) return;
+    lastSent.set(event, time);
+    try { Promise.resolve(send(event)).catch(() => {}); } catch { /* Never break the original error handling. */ }
+  };
 }
+
+// Reuse a deployed function's POST method; no additional serverless function.
+export const reportOperationalEvent = createOperationalReporter({
+  send: (event) => {
+    if (typeof window === 'undefined') return;
+    return fetch('/api/tour-spots', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }), credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+    });
+  },
+});
