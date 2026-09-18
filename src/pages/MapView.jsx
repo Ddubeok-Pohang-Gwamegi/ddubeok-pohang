@@ -19,7 +19,9 @@ import { useCourseDraft } from '../state/CourseDraftProvider';
 import { useSharedCourses } from '../state/SharedCoursesProvider';
 import { getEditorialCourseById, getEditorialCover } from '../lib/editorialCourses';
 import { getCourseStayDuration } from '../lib/editorialCourseTime.js';
-import { useLiveLocation } from '../hooks/useLiveLocation';
+import { useAuth } from '../state/AuthProvider';
+import { useSpotDiscovery } from '../state/spotDiscoveryContext';
+import SpotVisitCandidatePanel from '../features/spotDiscovery/components/SpotVisitCandidatePanel';
 import './MapView.css';
 
 // ─── Leaflet 기본 마커 이미지 경로 버그 수정 ───
@@ -124,7 +126,9 @@ function MapView() {
   const { saveCourse, removeCourse, savedCourses, syncing: savedCoursesSyncing } = useSavedCourses();
   const { draftSteps: customCourse, addSpot, removeSpot, reorderSpots, clearDraft } = useCourseDraft();
   const { courses: sharedCourses, editorialCourses, status: sharedStatus, refresh: refreshShared } = useSharedCourses();
-  const liveLocation = useLiveLocation();
+  const { isLoggedIn } = useAuth();
+  const spotDiscovery = useSpotDiscovery();
+  const stopSpotDiscovery = spotDiscovery.stop;
 
   const courseIdParam = searchParams.get('courseId');
   const savedCourseIdParam = searchParams.get('savedCourseId');
@@ -187,6 +191,7 @@ function MapView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+  const [showVisitCandidates, setShowVisitCandidates] = useState(false);
   const searchInputRef = useRef(null);
   const [spotScope, setSpotScope] = useState('hub');
   const [transitGraph, setTransitGraph] = useState(null);
@@ -213,6 +218,10 @@ function MapView() {
       isMountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => () => {
+    stopSpotDiscovery({ silent: true });
+  }, [stopSpotDiscovery]);
 
   // ── API에서 투어 스팟 불러오기 ──
   useEffect(() => {
@@ -731,17 +740,57 @@ function MapView() {
           </div>
         </div>
 
-        <div className="live-location-controls">
-            <button type="button" onClick={['tracking', 'loading', 'waiting'].includes(liveLocation.status) ? liveLocation.stop : liveLocation.start}>
-              {liveLocation.status === 'loading' ? '위치 확인 취소' : ['tracking', 'waiting'].includes(liveLocation.status) ? '위치 추적 끄기' : '내 위치 실시간 확인'}
+        <div className={`live-location-controls ${spotDiscovery.isActive ? 'is-tracking' : ''}`}>
+          <button
+            type="button"
+            disabled={spotDiscovery.status === 'starting' || (isLoggedIn && tourStatus !== 'ready')}
+            onClick={() => {
+              if (!isLoggedIn) {
+                navigate('/profile/account');
+                return;
+              }
+              if (spotDiscovery.status === 'stopped' && spotDiscovery.candidates.length > 0) {
+                setShowVisitCandidates(true);
+                return;
+              }
+              if (spotDiscovery.isActive) spotDiscovery.stop();
+              else spotDiscovery.start({ spots: tourSpots, courseId: activeCourse?.id ?? null });
+            }}
+          >
+            {!isLoggedIn
+              ? '로그인 후 스팟 발견'
+              : spotDiscovery.status === 'starting'
+                ? '탐험 준비 중…'
+                : spotDiscovery.isActive
+                  ? '스팟 발견 중지'
+                  : spotDiscovery.status === 'stopped' && spotDiscovery.candidates.length > 0
+                    ? '인증 후보 먼저 확인'
+                  : '스팟 발견 시작'}
+          </button>
+          {spotDiscovery.candidates.length > 0 && (
+            <button
+              type="button"
+              className="visit-candidate-open"
+              onClick={() => setShowVisitCandidates(true)}
+            >
+              인증 가능 {spotDiscovery.candidates.length}곳
             </button>
-            <span role="status">
-              {liveLocation.status === 'loading' && '위치 권한을 허용해 주세요…'}
-              {liveLocation.position && `내 위치 · 정확도 약 ${Math.round(liveLocation.position.accuracy)}m · ${new Date(liveLocation.position.updatedAt).toLocaleTimeString('ko-KR')} 갱신`}
-              {liveLocation.error}
-            </span>
-            {courseIdParam && !activeCourse && <span role="status">{sharedStatus === 'loading' ? '공유 코스 로딩 중…' : sharedStatus === 'error' ? <button onClick={refreshShared}>공유 코스 다시 불러오기</button> : '코스를 찾을 수 없습니다.'}</span>}
-          </div>
+          )}
+          <span role="status">
+            {!isLoggedIn && '로그인 사용자만 방문 인증과 XP 적립을 이용할 수 있어요.'}
+            {isLoggedIn && spotDiscovery.status === 'idle' && '시작하면 인증을 위해 위치 기록을 최대 24시간 임시 보관합니다.'}
+            {spotDiscovery.status === 'stopped' && (
+              spotDiscovery.candidates.length > 0
+                ? '스팟 발견이 중지됐어요. 남은 후보를 인증해 주세요.'
+                : '스팟 발견이 중지됐어요. 언제든 다시 시작할 수 있어요.'
+            )}
+            {spotDiscovery.status === 'waiting' && '위치 신호를 기다리고 있어요…'}
+            {spotDiscovery.position && `내 위치 · 정확도 약 ${Math.round(spotDiscovery.position.accuracy)}m · ${new Date(spotDiscovery.position.updatedAt).toLocaleTimeString('ko-KR')} 갱신`}
+            {spotDiscovery.isSyncing && ' · 서버 확인 중'}
+            {spotDiscovery.error}
+          </span>
+          {courseIdParam && !activeCourse && <span role="status">{sharedStatus === 'loading' ? '공유 코스 로딩 중…' : sharedStatus === 'error' ? <button onClick={refreshShared}>공유 코스 다시 불러오기</button> : '코스를 찾을 수 없습니다.'}</span>}
+        </div>
 
         {/* 카카오맵 */}
         <div
@@ -918,7 +967,7 @@ function MapView() {
           )}
           <KakaoMap
             ref={kakaoMapRef}
-            userLocation={liveLocation.position}
+            userLocation={spotDiscovery.position}
             markers={mapMarkers}
             polylineCoordinates={isTimelineMode ? polylineCoords : []}
             onMarkerClick={handleMapMarkerClick}
@@ -937,6 +986,11 @@ function MapView() {
           )}
         </div>
       </div>
+
+      <SpotVisitCandidatePanel
+        open={showVisitCandidates}
+        onClose={() => setShowVisitCandidates(false)}
+      />
 
       {/* ── 오른쪽: 코스 타임라인 OR 스팟 목록 안내 ── */}
       <div

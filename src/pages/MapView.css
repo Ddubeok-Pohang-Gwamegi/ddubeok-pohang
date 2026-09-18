@@ -2039,7 +2039,6 @@
   position: relative;
   flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 10px;
@@ -2047,11 +2046,46 @@
   border-bottom: 1px solid var(--border-color);
   font-size: 12px;
 }
+
+.live-location-controls.is-tracking {
+  background: #eff6ff;
+  border-bottom-color: #bfdbfe;
+}
+
 .live-location-controls button {
   padding: 9px 12px;
   border: 0;
   border-radius: 8px;
   background: #0055d4;
   color: white;
+  font: inherit;
+  font-weight: 700;
   cursor: pointer;
+}
+
+.live-location-controls button:disabled {
+  background: #94a3b8;
+  cursor: wait;
+}
+
+.live-location-controls .visit-candidate-open {
+  background: #059669;
+}
+
+.live-location-controls > span {
+  min-width: 0;
+  flex: 1;
+  color: var(--text-light);
+  line-height: 1.35;
+}
+
+@media (max-width: 767px) {
+  .live-location-controls {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+
+  .live-location-controls > span {
+    flex-basis: 100%;
+  }
 }

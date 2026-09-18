@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext(null);
@@ -13,6 +13,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(Boolean(supabase));
+  const profileRequestRef = useRef(0);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -32,29 +33,37 @@ export function AuthProvider({ children }) {
 
   const userId = session?.user?.id;
 
-  useEffect(() => {
+  const refreshProfile = useCallback(async () => {
+    const requestId = ++profileRequestRef.current;
     if (!supabase || !userId) {
       setProfile(null);
-      return undefined;
+      return null;
     }
 
-    let cancelled = false;
-    // onAuthStateChange 콜백 안에서 supabase 호출을 await하면 교착될 수 있어 별도 effect로 분리한다.
-    supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('id, nickname, level, experience_point')
       .eq('id', userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) console.warn('[auth] 프로필 조회 실패:', error.message);
-        setProfile(data ?? null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      .maybeSingle();
+    if (requestId !== profileRequestRef.current) return null;
+    if (error) {
+      console.warn('[auth] 프로필 조회 실패:', error.message);
+      return null;
+    }
+    setProfile(data ?? null);
+    return data ?? null;
   }, [userId]);
+
+  useEffect(() => {
+    if (!supabase || !userId) {
+      profileRequestRef.current += 1;
+      setProfile(null);
+      return undefined;
+    }
+    // onAuthStateChange 콜백 안에서 Supabase 호출을 기다리지 않고 별도 effect에서 갱신한다.
+    refreshProfile();
+    return undefined;
+  }, [refreshProfile, userId]);
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) {
@@ -89,8 +98,9 @@ export function AuthProvider({ children }) {
       email: user?.email ?? '',
       signInWithGoogle,
       signOut,
+      refreshProfile,
     };
-  }, [session, profile, loading, signInWithGoogle, signOut]);
+  }, [session, profile, loading, signInWithGoogle, signOut, refreshProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

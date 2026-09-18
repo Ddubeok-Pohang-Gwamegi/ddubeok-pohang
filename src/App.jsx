@@ -24,6 +24,7 @@ import { PreferencesProvider } from './state/PreferencesProvider';
 import { AuthProvider } from './state/AuthProvider';
 import { SavedCoursesProvider } from './state/SavedCoursesProvider';
 import { CourseDraftProvider } from './state/CourseDraftProvider';
+import { SpotDiscoveryProvider } from './state/SpotDiscoveryProvider';
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -90,13 +91,15 @@ function App() {
   return (
     <Router>
       <AuthProvider>
-        <SavedCoursesProvider>
-          <CourseDraftProvider>
-            <PreferencesProvider>
-              <SharedCoursesProvider><AppShell /></SharedCoursesProvider>
-            </PreferencesProvider>
-          </CourseDraftProvider>
-        </SavedCoursesProvider>
+        <SpotDiscoveryProvider>
+          <SavedCoursesProvider>
+            <CourseDraftProvider>
+              <PreferencesProvider>
+                <SharedCoursesProvider><AppShell /></SharedCoursesProvider>
+              </PreferencesProvider>
+            </CourseDraftProvider>
+          </SavedCoursesProvider>
+        </SpotDiscoveryProvider>
       </AuthProvider>
     </Router>
   );

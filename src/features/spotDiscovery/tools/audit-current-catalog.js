@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { auditSpotCatalog } from '../domain/catalog-audit.js';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = path.resolve(scriptDirectory, '../../..');
+const repositoryRoot = path.resolve(scriptDirectory, '../../../..');
 const defaultCatalogPath = path.join(
   repositoryRoot,
-  'src/data/pohang-tour-spots-copy.json',
+  'public/data/pohang-tour-spots.json',
 );
 const sourcePath = path.resolve(process.argv[2] ?? defaultCatalogPath);
 const format = process.argv.includes('--json') ? 'json' : 'markdown';

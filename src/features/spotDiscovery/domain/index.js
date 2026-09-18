@@ -7,6 +7,5 @@ export * from './exploration-session.js';
 export * from './geo-distance.js';
 export * from './level-policy.js';
 export * from './sample-quality.js';
-export * from './spot-policy-overlay.js';
 export * from './spot-spatial-index.js';
 export * from './track-replay.js';

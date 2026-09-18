@@ -76,9 +76,21 @@ npm run dev
 | `user_course_completions` | 완료 기록 위조 방지 |
 | `user_xp_history` | XP 원장 |
 | `profiles.experience_point` / `level` / `status` | 트리거로 보호 |
+| `exploration_sessions` / `exploration_location_samples` | 위치 인증 증거 위조 방지 |
+| `spot_visit_candidates` | 서버가 계산한 인증 후보 |
 
-→ 코스 완료 처리는 `service_role`을 쓰는 **서버 코드**(`api/` 핸들러)에서
-   검증 후 기록해야 한다.
+→ 스팟 발견은 클라이언트의 직접 테이블 쓰기 대신 인증된
+   `start_exploration_session`, `append_exploration_samples`,
+   `confirm_spot_visits`, `stop_exploration_session` RPC만 사용한다.
+   RPC가 서버에서 위치 증거를 다시 검증하고 방문·XP·레벨을 한 트랜잭션으로 처리한다.
+
+### 스팟 발견 카탈로그와 임시 위치정보
+
+- 프런트 스팟 ID는 `spots.client_spot_id`로 DB UUID와 연결한다.
+- `npm run generate:spot-discovery-catalog`는 현재 344개 카탈로그 마이그레이션을 다시 생성한다.
+- 원시 위치 샘플은 방문 인증 증거로만 사용하고, 인증 완료 또는 최대 24시간 뒤 삭제한다.
+- 운영 환경에서는 `cleanup_expired_exploration_data()`를 service role 일정 작업으로 실행한다.
+- 상세 설계와 검증 명령은 `doc/spot-discovery-xp-plan.md`를 따른다.
 
 ### 길찾기 택시 설정값
 

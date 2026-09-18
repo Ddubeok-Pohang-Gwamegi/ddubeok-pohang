@@ -12,25 +12,34 @@ import {
   LogIn,
 } from 'lucide-react';
 import { useAuth } from '../state/AuthProvider';
+import { useSpotDiscovery } from '../state/spotDiscoveryContext';
+import { LEVEL_THRESHOLDS, levelSummary } from '../features/spotDiscovery/domain/level-policy.js';
 import './Profile.css';
+
+const LEVEL_VISUALS = [
+  { icon: '🥚', desc: '포항 탐험을 시작할 준비가 된 단계예요.' },
+  { icon: '🐣', desc: '서로 다른 스팟 3곳을 발견했어요.' },
+  { icon: '🐥', desc: '동네 곳곳의 스팟 10곳을 발견했어요.' },
+  { icon: '👟', desc: '숨은 장소를 찾아다니는 탐험가예요.' },
+  { icon: '🎒', desc: '포항의 다양한 장소를 꾸준히 발견하고 있어요.' },
+  { icon: '🌊', desc: '포항 곳곳의 스팟 90곳을 경험했어요.' },
+  { icon: '⚓', desc: '포항 스팟 150곳을 발견한 탐험대장이에요.' },
+  { icon: '👑', desc: '250곳 이상을 발견한 뚜벅 포항 마스터예요.' },
+];
+
+const WALKER_LEVELS = LEVEL_THRESHOLDS.map((level, index) => ({
+  ...level,
+  ...LEVEL_VISUALS[index],
+}));
 
 function Profile() {
   const navigate = useNavigate();
   const { isLoggedIn, displayName, avatarUrl, email, profile } = useAuth();
+  const { summary, refreshSummary } = useSpotDiscovery();
   const [showLevelModal, setShowLevelModal] = useState(false);
-
-  const WALKER_LEVELS = [
-    { level: 1, name: '방구석 탈출러', icon: '🥚', desc: '이제 막 밖으로 나온 걷기 초보. 첫걸음을 내디뎠어요!' },
-    { level: 2, name: '집 앞 산책러', icon: '🐣', desc: '가벼운 산책이 익숙해지는 중. 조금씩 걷기의 재미를 느껴요.' },
-    { level: 3, name: '동네 한바퀴', icon: '🐥', desc: '포항의 맑은 공기를 마시며 동네 곳곳을 걷는 것을 즐겨요.' },
-    { level: 4, name: '골목 탐험가', icon: '👟', desc: '나만의 숨겨진 명소와 맛집을 찾아다니는 호기심 많은 탐험가!' },
-    { level: 5, name: '뚜벅이 여행자', icon: '🎒', desc: '두 발로 포항의 아름다움을 온전히 느끼기 시작한 진정한 여행자.' },
-    { level: 6, name: '바닷바람을 즐기는 자', icon: '🌊', desc: '포항 바다를 곁에 둔 해안 둘레길을 섭렵한 고수!' },
-    { level: 7, name: '포항 탐험대장', icon: '⚓', desc: '영일만 일대의 모든 코스를 개척하고 안내할 수 있는 대장급 뚜벅이.' },
-    { level: 8, name: '뚜벅 포항 마스터', icon: '👑', desc: '걷기의 신이자 포항 홍보대사 그 자체. 당신의 두 발이 곧 포항의 지도입니다.' },
-  ];
-
-  const currentLevel = WALKER_LEVELS.find((item) => item.level === profile?.level) ?? WALKER_LEVELS[0];
+  const totalXp = summary?.totalXp ?? profile?.experience_point ?? 0;
+  const xpSummary = levelSummary(totalXp);
+  const currentLevel = WALKER_LEVELS.find((item) => item.level === xpSummary.level) ?? WALKER_LEVELS[0];
 
   const mainMenus = [
     {
@@ -126,19 +135,37 @@ function Profile() {
           </div>
         )}
 
-        {/* 뚜벅이 레벨 배지 */}
-        <div className="traveler-badge-section">
-          <div className="traveler-badge clickable" onClick={() => setShowLevelModal(true)}>
-            <div className="badge-icon">{currentLevel.icon}</div>
-            <div className="badge-info">
-              <p className="badge-title">뚜벅이 레벨: <strong>{currentLevel.name}</strong></p>
-              <p className="badge-desc">코스를 완료하면 레벨이 올라요</p>
-            </div>
-            <div className="badge-stars">
-              <ChevronRight size={20} color="#cbd5e1" />
+        {/* 로그인 사용자에게만 스팟 발견 레벨을 표시한다. */}
+        {isLoggedIn && (
+          <div className="traveler-badge-section">
+            <div
+              className="traveler-badge clickable"
+              onClick={() => {
+                refreshSummary();
+                setShowLevelModal(true);
+              }}
+            >
+              <div className="badge-icon">{currentLevel.icon}</div>
+              <div className="badge-info">
+                <p className="badge-title">뚜벅이 레벨: <strong>{currentLevel.name}</strong></p>
+                <p className="badge-desc">
+                  인증 스팟 {summary?.uniqueVisitedSpotCount ?? 0}곳 · {totalXp.toLocaleString('ko-KR')} XP
+                </p>
+                <div className="badge-xp-track" aria-label={`레벨 진행률 ${Math.round(xpSummary.progress * 100)}%`}>
+                  <span style={{ width: `${xpSummary.progress * 100}%` }} />
+                </div>
+                <p className="badge-xp-next">
+                  {xpSummary.isMaxLevel
+                    ? '최고 레벨 · 경험치는 계속 누적됩니다'
+                    : `다음 레벨까지 ${Math.ceil(xpSummary.xpToNextLevel / 20)}곳`}
+                </p>
+              </div>
+              <div className="badge-stars">
+                <ChevronRight size={20} color="#cbd5e1" />
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* 주요 메뉴 */}
@@ -178,7 +205,7 @@ function Profile() {
       <p className="app-version">뚜벅포항 v0.1.0 (프로토타입)</p>
 
       {/* ── 레벨 정보 모달 ── */}
-      {showLevelModal && (
+      {isLoggedIn && showLevelModal && (
         <div className="level-modal-overlay" onClick={() => setShowLevelModal(false)}>
           <div className="level-modal" onClick={(e) => e.stopPropagation()}>
             <div className="level-modal-header">
@@ -187,8 +214,9 @@ function Profile() {
             </div>
             <div className="level-modal-body">
               <p className="level-modal-intro">
-                포항 곳곳을 누비며 코스를 완료하고,<br/>
-                진정한 <strong>뚜벅 포항 마스터</strong>에 도전해 보세요!
+                포항의 서로 다른 스팟 가까이 방문해 인증하고,<br/>
+                진정한 <strong>뚜벅 포항 마스터</strong>에 도전해 보세요.<br/>
+                <span>최초 인증 스팟마다 20 XP를 받아요.</span>
               </p>
               <div className="level-list">
                 {WALKER_LEVELS.map((item) => (
@@ -201,6 +229,7 @@ function Profile() {
                         {item.level === currentLevel.level && <span className="level-current-badge">현재 레벨</span>}
                       </div>
                       <p className="level-desc">{item.desc}</p>
+                      <p className="level-requirement">{item.requiredXp.toLocaleString('ko-KR')} XP · 스팟 {item.requiredSpots}곳</p>
                     </div>
                   </div>
                 ))}

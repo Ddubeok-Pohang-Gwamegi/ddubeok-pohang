@@ -2,7 +2,7 @@
 -- 뚜벅포항 — 시드 데이터
 --
 -- `supabase db reset` 시 마이그레이션 이후 자동 실행된다.
--- 스팟(344건)은 별도 스크립트로 적재한다: npm run db:seed-spots
+-- 스팟 344건은 20260918001000_spot_discovery_catalog 마이그레이션에서 동기화한다.
 -- ============================================================================
 
 insert into public.spot_regions (name, description, sort_order) values

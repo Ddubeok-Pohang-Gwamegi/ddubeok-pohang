@@ -8,9 +8,9 @@ import { haversineDistanceMeters } from '../domain/geo-distance.js';
 import { createSpotSpatialIndex } from '../domain/spot-spatial-index.js';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = path.resolve(scriptDirectory, '../../..');
+const repositoryRoot = path.resolve(scriptDirectory, '../../../..');
 const catalog = JSON.parse(fs.readFileSync(
-  path.join(repositoryRoot, 'src/data/pohang-tour-spots-copy.json'),
+  path.join(repositoryRoot, 'public/data/pohang-tour-spots.json'),
   'utf8',
 )).spots.map((spot) => ({
   ...spot,
