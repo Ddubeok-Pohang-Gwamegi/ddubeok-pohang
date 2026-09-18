@@ -21,9 +21,9 @@ npm run check:release
 
 | 마이그레이션 | 운영 적용 | 적용 시각(KST) | 실행자/근거 |
 | --- | --- | --- | --- |
-| `20260918000000_spot_discovery_xp.sql` | 미적용 | - | `supabase migration list` 조회(2026-09-18) |
-| `20260918001000_spot_discovery_catalog.sql` | 미적용 | - | `supabase migration list` 조회(2026-09-18) |
-| `20260918002000_profile_and_preferences.sql` | 미적용 | - | `supabase migration list` 조회(2026-09-18) |
+| `20260918000000_spot_discovery_xp.sql` | 적용 | 2026-09-18 14:12 | `supabase db push` 후 원격 이력 확인 |
+| `20260918001000_spot_discovery_catalog.sql` | 적용 | 2026-09-18 14:12 | `supabase db push` 후 원격 이력 확인 |
+| `20260918002000_profile_and_preferences.sql` | 적용 | 2026-09-18 14:12 | `supabase db push` 후 원격 이력 확인 |
 
 - [ ] `supabase/tests/spot_discovery.sql` 통과
 - [ ] `supabase/tests/profile_and_preferences.sql` 통과
