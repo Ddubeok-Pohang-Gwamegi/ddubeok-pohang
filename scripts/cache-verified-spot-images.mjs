@@ -11,6 +11,10 @@ const OUTPUT_DIR = path.join(ROOT_DIR, 'public', 'spot-images', 'verified');
 const MANIFEST_FILE = path.join(ROOT_DIR, 'src', 'data', 'verifiedOpenLicenseImageFiles.js');
 const USER_AGENT = 'DdubeokPohangPhotoCache/1.0 (competition project; verified open-license assets only)';
 const MAX_BYTES = 15 * 1024 * 1024;
+// Commons의 Special:Redirect/file?width= 가 썸네일이 아닌 촬영 원본으로
+// 리다이렉트되는 경우가 있어 수 MB짜리 파일이 그대로 받아진다.
+// MAX_BYTES 안에 들어와도 배포용으로는 너무 크므로 리사이즈 대상임을 알린다.
+const WARN_BYTES = 600 * 1024;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sourceDelay = (url) => url.includes('commons.wikimedia.org') ? 10000 : 1100;
@@ -95,6 +99,10 @@ async function main() {
     const hash = crypto.createHash('sha256').update(url).digest('hex').slice(0, 16);
     const filename = `${hash}${contentExtension(contentType, url)}`;
     fs.writeFileSync(path.join(OUTPUT_DIR, filename), bytes);
+    if (bytes.length > WARN_BYTES) {
+      const mb = (bytes.length / 1024 / 1024).toFixed(1);
+      console.warn(`[리사이즈 필요] ${filename} 가 ${mb}MB다. 배포 전 1280px로 줄일 것.`);
+    }
     manifest[url] = `/spot-images/verified/${filename}`;
     writeManifest(manifest);
     downloaded += 1;
