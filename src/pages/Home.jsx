@@ -126,6 +126,7 @@ function Home() {
     <div className="home-page">
       <header className="hero-section">
         <div className="top-bar">
+          <img src="/ddubeok-logo.png" alt="뚜벅포항" className="brand-logo" />
           <img src="/2_포항시CI_국문조합형.png" alt="포항시 로고" className="city-logo" />
         </div>
         <div className="hero-content">
