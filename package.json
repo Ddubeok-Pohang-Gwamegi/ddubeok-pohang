@@ -3,27 +3,49 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12 <23"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "check:release": "node scripts/check-release.mjs",
+    "check:saved-courses": "node --test scripts/check-saved-courses.test.mjs",
+    "check:telemetry": "node --test scripts/check-operational-telemetry.test.mjs",
     "preview": "vite preview",
     "research:kto-images": "node scripts/collect-open-license-spot-images.mjs",
     "research:commons": "node scripts/fetch-wikimedia-commons-images.mjs",
     "cache:spot-images": "node scripts/cache-verified-spot-images.mjs",
     "build:transit-graph": "node scripts/build-transit-graph.mjs",
     "validate:transit-graph": "node scripts/validate-transit-graph.mjs",
+    "compare:pedestrian-routing": "node scripts/compare-valhalla-pedestrian.mjs",
+    "validate:pedestrian-shadow": "node scripts/validate-pedestrian-shadow.mjs",
     "check:routing": "node scripts/check-routing.mjs",
+    "check:courses": "node scripts/check-courses.mjs",
+    "check:release-readiness": "node --test scripts/check-release-readiness.test.mjs",
+    "check:settings-render": "node scripts/check-settings-render.mjs",
+    "check:spot-discovery": "node --test src/features/spotDiscovery/tests/*.test.js",
+    "check:spot-discovery-integration": "node scripts/check-spot-discovery-integration.mjs",
+    "audit:spot-discovery": "node src/features/spotDiscovery/tools/audit-current-catalog.js",
+    "benchmark:spot-discovery": "node src/features/spotDiscovery/tools/benchmark-spatial-index.js 10000",
+    "replay:spot-discovery": "node src/features/spotDiscovery/tools/replay-track.js curvedPass",
+    "generate:spot-discovery-catalog": "node scripts/generate-spot-discovery-catalog.mjs",
     "try:route": "node scripts/try-route.mjs",
-    "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1"
+    "deploy:vercel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-vercel-local.ps1",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:push": "supabase db push",
+    "db:diff": "supabase db diff",
+    "db:types": "supabase gen types typescript --linked > src/lib/database.types.ts",
+    "check:rls": "node scripts/check-rls.mjs"
   },
   "dependencies": {
-    "leaflet": "^1.9.4",
+    "@supabase/supabase-js": "^2.115.0",
     "lucide-react": "^1.24.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-leaflet": "^5.0.0",
-    "react-leaflet-cluster": "^4.1.3",
     "react-router-dom": "^7.18.1"
   },
   "devDependencies": {
@@ -31,6 +53,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
     "oxlint": "^1.71.0",
+    "supabase": "^2.116.0",
     "vite": "^8.1.1"
   }
 }

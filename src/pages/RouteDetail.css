@@ -3,7 +3,7 @@
   flex-direction: column;
   min-height: 100%;
   background: var(--background-color);
-  padding-bottom: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
 .route-detail-header {
@@ -13,6 +13,8 @@
   padding: 18px 20px 12px;
 }
 .route-detail-header h1 { font-size: 17px; font-weight: 800; color: var(--text-dark); margin: 0; }
+.route-detail-header > div { min-width: 0; }
+.route-detail-header h1 { overflow-wrap: anywhere; }
 .route-detail-sub { font-size: 12.5px; color: var(--text-light); margin: 2px 0 0; }
 
 .route-detail-labels {
@@ -22,9 +24,24 @@
   padding: 0 20px 10px;
 }
 
+.route-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 16px;
+}
+
+.route-detail-info {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.route-detail-map-column { order: 2; }
+
 .route-detail-map {
-  margin: 0 16px 12px;
-  height: 260px;
+  height: 220px;
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
@@ -36,24 +53,40 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 0 16px 10px;
   padding: 14px 16px;
   background: var(--white);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   font-size: 13.5px;
   color: var(--text-light);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 .route-detail-duration { font-size: 19px; font-weight: 800; color: var(--text-dark); }
+.route-detail-primary,
+.route-detail-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.route-detail-arrival { color: var(--text-dark); font-weight: 700; }
+.route-detail-metrics { justify-content: flex-start; color: var(--text-light); }
 
-.route-detail-note { margin: 0 16px 10px; }
+.route-detail-note { margin: 0; }
 
 .route-realtime-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 16px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--white);
 }
 
 .route-realtime-refresh {
@@ -63,7 +96,8 @@
   flex: none;
   border: 1px solid var(--border-color);
   border-radius: 999px;
-  padding: 6px 10px;
+  min-height: 40px;
+  padding: 8px 11px;
   background: var(--white);
   color: var(--primary-color);
   font: inherit;
@@ -78,9 +112,95 @@
 }
 
 .route-detail-legs {
-  margin: 0 16px;
+  order: 3;
   padding: 4px 16px;
   background: var(--white);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
+}
+.route-detail-legs > h2 {
+  margin: 12px 0 2px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.route-detail-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 8px 4px 0;
+  color: var(--text-light);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.route-detail-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.route-detail-map-legend i {
+  width: 18px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.route-detail-map-legend .is-walk { color: var(--route-walk); }
+.route-detail-map-legend .is-bus { color: var(--route-bus); }
+.route-detail-map-legend .is-taxi { color: var(--route-taxi); }
+.marker-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  font-style: normal;
+}
+.marker-key.is-start { background: var(--route-good); }
+.marker-key.is-stop { background: #7c3aed; }
+.marker-key.is-end { background: #dc2626; }
+
+@media (max-width: 480px) {
+  .route-realtime-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .route-realtime-refresh {
+    align-self: stretch;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 768px) {
+  .route-detail-content {
+    display: grid;
+    grid-template-columns: minmax(340px, .95fr) minmax(0, 1.05fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .route-detail-map-column {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 12px;
+  }
+
+  .route-detail-map {
+    height: min(58vh, 540px);
+    min-height: 380px;
+  }
+
+  .route-detail-info {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .route-detail-legs {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }

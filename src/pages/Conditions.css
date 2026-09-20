@@ -7,8 +7,27 @@
   overflow: visible;
 }
 
+/* The multi-step recommendation flow uses its own focused navigation. */
+.app-container:has(.conditions-page) .bottom-nav {
+  display: none;
+}
+
+.app-container:has(.conditions-page) .main-content {
+  padding-bottom: 0;
+}
+
+.app-container:has(.conditions-page) .conditions-page {
+  height: 100%;
+}
+
+.app-container:has(.conditions-page) .wizard-content-wrapper {
+  flex: 1 1 auto;
+  padding-bottom: 32px;
+}
+
 /* ── 상단 네비게이션 ── */
 .wizard-nav {
+  min-height: var(--page-header-height);
   padding: 20px 24px;
   display: flex;
   align-items: center;
@@ -21,8 +40,8 @@
 }
 
 .wizard-back-btn {
-  width: 40px;
-  height: 40px;
+  width: var(--header-control-size);
+  height: var(--header-control-size);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -75,6 +94,9 @@
 
 /* ── 콘텐츠 래퍼 ── */
 .wizard-content-wrapper {
+  border: 0;
+  margin: 0;
+  min-width: 0;
   flex: 0 0 auto;
   min-height: auto;
   padding: 10px 24px 160px;
@@ -333,7 +355,7 @@ input:checked + .slider:before {
 
 /* ── 하단 고정 버튼 ── */
 .wizard-footer {
-  padding: 16px 24px 24px;
+  padding: 16px 24px calc(24px + var(--bottom-safe-area));
   background: var(--white);
   border-top: 1px solid var(--border-color);
   flex-shrink: 0;
@@ -348,7 +370,10 @@ input:checked + .slider:before {
   font-weight: 800;
   border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px rgba(0, 85, 212, 0.25);
-  transition: all 0.2s;
+  transition:
+    background-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .wizard-next-btn:disabled {
@@ -367,6 +392,10 @@ input:checked + .slider:before {
 
   .wizard-content-wrapper {
     padding: 8px 16px 140px;
+  }
+
+  .app-container:has(.conditions-page) .wizard-content-wrapper {
+    padding-bottom: 24px;
   }
 
   .step-header {

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 
 import KakaoMap from '../components/KakaoMap';
@@ -19,14 +19,20 @@ import {
   rankAndLabel,
   refineWithRealtime,
   selectNearbyTransitAlternatives,
+  createScenicScoreResolver,
 } from '../lib/routing/index.js';
-import { formatClock, formatDuration, timeStringToSeconds } from '../lib/routeFormat';
+import { formatClock, formatDuration, resolveDepartureTime, timeStringToSeconds } from '../lib/routeFormat';
 import {
   loadLocationsForPlan,
   loadRealtimeArrivalsForPlans,
   shouldUseRealtime,
 } from '../services/transitRealtime';
+import { createPedestrianLookup } from '../services/pedestrianLookup';
+import { loadKakaoWalkingRoute } from '../services/supplementaryApis';
+import '../components/route/route.css';
 import './RouteDetail.css';
+
+const MAX_KAKAO_WALK_REQUESTS = 6;
 
 const MODE_COLOR = {
   walk: '#5d6b7f',
@@ -34,6 +40,11 @@ const MODE_COLOR = {
   bus: '#0055d4',
 };
 const REALTIME_REFRESH_COOLDOWN_MS = 60_000;
+const ROUTE_LABEL_CLASS = {
+  '최단시간': 'is-fastest',
+  '최저비용': 'is-cheapest',
+  '도보적음': 'is-low-walk',
+};
 
 function formatUpdateAge(observedAtMs, nowMs) {
   if (!Number.isFinite(observedAtMs)) return '';
@@ -63,24 +74,32 @@ function decodePlace(raw, nameRaw, tourSpots) {
  */
 function RouteDetail() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { index } = useParams();
   const [searchParams] = useSearchParams();
   const { preferences } = usePreferences();
 
   const [tourSpots, setTourSpots] = useState([]);
   const [graphState, setGraphState] = useState({ status: 'loading', graph: null, isDemo: false });
+  const [graphAttempt, setGraphAttempt] = useState(0);
   const [realtimeState, setRealtimeState] = useState(null);
   const [vehicleState, setVehicleState] = useState(null);
+  const [kakaoWalkingRoutes, setKakaoWalkingRoutes] = useState({});
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pedestrianReadyVersion, setPedestrianReadyVersion] = useState(0);
+  const pedestrianLookup = useMemo(() => createPedestrianLookup(), []);
+  const scenicScoreFor = useMemo(() => createScenicScoreResolver(tourSpots), [tourSpots]);
+  const preloadedPedestrianRoute = useRef('');
 
   useEffect(() => {
     let cancelled = false;
+    setGraphState({ status: 'loading', graph: null, isDemo: false });
     loadTourSpots().then((payload) => { if (!cancelled) setTourSpots(payload.spots ?? []); }).catch(() => {});
     loadTransitGraph()
       .then(({ graph, isDemo }) => { if (!cancelled) setGraphState({ status: 'ready', graph, isDemo }); })
       .catch(() => { if (!cancelled) setGraphState({ status: 'error', graph: null, isDemo: false }); });
     return () => { cancelled = true; };
-  }, []);
+  }, [graphAttempt]);
 
   const origin = useMemo(
     () => decodePlace(searchParams.get('from'), searchParams.get('fromName'), tourSpots),
@@ -90,13 +109,24 @@ function RouteDetail() {
     () => decodePlace(searchParams.get('to'), searchParams.get('toName'), tourSpots),
     [searchParams, tourSpots],
   );
-  const departTime = searchParams.get('at');
+  const departTime = useMemo(
+    () => resolveDepartureTime(searchParams.get('at')).value,
+    [searchParams],
+  );
+  const pedestrianRouteKey = useMemo(() => JSON.stringify({
+    from: origin ? [origin.lat, origin.lng] : null,
+    to: destination ? [destination.lat, destination.lng] : null,
+    walkingPreference: preferences.walkingPreference,
+    walkSpeed: preferences.walkSpeed,
+  }), [origin, destination, preferences]);
 
   const calculation = useMemo(() => {
     if (!origin || !destination || graphState.status !== 'ready') return null;
     const weights = buildWeights(preferences);
     const walkSpeed = WALK_PROFILES[preferences.walkSpeed] ?? WALK_PROFILES.normal;
     const departAtSeconds = timeStringToSeconds(departTime);
+    const pedestrianReady = pedestrianReadyVersion > 0
+      && preloadedPedestrianRoute.current === pedestrianRouteKey;
     const { plans } = planCandidates({
       origin,
       destination,
@@ -104,14 +134,27 @@ function RouteDetail() {
       graph: graphState.graph,
       weights,
       walkSpeed,
+      pedestrianResolver: pedestrianReady ? pedestrianLookup.resolve : null,
+      scenicScoreFor,
     });
     return {
       plans,
+      pedestrianReady,
       weights,
       realtimeEligible: shouldUseRealtime(departAtSeconds),
-      routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed },
+      routingContext: { graph: graphState.graph, departAtSeconds, weights, walkSpeed, scenicScoreFor },
     };
-  }, [origin, destination, departTime, preferences, graphState]);
+  }, [origin, destination, departTime, preferences, graphState, pedestrianRouteKey, pedestrianReadyVersion, pedestrianLookup, scenicScoreFor]);
+
+  useEffect(() => {
+    if (!calculation || preloadedPedestrianRoute.current === pedestrianRouteKey) return undefined;
+    let cancelled = false;
+    preloadedPedestrianRoute.current = pedestrianRouteKey;
+    pedestrianLookup.preloadPlans(calculation.plans).then(() => {
+      if (!cancelled) setPedestrianReadyVersion((version) => version + 1);
+    });
+    return () => { cancelled = true; };
+  }, [calculation, pedestrianRouteKey, pedestrianLookup]);
 
   useEffect(() => {
     if (!calculation?.realtimeEligible || calculation.plans.length === 0) {
@@ -169,14 +212,70 @@ function RouteDetail() {
 
   const selectedSignature = searchParams.get('plan');
   const fallbackIndex = Number(index);
+  const routeSnapshot = location.state?.routeSnapshot;
+  const snapshotCard = routeSnapshot?.card;
+  const hasMatchingSnapshot = snapshotCard
+    && routeSnapshot?.realtime === 'live'
+    && Number.isFinite(routeSnapshot?.observedAtMs)
+    && (!selectedSignature || planSignature(snapshotCard) === selectedSignature);
+  const shouldUseSnapshotCard = hasMatchingSnapshot
+    && !calculation?.pedestrianReady
+    && !(realtimeState?.status === 'live' && realtimeState?.plans);
   const card = (selectedSignature
-    ? cards.find((candidate) => planSignature(candidate) === selectedSignature)
+    ? (shouldUseSnapshotCard ? snapshotCard : null)
+      ?? cards.find((candidate) => planSignature(candidate) === selectedSignature)
       ?? initialCards.find((candidate) => planSignature(candidate) === selectedSignature)
     : null)
     ?? cards[Number.isInteger(fallbackIndex) ? fallbackIndex : 0]
     ?? initialCards[Number.isInteger(fallbackIndex) ? fallbackIndex : 0];
   const cardHasBus = card?.legs.some((leg) => leg.mode === 'bus') ?? false;
   const cardSignature = card ? planSignature(card) : '';
+
+  // 상세 경로의 보행 구간은 카카오 보행 API를 우선 시도한다.
+  // 실패하거나 쿼터에 걸리면 기존 OSM/추정 좌표를 그대로 사용한다.
+  useEffect(() => {
+    if (!card || !cardSignature) {
+      setKakaoWalkingRoutes({});
+      return undefined;
+    }
+    let cancelled = false;
+    const walkLegs = card.legs
+      .map((leg, index) => ({ leg, index }))
+      .filter(({ leg }) => leg.mode === 'walk' && leg.from && leg.to)
+      .slice(0, MAX_KAKAO_WALK_REQUESTS);
+    if (walkLegs.length === 0) {
+      setKakaoWalkingRoutes({});
+      return undefined;
+    }
+    setKakaoWalkingRoutes({});
+    Promise.all(walkLegs.map(async ({ leg, index }) => {
+      try {
+        const route = await loadKakaoWalkingRoute(leg.from, leg.to);
+        return [index, route];
+      } catch {
+        return [index, null];
+      }
+    })).then((entries) => {
+      if (cancelled) return;
+      setKakaoWalkingRoutes(Object.fromEntries(entries.filter(([, route]) => route)));
+    });
+    return () => { cancelled = true; };
+  }, [card, cardSignature]);
+
+  const displayCard = useMemo(() => {
+    if (!card) return card;
+    const legs = card.legs.map((leg, index) => {
+      const route = kakaoWalkingRoutes[index];
+      if (leg.mode !== 'walk' || !route) return leg;
+      return {
+        ...leg,
+        coordinates: route.coordinates,
+        meters: route.distanceMeters,
+        walkingRouteSource: 'kakao',
+      };
+    });
+    return { ...card, legs };
+  }, [card, kakaoWalkingRoutes]);
 
   useEffect(() => {
     if (!card || !calculation?.realtimeEligible || !card.legs.some((leg) => leg.mode === 'bus')) {
@@ -222,11 +321,56 @@ function RouteDetail() {
         },
         label: routeNumber,
         variant: 'live-bus',
-        active: true,
+        active: false,
         dimmed: false,
+        clusterable: false,
       };
     }).filter((marker) => Number.isFinite(Number(marker.spot.lat)) && Number.isFinite(Number(marker.spot.lng)));
   }, [cardSignature, vehicleState]);
+
+  const routeMarkers = useMemo(() => {
+    if (!card || !origin || !destination) return busMarkers;
+    const markers = [
+      {
+        spot: { id: '__origin', lat: origin.lat, lng: origin.lng, name: origin.name, type: 'origin' },
+        label: '출', variant: 'route-origin', active: false, dimmed: false, clusterable: false,
+      },
+    ];
+    const stops = new Map();
+    for (const leg of card.legs ?? []) {
+      if (leg.mode !== 'bus') continue;
+      for (const [role, stop] of [['board', leg.boardStop], ['alight', leg.alightStop]]) {
+        if (!stop || !Number.isFinite(Number(stop.lat)) || !Number.isFinite(Number(stop.lng))) continue;
+        const key = String(stop.stopId ?? `${stop.lat},${stop.lng}`);
+        const previous = stops.get(key);
+        stops.set(key, {
+          stop,
+          role: previous && previous.role !== role ? 'transfer' : role,
+        });
+      }
+    }
+    for (const [stopId, { stop, role }] of stops) {
+      markers.push({
+        spot: {
+          id: `__route-stop-${stopId}`,
+          lat: Number(stop.lat),
+          lng: Number(stop.lng),
+          name: stop.name || '버스 정류장',
+          type: 'route-stop',
+        },
+        label: role === 'transfer' ? '환' : role === 'board' ? '승' : '하',
+        variant: role === 'board' ? 'route-board' : 'route-alight',
+        active: false,
+        dimmed: false,
+        clusterable: false,
+      });
+    }
+    markers.push({
+      spot: { id: '__destination', lat: destination.lat, lng: destination.lng, name: destination.name, type: 'destination' },
+      label: '도', variant: 'route-destination', active: false, dimmed: false, clusterable: false,
+    });
+    return [...markers, ...busMarkers];
+  }, [busMarkers, card, destination, origin]);
 
   const refreshCooldownSeconds = Math.max(
     0,
@@ -276,7 +420,7 @@ function RouteDetail() {
 
   const mapPaths = useMemo(() => {
     if (!card) return [];
-    return card.legs
+    return displayCard.legs
       .filter((leg) => leg.coordinates?.length >= 2)
       .map((leg, i) => ({
         id: `${leg.mode}-${i}`,
@@ -285,7 +429,7 @@ function RouteDetail() {
         strokeStyle: leg.mode === 'walk' ? 'shortdash' : 'solid',
         strokeWeight: leg.mode === 'bus' ? 6 : 4,
       }));
-  }, [card]);
+  }, [card, displayCard]);
 
   const fitBounds = useMemo(
     () => mapPaths.flatMap((path) => path.coordinates),
@@ -295,8 +439,20 @@ function RouteDetail() {
   const backToPlanner = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('plan');
-    navigate(`/route?${nextParams.toString()}`);
+    navigate(`/route?${nextParams.toString()}`, { replace: true });
   };
+
+  if (graphState.status === 'error') {
+    return (
+      <div className="route-detail-page">
+        <div className="route-planner-empty" role="alert">
+          <p>길찾기 데이터를 불러오지 못했습니다. 연결 상태를 확인해 주세요.</p>
+          <button type="button" className="btn btn-outline" onClick={() => setGraphAttempt((value) => value + 1)}>다시 시도</button>
+          <button type="button" className="btn btn-outline" onClick={backToPlanner}>길찾기로 돌아가기</button>
+        </div>
+      </div>
+    );
+  }
 
   if (!origin || !destination) {
     return (
@@ -312,7 +468,7 @@ function RouteDetail() {
     );
   }
 
-  if (graphState.status === 'loading' || tourSpots.length === 0) {
+  if (graphState.status === 'loading') {
     return (
       <div className="route-detail-page">
         <p className="route-planner-empty">불러오는 중이에요…</p>
@@ -342,69 +498,94 @@ function RouteDetail() {
         </button>
         <div>
           <h1>{origin.name} → {destination.name}</h1>
-          <p className="route-detail-sub">{formatClock(card.arriveAt)} 도착 예정</p>
+          <p className="route-detail-sub">선택한 경로 상세</p>
         </div>
       </header>
 
       {(card.labels ?? []).length > 0 && (
         <div className="route-detail-labels">
-          {(card.labels ?? []).map((label) => <span key={label} className="route-card-label">{label}</span>)}
+          {(card.labels ?? []).map((label) => (
+            <span key={label} className={`route-card-label ${ROUTE_LABEL_CLASS[label] ?? ''}`.trim()}>
+              {label}
+            </span>
+          ))}
         </div>
       )}
 
-      <div className="route-detail-map">
-        <KakaoMap
-          markers={busMarkers}
-          paths={mapPaths}
-          fitBounds={fitBounds.length > 0 ? fitBounds : null}
-        />
-      </div>
+      <div className="route-detail-content">
+        <section className="route-detail-info" aria-label="경로 요약">
+          <div className="route-detail-summary">
+            <div className="route-detail-primary">
+              <span className="route-detail-duration">{formatDuration(card.totalSeconds)}</span>
+              <span className="route-detail-arrival">{formatClock(card.arriveAt)} 도착 예정</span>
+            </div>
+            <div className="route-detail-metrics">
+              <FarePill krw={card.fareKrw} />
+              <span>도보 {Math.round(card.walkMeters)}m</span>
+            </div>
+            <ConfidenceBadge legs={card.legs} />
+          </div>
 
-      {calculation?.realtimeEligible && cardHasBus && (
-        <div className={`route-realtime-status route-realtime-toolbar ${realtimeState?.status === 'live' ? 'is-live' : ''}`}>
-          <span>
-            {realtimeState?.status === 'live'
-              ? `● 실시간 · ${formatUpdateAge(realtimeState.observedAtMs, nowMs)} · 운행 차량 ${busMarkers.length}대`
-              : realtimeState?.status === 'loading' || realtimeState?.status === 'refreshing'
-                ? '실시간 버스 정보 반영 중…'
-                : '실시간 정보가 없어 배차 기준으로 안내합니다.'}
-          </span>
-          <button
-            type="button"
-            className="route-realtime-refresh"
-            onClick={handleRealtimeRefresh}
-            disabled={refreshCooldownSeconds > 0 || realtimeState?.status === 'loading' || realtimeState?.status === 'refreshing'}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            {realtimeState?.status === 'refreshing'
-              ? '갱신 중'
-              : refreshCooldownSeconds > 0
-                ? `${refreshCooldownSeconds}초 후 갱신`
-                : '새로고침'}
-          </button>
-        </div>
-      )}
+          {calculation?.realtimeEligible && cardHasBus && (
+            <div className={`route-realtime-status route-realtime-toolbar ${realtimeState?.status === 'live' ? 'is-live' : ''}`}>
+              <span>
+                {realtimeState?.status === 'live'
+                  ? `● 실시간 · ${formatUpdateAge(realtimeState.observedAtMs, nowMs)} · 운행 차량 ${busMarkers.length}대`
+                  : realtimeState?.status === 'loading' || realtimeState?.status === 'refreshing'
+                    ? '실시간 버스 정보 반영 중…'
+                    : '실시간 정보가 없어 배차 기준으로 안내합니다.'}
+              </span>
+              <button
+                type="button"
+                className="route-realtime-refresh"
+                onClick={handleRealtimeRefresh}
+                disabled={refreshCooldownSeconds > 0 || realtimeState?.status === 'loading' || realtimeState?.status === 'refreshing'}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                {realtimeState?.status === 'refreshing'
+                  ? '갱신 중'
+                  : refreshCooldownSeconds > 0
+                    ? `${refreshCooldownSeconds}초 후 갱신`
+                    : '새로고침'}
+              </button>
+            </div>
+          )}
 
-      <div className="route-detail-summary">
-        <span className="route-detail-duration">{formatDuration(card.totalSeconds)}</span>
-        <FarePill krw={card.fareKrw} />
-        <span>도보 {Math.round(card.walkMeters)}m</span>
-        <ConfidenceBadge legs={card.legs} />
-      </div>
+          {card.taxiAdvantage && (
+            <div className="route-card-note note-taxi route-detail-note">
+              💡 {card.taxiAdvantage.extraKrw.toLocaleString('ko-KR')}원 추가 시 택시로 {card.taxiAdvantage.savedMinutes}분 절약
+            </div>
+          )}
+        </section>
 
-      {graphState.isDemo && (
-        <p className="route-demo-banner">⚠️ 실제 노선망이 아직 없어 데모 노선망으로 안내하고 있어요.</p>
-      )}
+        <section className="route-detail-map-column" aria-label="경로 지도">
+          <div className="route-detail-map">
+            <KakaoMap
+              markers={routeMarkers}
+              paths={mapPaths}
+              fitBounds={fitBounds.length > 0 ? fitBounds : null}
+              ariaLabel={`${origin.name}에서 ${destination.name}까지의 상세 경로 지도`}
+            />
+          </div>
+          <div className="route-detail-map-legend" aria-label="지도 표시 안내">
+            {displayCard.legs.some((leg) => leg.mode === 'walk') && <span className="is-walk"><i aria-hidden="true" />도보</span>}
+            {displayCard.legs.some((leg) => leg.mode === 'bus') && <span className="is-bus"><i aria-hidden="true" />버스</span>}
+            {displayCard.legs.some((leg) => leg.mode === 'taxi') && <span className="is-taxi"><i aria-hidden="true" />택시</span>}
+            <span><b className="marker-key is-start" aria-hidden="true">출</b>출발</span>
+            <span><b className="marker-key is-stop" aria-hidden="true">승</b>승·하·환승</span>
+            <span><b className="marker-key is-end" aria-hidden="true">도</b>도착</span>
+          </div>
+        </section>
 
-      {card.taxiAdvantage && (
-        <div className="route-card-note note-taxi route-detail-note">
-          💡 버스 {card.taxiAdvantage.transitMinutes}분 vs 택시 {card.taxiAdvantage.taxiMinutes}분 —
-          {' '}{card.taxiAdvantage.extraKrw.toLocaleString('ko-KR')}원 더 내고 {card.taxiAdvantage.savedMinutes}분 절약
-        </div>
-      )}
-
-      <div className="route-detail-legs">
-        <RouteLegList legs={card.legs} realtimeElapsedSeconds={realtimeElapsedSeconds} />
+        <section className="route-detail-legs" aria-labelledby="route-legs-title">
+          <h2 id="route-legs-title">이동 순서</h2>
+          <RouteLegList
+            legs={displayCard.legs}
+            origin={origin}
+            destination={destination}
+            realtimeElapsedSeconds={realtimeElapsedSeconds}
+          />
+        </section>
       </div>
     </div>
   );

@@ -123,8 +123,8 @@
 
 /* 뒤로가기 버튼 */
 .back-btn {
-  width: 44px;
-  height: 44px;
+  width: var(--header-control-size);
+  height: var(--header-control-size);
   background-color: rgba(15, 23, 42, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 50%;
@@ -134,7 +134,10 @@
   color: var(--white);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }@media (hover: hover) {
   .back-btn:hover {
@@ -147,7 +150,7 @@
 .poi-content {
   padding: 36px 24px 100px; /* 하단 네비게이션바 가림 방지 (기존 40px -> 100px) */
   background-color: var(--white);
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   margin-top: -28px;
   position: relative;
   flex: 1;
@@ -182,7 +185,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   padding: 5px 11px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -268,13 +271,8 @@
   box-shadow: var(--shadow-sm);
   background: var(--background-color);
   cursor: pointer;
-  transition: transform 0.2s;
   padding: 0;
   border: 0;
-}@media (hover: hover) {
-  .grid-gallery-item:not(.empty):hover {
-    transform: scale(1.02);
-  }
 }
 
 .grid-gallery-item img {
@@ -296,7 +294,7 @@
   gap: 5px 8px;
   margin-top: 8px;
   color: #7b8497;
-  font-size: 0.68rem;
+  font-size: var(--font-size-meta);
   line-height: 1.4;
 }
 
@@ -394,7 +392,7 @@
   background-color: var(--primary-light);
   color: var(--primary-color);
   padding: 5px 13px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -416,6 +414,12 @@
   font-size: 0.92rem;
   line-height: 1.7;
   color: var(--text-dark);
+}
+
+@media (min-width: 768px) {
+  .poi-desc {
+    max-width: 760px;
+  }
 }
 
 .bus-info-section {
@@ -485,7 +489,7 @@
 
 .bus-stop-chip span {
   color: var(--text-light);
-  font-size: 0.68rem;
+  font-size: var(--font-size-meta);
 }
 
 .bus-stop-chip.active,
@@ -543,7 +547,7 @@
   border: 1px solid #bfdbfe;
   border-radius: 10px;
   font-family: inherit;
-  font-size: 0.7rem;
+  font-size: var(--font-size-meta);
   font-weight: 700;
   cursor: pointer;
 }
@@ -582,7 +586,7 @@
 
 .bus-arrival-item small {
   color: var(--text-light);
-  font-size: 0.68rem;
+  font-size: var(--font-size-meta);
 }
 
 /* 접근성 섹션 */
@@ -749,7 +753,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-modal);
   transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
   z-index: 2000;
   pointer-events: none;
@@ -906,4 +910,83 @@
     padding: 0 16px 32px;
     gap: 10px;
   }
+}
+
+/* ── 사진 없는 일반 장소용 상단 컴팩트 헤더 ── */
+.poi-compact-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.compact-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  color: var(--text-dark, #0f172a);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.compact-back-btn:hover {
+  background: #e2e8f0;
+}
+
+.compact-header-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-dark, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 65%;
+  text-align: center;
+}
+
+.compact-header-spacer {
+  width: 40px;
+}
+
+/* ── 전화번호 및 카카오맵 외부 링크 ── */
+.poi-phone-link {
+  color: var(--text-dark, #0f172a);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.poi-phone-link:hover {
+  color: var(--primary-color, #0055d4);
+  text-decoration: underline;
+}
+
+.poi-external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 8px);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: var(--primary-color, #0055d4);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.poi-external-link:hover {
+  background: #dbeafe;
+  border-color: var(--primary-color, #0055d4);
 }

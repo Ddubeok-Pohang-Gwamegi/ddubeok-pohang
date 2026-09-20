@@ -218,11 +218,15 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 14px 16px;
   background: var(--white);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   height: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 .traveler-badge.clickable {
@@ -234,6 +238,23 @@
   box-shadow: var(--shadow-md);
   border-color: rgba(0, 85, 212, 0.2);
   }
+}
+
+.traveler-badge.disabled {
+  cursor: not-allowed;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  opacity: 0.72;
+}
+
+.traveler-badge.disabled .badge-icon {
+  filter: grayscale(1);
+}
+
+.traveler-badge.disabled .badge-title strong,
+.traveler-badge.disabled .badge-xp-next,
+.traveler-badge.disabled .badge-stars {
+  color: var(--text-light);
 }
 
 .badge-icon {
@@ -272,6 +293,29 @@
   font-size: 0.78rem;
   color: var(--text-light);
   margin: 0;
+}
+
+.badge-xp-track {
+  width: 100%;
+  height: 5px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.badge-xp-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary-color), #38bdf8);
+}
+
+.badge-xp-next {
+  margin: 4px 0 0;
+  color: var(--primary-color);
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 
 .badge-stars {
@@ -393,7 +437,7 @@
 .app-version {
   text-align: center;
   font-size: 0.72rem;
-  color: #cbd5e1;
+  color: var(--text-light);
   margin-top: 28px;
   padding-bottom: 8px;
 }
@@ -422,7 +466,7 @@
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+  box-shadow: var(--shadow-modal);
   overflow: hidden;
   animation: modalSlideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -548,12 +592,12 @@
 }
 
 .level-current-badge {
-  font-size: 0.7rem;
+  font-size: var(--font-size-meta);
   font-weight: 700;
   color: white;
   background: #ef4444;
   padding: 2px 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   margin-left: auto;
 }
 
@@ -561,6 +605,13 @@
   font-size: 0.82rem;
   color: var(--text-light);
   line-height: 1.4;
+}
+
+.level-requirement {
+  margin-top: 5px;
+  color: var(--primary-color);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 @keyframes fadeIn {
@@ -597,7 +648,7 @@
   }
 
   .level-num {
-    font-size: 0.68rem;
+    font-size: var(--font-size-meta);
   }
 
   .level-desc {

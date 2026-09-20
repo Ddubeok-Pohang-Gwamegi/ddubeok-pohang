@@ -1,4 +1,9 @@
 import { getTourSpots, toErrorResponse } from '../server/tour-api.mjs';
+import { receiveOperationalEvent } from '../server/operational-event.mjs';
+
+export async function POST(request) {
+  return receiveOperationalEvent(request);
+}
 
 export async function GET() {
   try {

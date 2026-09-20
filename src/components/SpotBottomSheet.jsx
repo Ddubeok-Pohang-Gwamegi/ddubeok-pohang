@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { X, MapPin, Bus, Footprints, Clock, ArrowRight, Plus } from 'lucide-react';
-import { requiresOriginalImageAspect } from '../services/tourSpots';
+import { X, MapPin, Clock, ArrowRight, Plus, Navigation } from 'lucide-react';
+import { requiresOriginalImageAspect, rememberSpot } from '../services/tourSpots';
 import './SpotBottomSheet.css';
 
 function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
@@ -8,11 +8,40 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
 
   if (!spot) return null;
 
-  const isLastSpot = !spot.transit;
-  const detailUrl = `/poi/${spot.contentId ?? spot.id}`;
-  const typeLabel = spot.type === 'bus_stop'
-    ? '🚌 버스 정류장'
-    : `📍 ${spot.categoryLabel ?? '관광 스팟'}`;
+  const detailParams = new URLSearchParams();
+  if (spot.name) detailParams.set('name', spot.name);
+  if (spot.lat != null && spot.lng != null && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+    detailParams.set('lat', String(spot.lat));
+    detailParams.set('lng', String(spot.lng));
+  }
+  const detailQuery = detailParams.toString();
+  const detailPath = `/poi/${spot.id}${detailQuery ? `?${detailQuery}` : ''}`;
+
+  const routeParams = new URLSearchParams();
+  if (Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+    routeParams.set('to', `${spot.lat},${spot.lng}`);
+  }
+  routeParams.set('toName', spot.name ?? '');
+  const routeUrl = `/route?${routeParams.toString()}`;
+
+  const handleOpenDetail = (e) => {
+    e?.preventDefault?.();
+    rememberSpot(spot);
+    onClose?.();
+    navigate(detailPath, { state: { spot } });
+  };
+
+  const typeBadgeText = spot.type === 'bus_stop' || spot.type === 'transport_hub'
+    ? '🚌 버스/교통'
+    : spot.type === 'food'
+      ? '🍽️ 음식점'
+      : spot.type === 'lodging'
+        ? '🛏️ 숙박시설'
+        : spot.type === 'leisure_facility'
+          ? '🎢 레저/체험'
+          : spot.source === 'kakao' || spot.type === 'general_spot'
+            ? `📍 ${spot.categoryLabel || '일반 장소'}`
+            : '📍 관광 스팟';
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
@@ -40,10 +69,7 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
               </div>
             )}
             <div className={`sheet-type-badge type-${spot.type}`}>
-              {spot.type === 'bus_stop' || spot.type === 'transport_hub' ? '🚌 버스/교통' : 
-               spot.type === 'food' ? '🍽️ 음식점' : 
-               spot.type === 'lodging' ? '🛏️ 숙박시설' : 
-               spot.type === 'leisure_facility' ? '🎢 레저/체험' : '📍 관광 스팟'}
+              {typeBadgeText}
             </div>
           </div>
         </div>
@@ -52,15 +78,17 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
         <div className="sheet-body">
           <div className="sheet-header">
             <h2 className="sheet-title">{spot.name}</h2>
-            <p className="sheet-address">
-              <MapPin size={13} />
-              {spot.address}
-            </p>
+            {spot.address && (
+              <p className="sheet-address">
+                <MapPin size={13} />
+                {spot.address}
+              </p>
+            )}
           </div>
 
           {/* 태그 */}
           <div className="sheet-tags">
-            {spot.tags.map((tag) => (
+            {(Array.isArray(spot.tags) ? spot.tags : []).map((tag) => (
               <span key={tag} className="sheet-tag">
                 #{tag}
               </span>
@@ -76,11 +104,9 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
           )}
 
           {/* 간략 설명 */}
-          <p className="sheet-desc">{spot.description}</p>
+          {spot.description && <p className="sheet-desc">{spot.description}</p>}
 
           {/* 내 코스에 담기 버튼 */}
-
-
           {onAddToCourse && spot.type !== 'bus_stop' && (
             <button
               type="button"
@@ -92,48 +118,20 @@ function SpotBottomSheet({ spot, onClose, onAddToCourse }) {
             </button>
           )}
 
-          {/* 다음 이동 수단 */}
-          {!isLastSpot && (
-            <div className={`sheet-transit transit-${spot.transit.type}`}>
-              <div className="transit-icon">
-                {spot.transit.type === 'bus' ? (
-                  <Bus size={18} />
-                ) : (
-                  <Footprints size={18} />
-                )}
-              </div>
-              <div className="transit-detail">
-                <p className="transit-label">다음 이동</p>
-                <p className="transit-name">
-                  <strong>{spot.transit.line}</strong> ({spot.transit.duration})
-                </p>
-                <p className="transit-stop">{spot.transit.stopName}</p>
-              </div>
-              <div className="transit-cost-badge">
-                {spot.transit.cost}
-              </div>
-            </div>
-          )}
-
-          {/* 상세보기 버튼 */}
-{spot.type !== 'bus_stop' ? (
-            <a
-              href={detailUrl}
-              className="sheet-detail-btn"
-              onClick={onClose}
-            >
-              <span>장소 상세 정보 보기</span>
-              <ArrowRight size={18} />
-            </a>
-          ) : (
-            <button
-              className="sheet-detail-btn"
-              onClick={() => navigate(`/poi/${spot.id}`)}
-            >
-              <span>장소 상세 정보 보기</span>
-              <ArrowRight size={18} />
+          <div className="sheet-action-row">
+            {spot.type !== 'bus_stop' && Number.isFinite(spot.lat) && Number.isFinite(spot.lng) && (
+              <button type="button" className="sheet-route-btn" onClick={() => navigate(routeUrl)}>
+                <Navigation size={17} />
+                <span>이 장소로 길찾기</span>
+                <ArrowRight size={17} />
+              </button>
+            )}
+            <button type="button" className="sheet-detail-btn" onClick={handleOpenDetail}>
+              <span>상세 정보</span>
+              <ArrowRight size={17} />
             </button>
-          )}
+          </div>
+
         </div>
       </div>
     </div>

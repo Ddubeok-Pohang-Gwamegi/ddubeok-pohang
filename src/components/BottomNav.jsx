@@ -7,13 +7,17 @@ function BottomNav() {
   const location = useLocation();
   const navigationLockRef = useRef(false);
 
-  const isActive = (path) => {
+  const isCurrentPath = (path) => {
     if (path === '/' && location.pathname !== '/') return false;
     return location.pathname.startsWith(path) && path !== '/' || location.pathname === path;
   };
 
+  const isActive = (path) => (
+    (path === '/map' && location.pathname === '/route') || isCurrentPath(path)
+  );
+
   const handleNavClick = (path) => (event) => {
-    if (isActive(path) || navigationLockRef.current) {
+    if (isCurrentPath(path) || navigationLockRef.current) {
       event.preventDefault();
       return;
     }
@@ -25,7 +29,7 @@ function BottomNav() {
   };
 
   return (
-    <nav className="bottom-nav">
+    <nav className="bottom-nav" aria-label="주요 메뉴">
       <Link to="/" className={`nav-item ${isActive('/') ? 'active' : ''}`} onClick={handleNavClick('/')}>
         <Home size={24} />
         <span>홈</span>

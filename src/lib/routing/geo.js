@@ -64,6 +64,75 @@ export function walkMeters(a, b, { detourFactor = DETOUR_FACTOR } = {}) {
   return haversineMeters(a, b) * detourFactor;
 }
 
+/**
+ * 선택적 OSM resolver를 적용한 보행 구간 판정.
+ * blocked는 절대 직선거리 계산으로 되돌리지 않으며, unknown만 기존 계산을 사용한다.
+ */
+export function resolveWalkingSegment(a, b, {
+  pedestrianResolver = null,
+  detourFactor = DETOUR_FACTOR,
+} = {}) {
+  const fallbackMeters = walkMeters(a, b, { detourFactor });
+  const straightMeters = haversineMeters(a, b);
+  if (typeof pedestrianResolver !== 'function') {
+    return {
+      usable: Number.isFinite(fallbackMeters),
+      status: 'unknown',
+      source: 'fallback',
+      meters: fallbackMeters,
+      coordinates: [[a?.lat, a?.lng], [b?.lat, b?.lng]],
+      reason: 'pedestrian-graph-unavailable',
+    };
+  }
+
+  let resolved;
+  try {
+    resolved = pedestrianResolver(a, b);
+  } catch {
+    resolved = { status: 'unknown', reason: 'pedestrian-resolver-error' };
+  }
+
+  if (resolved?.status === 'blocked') {
+    return {
+      usable: false,
+      status: 'blocked',
+      source: 'osm',
+      meters: Number.POSITIVE_INFINITY,
+      coordinates: [],
+      reason: resolved.reason ?? 'explicit-pedestrian-restriction',
+    };
+  }
+
+  const osmMeters = Number(resolved?.meters);
+  if (
+    resolved?.status === 'allowed'
+    && Number.isFinite(osmMeters)
+    && osmMeters >= 0
+    && (!Number.isFinite(straightMeters) || osmMeters >= straightMeters * 0.99)
+  ) {
+    return {
+      usable: true,
+      status: 'allowed',
+      source: 'osm',
+      meters: osmMeters,
+      seconds: Number.isFinite(Number(resolved.seconds)) ? Number(resolved.seconds) : null,
+      coordinates: Array.isArray(resolved.coordinates) && resolved.coordinates.length >= 2
+        ? resolved.coordinates
+        : [[a?.lat, a?.lng], [b?.lat, b?.lng]],
+      reason: resolved.reason ?? 'verified-pedestrian-path',
+    };
+  }
+
+  return {
+    usable: Number.isFinite(fallbackMeters),
+    status: 'unknown',
+    source: 'fallback',
+    meters: fallbackMeters,
+    coordinates: [[a?.lat, a?.lng], [b?.lat, b?.lng]],
+    reason: resolved?.reason ?? 'pedestrian-path-unknown',
+  };
+}
+
 /** 도보 소요시간(초). */
 export function walkSeconds(meters, metersPerMinute = WALK_PROFILES.normal) {
   if (!Number.isFinite(meters) || meters <= 0) return 0;

@@ -1,96 +1,118 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from './AuthProvider';
+import { readCourseConditions } from '../lib/courseRecommendation';
+import { saveGuestTravelSettings } from '../lib/guestData';
+import { DEFAULT_PREFERENCES, normalizePreferences, prepareTravelPreferences, travelPreferencesFromRow, applyPreferencePatch } from '../lib/travelPreferences';
+import { OPERATIONAL_EVENTS, reportOperationalEvent } from '../lib/operationalTelemetry';
+export { normalizePreferences, PREFERENCE_OPTIONS } from '../lib/travelPreferences';
 
 const STORAGE_KEY = 'ddubeok.preferences.v1';
+const PreferencesContext = createContext(null);
 
-const WALKING_PREFERENCES = ['high', 'moderate', 'low'];
-const BUDGETS = ['free', 'low', 'any'];
-const WALK_SPEEDS = ['slow', 'normal', 'fast'];
-const TAXI_MODES = ['blocked', 'discouraged', 'allowed'];
-
-const DEFAULT_PREFERENCES = {
-  walkingPreference: 'moderate',
-  budget: 'low',
-  taxiMode: 'discouraged',
-  walkSpeed: 'normal',
-};
-
-/**
- * 오래되었거나 손상된 localStorage blob이 앱을 죽이면 안 된다.
- * 필드마다 허용된 enum으로 clamp하고, 모르는 값은 기본값으로 되돌린다.
- */
-export function normalizePreferences(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_PREFERENCES };
-  return {
-    walkingPreference: WALKING_PREFERENCES.includes(raw.walkingPreference)
-      ? raw.walkingPreference
-      : DEFAULT_PREFERENCES.walkingPreference,
-    budget: BUDGETS.includes(raw.budget) ? raw.budget : DEFAULT_PREFERENCES.budget,
-    taxiMode: TAXI_MODES.includes(raw.taxiMode)
-      ? raw.taxiMode
-      : raw.taxiAllowed === true
-        ? 'allowed'
-        : 'discouraged',
-    walkSpeed: WALK_SPEEDS.includes(raw.walkSpeed) ? raw.walkSpeed : DEFAULT_PREFERENCES.walkSpeed,
-  };
-}
-
-function readStoredPreferences() {
+function readGuest() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_PREFERENCES };
-    return normalizePreferences(JSON.parse(raw));
+    return { preferences: normalizePreferences(JSON.parse(window.localStorage.getItem(STORAGE_KEY))), conditions: readCourseConditions() };
   } catch {
-    // Safari 사생활 모드 등에서 접근 자체가 throw할 수 있다.
-    return { ...DEFAULT_PREFERENCES };
+    return { preferences: { ...DEFAULT_PREFERENCES }, conditions: null };
   }
 }
 
-const PreferencesContext = createContext(null);
-
-/**
- * 여행 선호도(걷기·예산·택시·걸음속도)의 단일 소스.
- *
- * localStorage와 React Context를 둘 다 쓴다 — 요구가 다르기 때문이다:
- *   - 새로고침 내구성(조건 답변·걸음속도) → localStorage
- *   - 라우트 간 반응성(설정 바꾸면 결과가 즉시 재정렬) → Context
- */
-export function PreferencesProvider({ children }) {
-  const [preferences, setPreferences] = useState(() => (
-    typeof window === 'undefined' ? { ...DEFAULT_PREFERENCES } : readStoredPreferences()
-  ));
+function ScopedPreferences({ children, userId, authLoading }) {
+  const { refreshProfile } = useAuth();
+  const [settings, setSettings] = useState(() => userId ? { preferences: { ...DEFAULT_PREFERENCES }, conditions: null } : readGuest());
+  const [status, setStatus] = useState(userId ? 'loading' : 'ready');
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-    } catch {
-      // 쓰기 실패(사생활 모드, 용량 초과 등)는 조용히 무시한다 — 세션 내 Context는 계속 동작한다.
-    }
-  }, [preferences]);
+    if (!userId || authLoading) return undefined;
+    let cancelled = false;
+    setStatus('loading');
+    setError('');
+    (async () => {
+      try {
+        if (!supabase) throw new Error('Service unavailable');
+        const { data, error: loadError } = await supabase.from('user_travel_preferences').select('*').eq('user_id', userId).maybeSingle();
+        if (loadError) throw loadError;
+        if (cancelled) return;
+        // No automatic migration: guest choices are saved only after the user confirms.
+        setSettings(travelPreferencesFromRow(data) ?? readGuest());
+        setStatus('ready');
+      } catch {
+        if (!cancelled) {
+          reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_PREFERENCES_FAILED);
+          setError('여행 스타일을 불러오지 못했습니다. 다시 시도해 주세요.');
+          setStatus('error');
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [userId, authLoading, attempt]);
 
+  // Route controls apply immediately in this session. Account persistence is explicit in the style form.
   const updatePreferences = useCallback((patch) => {
-    setPreferences((current) => normalizePreferences({ ...current, ...patch }));
-  }, []);
+    setSettings((current) => {
+      const next = applyPreferencePatch(current, patch);
+      if (!userId) {
+        try { saveGuestTravelSettings(window.localStorage, next); } catch { /* Session settings remain usable. */ }
+      }
+      return next;
+    });
+  }, [userId]);
 
-  const value = useMemo(() => ({ preferences, updatePreferences }), [preferences, updatePreferences]);
+  const saveTravelStyle = useCallback(async (form) => {
+    if (authLoading || status !== 'ready') throw new Error('설정을 불러온 뒤 다시 저장해 주세요.');
+    if (savingRef.current) throw new Error('저장 중입니다. 잠시 기다려 주세요.');
+    const next = prepareTravelPreferences(form, settings.preferences);
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (userId) {
+        if (!supabase) throw new Error('계정에 저장할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+        const { error: saveError } = await supabase.rpc('save_my_travel_preferences', { ...next.args, p_expected_user_id: userId });
+        if (saveError) {
+          reportOperationalEvent(OPERATIONAL_EVENTS.SUPABASE_PREFERENCES_FAILED);
+          throw new Error('계정에 저장하지 못했습니다. 입력값을 유지했으니 다시 시도해 주세요.', { cause: saveError });
+        }
+      } else {
+        try {
+          saveGuestTravelSettings(window.localStorage, next);
+        } catch (cause) {
+          throw new Error('이 기기에 저장하지 못했습니다. 브라우저의 저장 공간 설정을 확인해 주세요.', { cause });
+        }
+      }
+      if (!active.current) throw new Error('계정이 변경되었습니다. 현재 계정에서 다시 확인해 주세요.');
+      setSettings({ preferences: next.preferences, conditions: next.conditions });
+      if (userId) await refreshProfile().catch(() => null);
+    } finally {
+      savingRef.current = false;
+      if (active.current) setSaving(false);
+    }
+  }, [authLoading, status, settings.preferences, userId, refreshProfile]);
 
-  return (
-    <PreferencesContext.Provider value={value}>
-      {children}
-    </PreferencesContext.Provider>
-  );
+  const value = useMemo(() => ({
+    preferences: settings.preferences, courseConditions: settings.conditions,
+    updatePreferences, saveTravelStyle, saving,
+    status: authLoading ? 'loading' : status, error,
+    retry: () => setAttempt((value) => value + 1),
+    storage: userId ? 'account' : 'device',
+  }), [settings, updatePreferences, saveTravelStyle, saving, authLoading, status, error, userId]);
+  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+}
+
+export function PreferencesProvider({ children }) {
+  const { user, loading } = useAuth();
+  // Discard the previous account's settings and in-flight form state.
+  return <ScopedPreferences key={user?.id ?? 'guest'} userId={user?.id ?? null} authLoading={loading}>{children}</ScopedPreferences>;
 }
 
 export function usePreferences() {
-  const context = useContext(PreferencesContext);
-  if (!context) {
-    throw new Error('usePreferences는 PreferencesProvider 안에서만 사용할 수 있습니다.');
-  }
-  return context;
+  const value = useContext(PreferencesContext);
+  if (!value) throw new Error('usePreferences는 PreferencesProvider 안에서만 사용할 수 있습니다.');
+  return value;
 }
-
-export const PREFERENCE_OPTIONS = {
-  WALKING_PREFERENCES,
-  BUDGETS,
-  WALK_SPEEDS,
-  TAXI_MODES,
-};

@@ -12,17 +12,26 @@
 
 import { SEARCH_LIMITS, TAXI_BRIDGE_WAIT_THRESHOLD_SECONDS } from './config.js';
 import { generalizedCost } from './cost.js';
-import { haversineMeters, walkMeters } from './geo.js';
+import { haversineMeters, resolveWalkingSegment } from './geo.js';
 import { findStopsNear, patternsThroughStop, stopsForSpot } from './graph.js';
 import { materializePlan, planSignature } from './plan.js';
 
 /** 출발지/도착지의 인근 정류장. 관광지면 사전계산값을 쓴다. */
-function accessStops(graph, place, { walkSpeed, limit, radiusMeters }) {
+function accessStops(graph, place, {
+  walkSpeed, limit, radiusMeters,
+}) {
+  // 후보 집합은 기존 방식으로 고정한다. OSM은 materialize 단계에서 거리 보정과
+  // blocked 제거에만 쓴다. 여기서 OSM 거리로 반경을 자르면 기존 버스 후보가
+  // 통째로 사라져 장거리 도보만 남을 수 있다.
   if (place.spotId) {
     const precomputed = stopsForSpot(graph, place.spotId, { metersPerMinute: walkSpeed });
     if (precomputed && precomputed.length > 0) return precomputed.slice(0, limit);
   }
-  return findStopsNear(graph, place, { radiusMeters, limit, metersPerMinute: walkSpeed });
+  return findStopsNear(graph, place, {
+    radiusMeters,
+    limit,
+    metersPerMinute: walkSpeed,
+  });
 }
 
 /**
@@ -44,7 +53,14 @@ function accessStops(graph, place, { walkSpeed, limit, radiusMeters }) {
  * 전수 스캔 비용은 무시할 만하다. 정류장 하나당 haversine 한 번이고, 전체 탐색은
  * evalBudget으로 이미 막혀 있다.
  */
-function collectAlightCandidates(graph, pattern, boardSeq, destination, budget) {
+function collectAlightCandidates(
+  graph,
+  pattern,
+  boardSeq,
+  destination,
+  budget,
+  _pedestrianResolver = null,
+) {
   const candidates = [];
 
   for (let seq = boardSeq + 1; seq < pattern.stopIdx.length; seq += 1) {
@@ -55,7 +71,11 @@ function collectAlightCandidates(graph, pattern, boardSeq, destination, budget) 
     if (!stop) continue;
 
     if (haversineMeters(stop, destination) <= SEARCH_LIMITS.egressRadiusMetersHard) {
-      candidates.push({ seq, stop, egressMeters: walkMeters(stop, destination) });
+      // 후보 발견 반경은 기존 계산을 유지하고 실제 OSM 거리는 materialize에서 반영한다.
+      const walking = resolveWalkingSegment(stop, destination);
+      if (walking.usable && walking.meters <= SEARCH_LIMITS.egressRadiusMetersHard) {
+        candidates.push({ seq, stop, egressMeters: walking.meters });
+      }
     }
   }
 
@@ -82,6 +102,7 @@ function tryStructure(structure, ctx, out) {
  * @param {object} [params.calibration]
  * @param {object} [params.arrivalsByStopId] 있으면 실시간을 반영해 계산한다
  * @param {Function} [params.scenicScoreFor]
+ * @param {Function} [params.pedestrianResolver] allowed/unknown/blocked 보행 판정 함수
  * @returns {{plans, realtimeStopIds, diagnostics}}
  */
 export function planCandidates({
@@ -94,7 +115,9 @@ export function planCandidates({
   calibration = null,
   arrivalsByStopId = null,
   scenicScoreFor = () => 0,
+  pedestrianResolver = null,
   at = new Date(),
+  _allowOriginRescue = true,
 }) {
   const ctx = {
     graph,
@@ -103,6 +126,7 @@ export function planCandidates({
     calibration,
     arrivalsByStopId,
     scenicScoreFor,
+    pedestrianResolver,
     at,
   };
   const budget = { spent: 0, limit: SEARCH_LIMITS.evalBudget };
@@ -130,6 +154,7 @@ export function planCandidates({
     walkSpeed,
     limit: SEARCH_LIMITS.originStops,
     radiusMeters: SEARCH_LIMITS.accessRadiusMeters,
+    pedestrianResolver,
   });
 
   if (originStops.length === 0) {
@@ -148,7 +173,9 @@ export function planCandidates({
       const pattern = graph.routes[entry.routeIndex]?.patterns?.[entry.patternIndex];
       if (!pattern) continue;
 
-      const alights = collectAlightCandidates(graph, pattern, entry.seq, destination, budget);
+      const alights = collectAlightCandidates(
+        graph, pattern, entry.seq, destination, budget, pedestrianResolver,
+      );
       diagnostics.directCandidates += alights.length;
 
       for (const alight of alights) {
@@ -212,6 +239,45 @@ export function planCandidates({
       .filter(Boolean),
   )];
 
+  // 관광지는 빌드 시 저장한 가까운 정류장 후보를 우선 사용한다. 다만 가까운
+  // 정류장들이 같은 지역 노선/방향으로만 채워져 버스 경로를 하나도 만들지
+  // 못한 경우에는, 그때만 현재 정적 그래프에서 주변 8개를 다시 찾아 구조한다.
+  //
+  // 정상 검색까지 항상 후보를 넓히면 추천 결과가 불필요하게 바뀌고 탐색 예산을
+  // 더 자주 소진한다. 이 2차 탐색은 외부 API를 호출하지 않으며, 같은 코어를 쓰는
+  // 목록·상세·URL 새로고침에서 동일하게 적용된다.
+  const hasTransitPlan = plans.some((plan) => plan.kind === 'transit');
+  const hasPrecomputedOriginStops = Boolean(origin?.spotId && graph.spotStops.has(origin.spotId));
+  if (_allowOriginRescue && !hasTransitPlan && hasPrecomputedOriginStops) {
+    const rescued = planCandidates({
+      origin: { ...origin, spotId: undefined },
+      destination,
+      departAtSeconds,
+      graph,
+      weights,
+      walkSpeed,
+      calibration,
+      arrivalsByStopId,
+      scenicScoreFor,
+      pedestrianResolver,
+      at,
+      _allowOriginRescue: false,
+    });
+    if (rescued.plans.some((plan) => plan.kind === 'transit')) {
+      return {
+        ...rescued,
+        diagnostics: {
+          ...rescued.diagnostics,
+          originRescue: true,
+          initialEvaluated: diagnostics.evaluated,
+          rescueEvaluated: rescued.diagnostics.evaluated,
+          evaluated: (diagnostics.evaluated ?? 0) + (rescued.diagnostics.evaluated ?? 0),
+          budgetExhausted: diagnostics.budgetExhausted || rescued.diagnostics.budgetExhausted,
+        },
+      };
+    }
+  }
+
   return { plans, realtimeStopIds, diagnostics };
 }
 
@@ -270,7 +336,9 @@ function collectTransferPlans({
           const pattern2 = graph.routes[second.routeIndex]?.patterns?.[second.patternIndex];
           if (!pattern2) continue;
 
-          const alights = collectAlightCandidates(graph, pattern2, second.seq, destination, budget)
+          const alights = collectAlightCandidates(
+            graph, pattern2, second.seq, destination, budget, ctx.pedestrianResolver,
+          )
             .sort((left, right) => left.egressMeters - right.egressMeters);
           diagnostics.transferCandidates += alights.length;
 
@@ -391,7 +459,12 @@ function collectTaxiBridgePlans({
       const pattern = graph.routes[entry.routeIndex]?.patterns?.[entry.patternIndex];
       if (!pattern) continue;
       const alights = collectAlightCandidates(
-        graph, pattern, entry.seq, destination, { spent: 0, limit: 200 },
+        graph,
+        pattern,
+        entry.seq,
+        destination,
+        { spent: 0, limit: 200 },
+        ctx.pedestrianResolver,
       );
       const best = alights.sort((a, b) => a.egressMeters - b.egressMeters)[0];
       if (!best) continue;

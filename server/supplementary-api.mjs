@@ -1,4 +1,8 @@
 import { getVerifiedOpenLicenseImage } from '../src/data/verifiedOpenLicenseImages.js';
+import {
+  calculateHaeparangOverlapRatio,
+  parseGpxCoordinates,
+} from '../src/lib/routing/haeparang.js';
 
 const PHOTO_GALLERY_BASE = 'https://apis.data.go.kr/B551011/PhotoGalleryService1';
 const KOR_SERVICE_BASE = 'https://apis.data.go.kr/B551011/KorService2';
@@ -9,6 +13,7 @@ const BUS_ROUTE_BASE = 'https://apis.data.go.kr/1613000/BusRouteInfoInqireServic
 const BUS_ARRIVAL_BASE = 'https://apis.data.go.kr/1613000/ArvlInfoInqireService';
 const BUS_LOCATION_BASE = 'https://apis.data.go.kr/1613000/BusLcInfoInqireService';
 const KAKAO_LOCAL_BASE = 'https://dapi.kakao.com/v2/local/search/keyword.json';
+const KAKAO_WALK_BASE = 'https://dapi.kakao.com/v2/routing/walk';
 
 const POHANG_CITY_CODE = '37010';
 const POHANG_DISTRICT_CODES = ['47111', '47113'];
@@ -911,6 +916,81 @@ export async function getBusArrivals(stopIdValue, routeIdValue) {
   };
 }
 
+function validateWalkingSegments(segments) {
+  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 12) {
+    throw new SupplementaryApiError('보행 구간 목록이 올바르지 않습니다.', {
+      code: 'INVALID_PARAMETER',
+      status: 400,
+    });
+  }
+  return segments.map((segment) => {
+    const key = requireText(segment?.key, '보행 구간 키', 160);
+    if (!Array.isArray(segment?.coordinates) || segment.coordinates.length < 2 || segment.coordinates.length > 2000) {
+      throw new SupplementaryApiError('보행 경로 좌표가 올바르지 않습니다.', {
+        code: 'INVALID_PARAMETER',
+        status: 400,
+      });
+    }
+    const coordinates = segment.coordinates.map((point) => [
+      requireCoordinate(point?.[0], '위도', 35.6, 36.7),
+      requireCoordinate(point?.[1], '경도', 128.7, 130.0),
+    ]);
+    return { key, coordinates };
+  });
+}
+
+async function fetchDurunubiGpx(gpxUrl) {
+  let url;
+  try {
+    url = new URL(gpxUrl);
+  } catch {
+    return [];
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'www.durunubi.kr' || url.pathname !== '/editImgUp.do') {
+    return [];
+  }
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/gpx+xml, application/xml, text/xml' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return [];
+    const xml = await response.text();
+    if (xml.length > 5_000_000) return [];
+    return parseGpxCoordinates(xml);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 요청에 포함된 보행선과 실시간 조회한 포항 해파랑길 GPX의 겹침 비율을 계산한다.
+ * GPX와 계산 결과는 서버에 저장하지 않는다.
+ */
+export async function getHaeparangOverlapScores(segmentsValue) {
+  const segments = validateWalkingSegments(segmentsValue);
+  const walkingCourses = await getPohangWalkingCourses();
+  const courseTracks = await Promise.all(
+    walkingCourses.courses
+      .filter((course) => course.gpxUrl)
+      .map((course) => fetchDurunubiGpx(course.gpxUrl)),
+  );
+  const validCourseTracks = courseTracks.filter((track) => track.length >= 2);
+  if (validCourseTracks.length === 0) {
+    throw new SupplementaryApiError('두루누비 보행 코스 좌표를 불러오지 못했습니다.');
+  }
+  return {
+    source: 'live',
+    provider: '한국관광공사 Durunubi',
+    fetchedAt: new Date().toISOString(),
+    courseCount: validCourseTracks.length,
+    scores: Object.fromEntries(segments.map((segment) => [
+      segment.key,
+      calculateHaeparangOverlapRatio(segment.coordinates, validCourseTracks),
+    ])),
+  };
+}
+
 export async function getBusLocations(routeIdValue) {
   const routeId = requireIdentifier(routeIdValue, '노선 ID');
   const payload = await requestTago(BUS_LOCATION_BASE, 'getRouteAcctoBusLcList', {
@@ -951,13 +1031,18 @@ export async function searchKakaoPlaces(queryValue, options = {}) {
     size: String(Math.min(Math.max(Number(options.size) || 15, 1), 15)),
   });
 
-  if (options.lat !== undefined || options.lng !== undefined) {
+  if (options.rect) {
+    params.set('rect', String(options.rect));
+  } else if (options.lat !== undefined && options.lng !== undefined) {
     const lat = requireCoordinate(options.lat, '위도', -90, 90);
     const lng = requireCoordinate(options.lng, '경도', -180, 180);
     params.set('x', String(lng));
     params.set('y', String(lat));
     params.set('radius', String(Math.min(Math.max(Number(options.radius) || 20000, 0), 20000)));
-    params.set('sort', 'distance');
+    if (options.sort) params.set('sort', options.sort);
+  } else {
+    // 기본 포항시 전체 바운딩 박스 (경도 min, 위도 min, 경도 max, 위도 max)
+    params.set('rect', '129.05,35.75,129.65,36.35');
   }
 
   let response;
@@ -996,6 +1081,77 @@ export async function searchKakaoPlaces(queryValue, options = {}) {
     totalCount: Number(payload.meta?.total_count ?? places.length),
     isEnd: Boolean(payload.meta?.is_end),
     places,
+  };
+}
+
+/** 카카오 보행 경로를 정규화한다. REST 응답은 section/road별 vertexes 배열이다. */
+export async function getKakaoWalkingRoute(origin, destination) {
+  const startLat = requireCoordinate(origin?.lat, '출발 위도', -90, 90);
+  const startLng = requireCoordinate(origin?.lng, '출발 경도', -180, 180);
+  const endLat = requireCoordinate(destination?.lat, '도착 위도', -90, 90);
+  const endLng = requireCoordinate(destination?.lng, '도착 경도', -180, 180);
+  const params = new URLSearchParams({
+    start_x: String(startLng),
+    start_y: String(startLat),
+    end_x: String(endLng),
+    end_y: String(endLat),
+    s_name: String(origin?.name ?? '출발'),
+    e_name: String(destination?.name ?? '도착'),
+  });
+
+  let response;
+  try {
+    response = await fetch(`${KAKAO_WALK_BASE}?${params}`, {
+      headers: { Authorization: `KakaoAK ${getKakaoRestKey()}` },
+    });
+  } catch {
+    throw new SupplementaryApiError('카카오 보행 경로 API에 연결할 수 없습니다.');
+  }
+  if (!response.ok) {
+    throw new SupplementaryApiError(`카카오 보행 경로 API가 HTTP ${response.status}로 응답했습니다.`, {
+      status: response.status === 429 ? 429 : 502,
+      code: response.status === 429 ? 'RATE_LIMITED' : 'UPSTREAM_ERROR',
+    });
+  }
+
+  const payload = await response.json();
+  // 도보 API는 자동차/대중교통 API와 달리 route 단일 객체를 반환한다.
+  // route.legs[].steps[]의 각 step은 시작·끝 좌표(x/y)와 거리·시간을 가진다.
+  const route = payload.route;
+  const legs = route?.legs ?? [];
+  const coordinates = [];
+  const distanceMeters = Number(route?.properties?.totalDistance);
+  const durationSeconds = Number(route?.properties?.totalTime);
+  for (const leg of legs) {
+    for (const step of leg.steps ?? []) {
+      const properties = step.properties ?? {};
+      const points = step.path?.points ?? [];
+      if (points.length > 0) {
+        for (const point of points) {
+          const lng = Number(point?.[0]);
+          const lat = Number(point?.[1]);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) coordinates.push([lat, lng]);
+        }
+      } else {
+        const lng = Number(properties.x);
+        const lat = Number(properties.y);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) coordinates.push([lat, lng]);
+      }
+    }
+  }
+  if (coordinates.length < 2 || !Number.isFinite(distanceMeters) || distanceMeters <= 0) {
+    throw new SupplementaryApiError('카카오 보행 경로를 찾지 못했습니다.', {
+      status: 404,
+      code: 'NO_WALKING_ROUTE',
+    });
+  }
+  return {
+    source: 'kakao',
+    provider: 'Kakao Walking Route API',
+    fetchedAt: new Date().toISOString(),
+    distanceMeters,
+    durationSeconds,
+    coordinates,
   };
 }
 

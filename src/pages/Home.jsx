@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Navigation } from 'lucide-react';
-import { ALL_SPOTS, getSpotById } from '../data/spots';
-import { ALL_COURSES } from '../data/courses';
+import { getEditorialCover } from '../lib/editorialCourses';
 import { loadTourSpots, requiresOriginalImageAspect } from '../services/tourSpots';
+import { useSharedCourses } from '../state/SharedCoursesProvider';
 import './Home.css';
 
 const NORTH_DISTRICT = '\uBD81\uAD6C';
@@ -28,12 +28,15 @@ function getDistrictTopSpots(spots, districtKeyword) {
     .slice(0, 10);
 }
 
-function PopularSpotsSection({ title, spots, status }) {
+function PopularSpotsSection({ title, spots, status, source }) {
   return (
     <section className="recommendation-section popular-spots-section">
       <h2>⭐ {title} 인기 스팟 Top 10</h2>
       {status === 'loading' && <p className="section-loading">데이터를 불러오는 중입니다.</p>}
       {status === 'error' && <p className="section-loading">데이터를 불러오지 못했습니다.</p>}
+      {status === 'ready' && source === 'fallback' && (
+        <p className="section-loading" role="status">저장된 관광 정보를 표시하고 있어요.</p>
+      )}
       <div className="spot-carousel">
         {spots.map((spot, idx) => {
           const imageUrl = getSpotImage(spot);
@@ -68,15 +71,18 @@ function PopularSpotsSection({ title, spots, status }) {
 }
 
 function Home() {
+  const { editorialCourses } = useSharedCourses();
   const [activeCourseIndex, setActiveCourseIndex] = useState(0);
   const [tourSpots, setTourSpots] = useState([]);
+  const [allTourSpots, setAllTourSpots] = useState([]);
   const [tourSpotsStatus, setTourSpotsStatus] = useState('loading');
+  const [tourSpotsSource, setTourSpotsSource] = useState('live');
 
   const scrollCourse = (direction) => {
     if (direction === 'left') {
-      setActiveCourseIndex((prev) => (prev - 1 + ALL_COURSES.length) % ALL_COURSES.length);
+      setActiveCourseIndex((prev) => (prev - 1 + editorialCourses.length) % editorialCourses.length);
     } else {
-      setActiveCourseIndex((prev) => (prev + 1) % ALL_COURSES.length);
+      setActiveCourseIndex((prev) => (prev + 1) % editorialCourses.length);
     }
   };
 
@@ -92,7 +98,9 @@ function Home() {
         ];
 
         setTourSpots(rankedSpots);
+        setAllTourSpots(payload.spots ?? []);
         setTourSpotsStatus('ready');
+        setTourSpotsSource(payload.source === 'fallback' ? 'fallback' : 'live');
 
       })
       .catch(() => {
@@ -141,12 +149,12 @@ function Home() {
             <ChevronLeft size={32} strokeWidth={2.5} />
           </button>
           <div className="course-carousel coverflow">
-            {ALL_COURSES.map((course, idx) => {
+            {editorialCourses.map((course, idx) => {
               const spotCount = course.steps.length;
 
               let diff = idx - activeCourseIndex;
-              if (diff > ALL_COURSES.length / 2) diff -= ALL_COURSES.length;
-              if (diff < -ALL_COURSES.length / 2) diff += ALL_COURSES.length;
+              if (diff > editorialCourses.length / 2) diff -= editorialCourses.length;
+              if (diff < -editorialCourses.length / 2) diff += editorialCourses.length;
 
               let offsetClass = 'offset-hidden';
               if (diff === 0)  offsetClass = 'offset-0';
@@ -163,7 +171,7 @@ function Home() {
                 >
                   <div 
                     className="card-img" 
-                    style={{ background: `linear-gradient(to top, rgba(0,0,0,0.3), transparent), url('${course.coverImage}') center/cover` }}
+                    style={{ background: `linear-gradient(to top, rgba(0,0,0,0.3), transparent), url('${getEditorialCover(course, allTourSpots)}') center/cover` }}
                   ></div>
                   <div className="card-info">
                     <h3>{course.title}</h3>
@@ -184,8 +192,8 @@ function Home() {
         </div>
       </section>
 
-      <PopularSpotsSection title="북구" spots={northTopSpots} status={tourSpotsStatus} />
-      <PopularSpotsSection title="남구" spots={southTopSpots} status={tourSpotsStatus} />
+      <PopularSpotsSection title="북구" spots={northTopSpots} status={tourSpotsStatus} source={tourSpotsSource} />
+      <PopularSpotsSection title="남구" spots={southTopSpots} status={tourSpotsStatus} source={tourSpotsSource} />
     </div>
   );
 }

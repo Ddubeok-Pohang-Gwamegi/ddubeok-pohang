@@ -55,7 +55,7 @@ export const ALL_COURSES = [
     difficulty: '보통',
     tags: ['바다', '야경', '사진', '시장'],
     coverImage:
-      'https://tong.visitkorea.or.kr/cms/resource/11/3042811_image2_1.jpg',
+      'https://tong.visitkorea.or.kr/cms/resource/38/3009838_image2_1.jpg',
     mapCenter: [36.0600, 129.3830],
     mapZoom: 13,
     steps: [
@@ -114,7 +114,7 @@ export const ALL_COURSES = [
     duration: '4시간 30분',
     cost: '약 1,500원',
     savedCost: '택시 대비 약 12,000원 절약',
-    walking: '많이 걷기',
+    walking: '조금 걷기',
     difficulty: '쉬움',
     tags: ['운하', '크루즈', '솔밭', '바다'],
     coverImage:
@@ -181,7 +181,7 @@ export const ALL_COURSES = [
     difficulty: '쉬움',
     tags: ['레트로', '역사', '드라마', '바다'],
     coverImage:
-      'https://tong.visitkorea.or.kr/cms/resource/42/3528342_image2_1.jpg',
+      'https://tong.visitkorea.or.kr/cms/resource/94/3009794_image2_1.jpg',
     mapCenter: [35.9920, 129.5580],
     mapZoom: 14,
     steps: [
@@ -256,7 +256,7 @@ export const ALL_COURSES = [
     difficulty: '보통',
     tags: ['일출', '등대', '바다', '역사'],
     coverImage:
-      'https://images.unsplash.com/photo-1596489379659-3351d3b0cddf?auto=format&fit=crop&q=80',
+      'https://tong.visitkorea.or.kr/cms/resource/98/3410998_image2_1.jpg',
     mapCenter: [36.0800, 129.5680],
     mapZoom: 13,
     steps: [
@@ -307,7 +307,7 @@ export const ALL_COURSES = [
     difficulty: '보통',
     tags: ['전망대', '인생샷', '자연', '해변'],
     coverImage:
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80',
+      'https://tong.visitkorea.or.kr/cms/resource/78/3337478_image2_1.jpg',
     mapCenter: [36.1870, 129.3800],
     mapZoom: 13,
     steps: [
@@ -396,99 +396,6 @@ export const ALL_COURSES = [
   },
 ];
 
-// 사용자 코스 목업 데이터
-export const USER_COURSES = [
-  {
-    id: 101,
-    author: '뚜벅이마스터',
-    authorAvatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150',
-    createdAt: '2시간 전',
-    title: '영일대 숨은 핫플 & 스페이스워크 야경',
-    description: '영일대 해변 산책 후 스페이스워크 야경 보고 내려오는 루트. 석양 시간대에 맞춰 가면 최고입니다!',
-    duration: '3시간',
-    cost: '약 3,000원',
-    walking: '조금 걷기',
-    difficulty: '쉬움',
-    coverImage: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&q=80',
-    tags: ['바다', '야경', '사진'],
-    spotsCount: 3,
-    likes: 124,
-    comments: 12,
-    mapCenter: [36.0620, 129.3860],
-    mapZoom: 14,
-    steps: [
-      {
-        spotId: SPOTS.영일대해수욕장,
-        order: 1,
-        duration: '1시간',
-        transit: { type: 'walk', duration: '20분' },
-      },
-      {
-        spotId: SPOTS.영일대전망대,
-        order: 2,
-        duration: '30분',
-        transit: { type: 'walk', duration: '15분' },
-      },
-      {
-        spotId: SPOTS.환호공원스페이스워크,
-        order: 3,
-        duration: '1시간',
-        transit: null,
-      },
-    ],
-  },
-  {
-    id: 102,
-    author: '포항바다바람',
-    authorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150',
-    createdAt: '어제',
-    title: '대학생 가성비 죽도시장 먹방 코스',
-    description: '죽도시장에서 과메기·칼제비 먹고 근처 로컬 카페 도는 루트. 교통비 포함 만원이면 충분합니다.',
-    duration: '3시간',
-    cost: '약 10,000원',
-    walking: '조금 걷기',
-    difficulty: '쉬움',
-    coverImage: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&q=80',
-    tags: ['가성비', '먹방', '시장'],
-    spotsCount: 2,
-    likes: 89,
-    comments: 5,
-    mapCenter: [36.0400, 129.3700],
-    mapZoom: 14,
-    steps: [
-      {
-        spotId: SPOTS.죽도시장,
-        order: 1,
-        duration: '2시간',
-        transit: { type: 'walk', duration: '25분' },
-      },
-      {
-        spotId: SPOTS.영일대해수욕장,
-        order: 2,
-        duration: '1시간',
-        transit: null,
-      },
-    ],
-  },
-];
-
-/** 로컬 스토리지에서 퍼블리싱된 코스 가져오기 */
-export function getPublishedCourses() {
-  try {
-    const published = localStorage.getItem('publishedCourses');
-    return published ? JSON.parse(published) : [];
-  } catch (error) {
-    console.error('Failed to parse publishedCourses', error);
-    return [];
-  }
-}
-
-export function getAllUserCourses() {
-  return [...USER_COURSES, ...getPublishedCourses()];
-}
-
-/** id로 코스 단건 조회 (AI 코스와 유저 코스 모두 검색) */
 export function getCourseById(id) {
-  return ALL_COURSES.find((c) => String(c.id) === String(id))
-    || getAllUserCourses().find((c) => String(c.id) === String(id));
+  return ALL_COURSES.find((course) => String(course.id) === String(id));
 }

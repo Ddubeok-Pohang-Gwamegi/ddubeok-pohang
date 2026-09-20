@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MapPin, LocateFixed, X } from 'lucide-react';
 import { loadTourSpots } from '../../services/tourSpots';
 import { searchAdditionalPlaces } from '../../services/supplementaryApis';
@@ -26,9 +26,16 @@ function PlaceSearchField({
   const [tourSpots, setTourSpots] = useState([]);
   const [remoteResults, setRemoteResults] = useState([]);
   const [remoteStatus, setRemoteStatus] = useState('idle');
+  const [activeResultIndex, setActiveResultIndex] = useState(-1);
   const debounceRef = useRef(null);
+  const preserveTypedQueryRef = useRef(false);
+  const listboxId = useId();
 
   useEffect(() => {
+    if (preserveTypedQueryRef.current && !value) {
+      preserveTypedQueryRef.current = false;
+      return;
+    }
     setQuery(value ?? '');
   }, [value]);
 
@@ -52,7 +59,7 @@ function PlaceSearchField({
     }
     setRemoteStatus('loading');
     debounceRef.current = window.setTimeout(() => {
-      searchAdditionalPlaces(trimmed, { size: 6 })
+      searchAdditionalPlaces(trimmed, { size: 12 })
         .then((payload) => {
           setRemoteResults(payload.places ?? []);
           setRemoteStatus('ready');
@@ -70,10 +77,21 @@ function PlaceSearchField({
       .slice(0, 6);
   }, [query, tourSpots]);
 
+  const filteredRemoteResults = useMemo(() => {
+    const localNames = new Set(localResults.map((spot) => String(spot.name ?? '').trim().toLocaleLowerCase('ko-KR')));
+    return remoteResults.filter((place) => !localNames.has(String(place.name ?? '').trim().toLocaleLowerCase('ko-KR')));
+  }, [localResults, remoteResults]);
+
+  const resultOptions = useMemo(() => [
+    ...localResults.map((spot) => ({ lat: spot.lat, lng: spot.lng, name: spot.name, spotId: spot.id })),
+    ...filteredRemoteResults.map((place) => ({ lat: place.lat, lng: place.lng, name: place.name })),
+  ], [filteredRemoteResults, localResults]);
+
   const handlePick = (point) => {
     onSelect(point);
     setQuery(point.name);
     setIsFocused(false);
+    setActiveResultIndex(-1);
   };
 
   const showDropdown = isFocused && query.trim().length > 0;
@@ -87,9 +105,38 @@ function PlaceSearchField({
           type="search"
           value={query}
           placeholder={placeholder}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            const nextQuery = event.target.value;
+            setQuery(nextQuery);
+            setActiveResultIndex(-1);
+            if (value) {
+              preserveTypedQueryRef.current = true;
+              onSelect(null);
+            }
+          }}
           onFocus={() => setIsFocused(true)}
           onBlur={() => window.setTimeout(() => setIsFocused(false), 120)}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showDropdown}
+          aria-controls={showDropdown ? listboxId : undefined}
+          aria-activedescendant={showDropdown && activeResultIndex >= 0 ? `${listboxId}-option-${activeResultIndex}` : undefined}
+          onKeyDown={(event) => {
+            if (!showDropdown || resultOptions.length === 0) return;
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              setActiveResultIndex((index) => (index + 1) % resultOptions.length);
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              setActiveResultIndex((index) => (index <= 0 ? resultOptions.length - 1 : index - 1));
+            } else if (event.key === 'Enter' && activeResultIndex >= 0) {
+              event.preventDefault();
+              handlePick(resultOptions[activeResultIndex]);
+            } else if (event.key === 'Escape') {
+              setIsFocused(false);
+              setActiveResultIndex(-1);
+            }
+          }}
         />
         {query && (
           <button type="button" className="place-search-clear" onClick={() => { setQuery(''); onSelect(null); }} aria-label="지우기">
@@ -111,15 +158,19 @@ function PlaceSearchField({
       )}
 
       {showDropdown && (
-        <div className="place-search-dropdown">
+        <div id={listboxId} className="place-search-dropdown" role="listbox" aria-label={`${label} 검색 결과`}>
           {localResults.length > 0 && (
             <section>
               <p className="place-search-section-title">관광스팟</p>
-              {localResults.map((spot) => (
+              {localResults.map((spot, index) => (
                 <button
                   key={spot.id}
+                  id={`${listboxId}-option-${index}`}
                   type="button"
-                  className="place-search-result"
+                  role="option"
+                  aria-selected={activeResultIndex === index}
+                  tabIndex={-1}
+                  className={`place-search-result ${activeResultIndex === index ? 'active' : ''}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => handlePick({ lat: spot.lat, lng: spot.lng, name: spot.name, spotId: spot.id })}
                 >
@@ -132,14 +183,20 @@ function PlaceSearchField({
               ))}
             </section>
           )}
-          {remoteResults.length > 0 && (
+          {filteredRemoteResults.length > 0 && (
             <section>
               <p className="place-search-section-title">포항의 다른 장소</p>
-              {remoteResults.map((place) => (
+              {filteredRemoteResults.map((place, index) => {
+                const optionIndex = localResults.length + index;
+                return (
                 <button
                   key={place.placeId ?? place.name}
+                  id={`${listboxId}-option-${optionIndex}`}
                   type="button"
-                  className="place-search-result"
+                  role="option"
+                  aria-selected={activeResultIndex === optionIndex}
+                  tabIndex={-1}
+                  className={`place-search-result ${activeResultIndex === optionIndex ? 'active' : ''}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => handlePick({ lat: place.lat, lng: place.lng, name: place.name })}
                 >
@@ -149,11 +206,15 @@ function PlaceSearchField({
                     <small>{[place.category, place.address].filter(Boolean).join(' · ')}</small>
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </section>
           )}
           {remoteStatus === 'loading' && <p className="place-search-status">검색 중…</p>}
-          {localResults.length === 0 && remoteResults.length === 0 && remoteStatus !== 'loading' && (
+          {remoteStatus === 'error' && localResults.length === 0 && (
+            <p className="place-search-status is-error">장소 검색을 불러오지 못했어요. 잠시 후 다시 입력해 주세요.</p>
+          )}
+          {localResults.length === 0 && filteredRemoteResults.length === 0 && remoteStatus === 'ready' && (
             <p className="place-search-status">일치하는 장소가 없어요.</p>
           )}
         </div>

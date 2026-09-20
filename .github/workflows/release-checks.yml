@@ -1,0 +1,63 @@
+name: Release checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Build application
+        run: npm run build
+
+      - name: Check routing
+        run: npm run check:routing
+
+      - name: Check courses
+        run: npm run check:courses
+
+      - name: Check saved course isolation and persistence
+        run: npm run check:saved-courses
+
+      - name: Check operational telemetry
+        run: npm run check:telemetry
+
+      - name: Check spot discovery
+        run: npm run check:spot-discovery
+
+      - name: Check spot discovery integration
+        run: npm run check:spot-discovery-integration
+
+      - name: Check release readiness
+        run: npm run check:release-readiness
+
+      - name: Check settings render
+        run: npm run check:settings-render

@@ -51,7 +51,7 @@
 /* ── 본문 카드 ── */
 .cd-body {
   background: var(--white);
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   margin-top: -28px;
   padding: 20px 24px 32px;
   position: relative;
@@ -72,7 +72,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
 .cd-difficulty-badge-inline {
@@ -80,7 +80,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
 /* ── 작성자 영역 ── */
@@ -187,7 +187,7 @@
 }
 
 .cd-meta-label {
-  font-size: 0.68rem;
+  font-size: var(--font-size-meta);
   color: var(--text-light);
   font-weight: 500;
 }
@@ -326,33 +326,50 @@
   color: var(--primary-color);
   background: var(--primary-light);
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
-/* ── 이동 수단 ── */
-.cd-transit-row {
-  display: flex;
+.cd-duration-notice {
+  font-size: 0.74rem;
+  color: var(--text-light);
+  margin-top: -8px;
+  margin-bottom: 20px;
+  text-align: right;
+  padding: 0 4px;
+}
+
+/* ── 다음 장소까지 실제 길찾기 링크 ── */
+.cd-route-link-wrap {
+  margin: 6px 0 16px 0;
+}
+
+.cd-route-link {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-light);
-  background: var(--background-color);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 10px;
+  color: var(--primary-color);
+  text-decoration: none;
+  padding: 6px 12px;
+  background: var(--primary-light, #eff6ff);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-sm, 6px);
+  transition: all 0.2s;
 }
 
-.cd-transit-cost {
-  margin-left: auto;
-  font-weight: 700;
-  color: var(--text-dark);
+@media (hover: hover) {
+  .cd-route-link:hover {
+    background: #dbeafe;
+    border-color: var(--primary-color);
+    transform: translateX(2px);
+  }
 }
 
 /* ── 하단 고정 바 ── */
 .cd-sticky-footer {
   position: fixed;
-  bottom: 66px; /* bottom nav height */
+  bottom: var(--bottom-nav-total-height);
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
@@ -389,6 +406,31 @@
   }
 }
 
+.cd-save-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dark);
+  background: var(--white);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.cd-save-btn.saved {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.cd-save-btn.saved svg {
+  fill: currentColor;
+}
+
 .cd-start-btn {
   flex: 1;
   background: var(--primary-color);
@@ -414,13 +456,13 @@
 /* ── 공유 토스트 ── */
 .cd-toast {
   position: fixed;
-  bottom: 130px;
+  bottom: calc(var(--bottom-nav-total-height) + 64px);
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: rgba(15, 23, 42, 0.9);
   color: white;
   padding: 12px 20px;
-  border-radius: 100px;
+  border-radius: var(--radius-pill);
   font-size: 0.85rem;
   font-weight: 600;
   display: flex;
@@ -435,4 +477,12 @@
 .cd-toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+.cd-spot-img-placeholder {
+  background: var(--bg-color, #f1f5f9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-color);
 }
